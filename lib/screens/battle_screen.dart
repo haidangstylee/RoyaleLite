@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -33,6 +35,7 @@ class _BattleScreenState extends State<BattleScreen>
   late final Ticker _ticker;
   Duration? _lastTick;
   final GlobalKey _arenaKey = GlobalKey();
+  Map<String, ui.Image> _cardImages = const {};
 
   @override
   void initState() {
@@ -45,7 +48,60 @@ class _BattleScreenState extends State<BattleScreen>
       onHaptic: _handleHaptic,
     );
 
+    _preloadCardPortraits();
     _ticker = createTicker(_onTick)..start();
+  }
+
+  /// Giải mã & cắt tròn sẵn 13 ảnh lính (96×96, ~480 KB GPU RAM) 1 lần duy nhất
+  /// để ArenaPainter vẽ 1 quad/lính ở 60fps không tốn clipPath mỗi khung hình.
+  Future<void> _preloadCardPortraits() async {
+    final loaded = <String, ui.Image>{};
+    for (final card in CardCatalog.allCards) {
+      if (card.isSpell) continue;
+      try {
+        final data = await rootBundle.load(card.imageAsset);
+        final codec = await ui.instantiateImageCodec(
+          data.buffer.asUint8List(),
+          targetWidth: 96,
+          targetHeight: 96,
+        );
+        final frame = await codec.getNextFrame();
+        final raw = frame.image;
+        final circular = await _clipCircleImage(raw, 96);
+        raw.dispose();
+        codec.dispose();
+        loaded[card.id] = circular;
+      } catch (_) {
+        // Giữ fallback vector nếu không đọc được ảnh
+      }
+    }
+    if (!mounted) {
+      for (final img in loaded.values) {
+        img.dispose();
+      }
+      return;
+    }
+    setState(() {
+      _cardImages = loaded;
+    });
+  }
+
+  Future<ui.Image> _clipCircleImage(ui.Image src, int size) async {
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    final dim = size.toDouble();
+    final rect = Rect.fromLTWH(0, 0, dim, dim);
+    canvas.clipPath(Path()..addOval(rect));
+    canvas.drawImageRect(
+      src,
+      Rect.fromLTWH(0, 0, src.width.toDouble(), src.height.toDouble()),
+      rect,
+      Paint()..filterQuality = FilterQuality.medium,
+    );
+    final picture = recorder.endRecording();
+    final image = await picture.toImage(size, size);
+    picture.dispose();
+    return image;
   }
 
   void _handleHaptic(HapticKind kind) {
@@ -120,6 +176,9 @@ class _BattleScreenState extends State<BattleScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _ticker.dispose();
+    for (final img in _cardImages.values) {
+      img.dispose();
+    }
     _engine.dispose();
     super.dispose();
   }
@@ -163,7 +222,10 @@ class _BattleScreenState extends State<BattleScreen>
                               onPanUpdate: _handleArenaPanUpdate,
                               onPanEnd: _handleArenaPanEnd,
                               child: CustomPaint(
-                                painter: ArenaPainter(engine: _engine),
+                                painter: ArenaPainter(
+                                  engine: _engine,
+                                  cardImages: _cardImages,
+                                ),
                                 isComplex: true,
                                 willChange: true,
                               ),

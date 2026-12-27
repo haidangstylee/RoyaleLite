@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
@@ -12,11 +13,16 @@ import '../models/unit_model.dart';
 
 class ArenaPainter extends CustomPainter {
   final GameEngine engine;
+  final Map<String, ui.Image> cardImages;
 
   final Paint _fillPaint = Paint()..style = PaintingStyle.fill;
   final Paint _strokePaint = Paint()..style = PaintingStyle.stroke;
+  final Paint _imagePaint = Paint()..filterQuality = FilterQuality.medium;
 
-  ArenaPainter({required this.engine}) : super(repaint: engine);
+  ArenaPainter({
+    required this.engine,
+    this.cardImages = const {},
+  }) : super(repaint: engine);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -442,15 +448,102 @@ class ArenaPainter extends CustomPainter {
 
       final bodyColor = u.hitFlashTimer > 0.0 ? Colors.white : u.primaryColor;
       final ringColor =
-          isPlayer ? const Color(0xFF3B82F6) : const Color(0xFFEF4444);
+          isPlayer ? const Color(0xFF2563EB) : const Color(0xFFDC2626);
+      final portrait = cardImages[u.cardId];
 
-      _fillPaint.color = ringColor;
-      canvas.drawCircle(Offset(cx, cy), r * 1.06, _fillPaint);
+      if (portrait != null) {
+        final tokenR = u.isSwarmMember ? r * 1.18 : r * 1.15;
+        final fx = cos(u.facingAngle);
+        final fy = sin(u.facingAngle);
+        final px = -fy;
+        final py = fx;
 
-      _fillPaint.color = bodyColor;
-      canvas.drawCircle(Offset(cx, cy), r * 0.84, _fillPaint);
+        // Cánh vỗ phía sau chân dung đối với lính bay
+        if (u.unitCode == 'minion' || u.unitCode == 'baby_dragon') {
+          final wingSpread = sin(engine.matchTime * 13.0 + u.uid) * tokenR * 0.25;
+          _fillPaint.color = u.unitCode == 'baby_dragon'
+              ? const Color(0xFF10B981)
+              : const Color(0xFF312E81);
+          canvas.drawOval(
+            Rect.fromCenter(
+              center: Offset(cx - tokenR * 0.92, cy + wingSpread),
+              width: tokenR * 0.85,
+              height: tokenR * 0.44,
+            ),
+            _fillPaint,
+          );
+          canvas.drawOval(
+            Rect.fromCenter(
+              center: Offset(cx + tokenR * 0.92, cy - wingSpread),
+              width: tokenR * 0.85,
+              height: tokenR * 0.44,
+            ),
+            _fillPaint,
+          );
+        }
 
-      _drawUnitDetail(canvas, u, cx, cy, r);
+        // Giáo / dao nhỏ giúp phân biệt Goblin cận chiến và ném giáo
+        if (u.unitCode == 'goblin_spear') {
+          _strokePaint
+            ..color = const Color(0xFFD97706)
+            ..strokeWidth = max(1.6, tokenR * 0.20)
+            ..strokeCap = StrokeCap.round;
+          canvas.drawLine(
+            Offset(cx + px * tokenR * 0.65, cy + py * tokenR * 0.65),
+            Offset(
+              cx + px * tokenR * 0.50 + fx * tokenR * 1.38,
+              cy + py * tokenR * 0.50 + fy * tokenR * 1.38,
+            ),
+            _strokePaint,
+          );
+        } else if (u.unitCode == 'goblin_stab') {
+          _strokePaint
+            ..color = const Color(0xFFE2E8F0)
+            ..strokeWidth = max(1.4, tokenR * 0.18)
+            ..strokeCap = StrokeCap.round;
+          canvas.drawLine(
+            Offset(cx + px * tokenR * 0.65, cy + py * tokenR * 0.65),
+            Offset(
+              cx + px * tokenR * 0.55 + fx * tokenR * 0.98,
+              cy + py * tokenR * 0.55 + fy * tokenR * 0.98,
+            ),
+            _strokePaint,
+          );
+        }
+
+        // Vòng viền phe xanh / đỏ nổi bật
+        _fillPaint.color = ringColor;
+        canvas.drawCircle(Offset(cx, cy), tokenR + 2.0, _fillPaint);
+        _fillPaint.color = Colors.white.withAlpha(235);
+        canvas.drawCircle(Offset(cx, cy), tokenR + 0.4, _fillPaint);
+
+        // Vẽ trực tiếp ảnh tròn đã pre-clip (1 GPU quad duy nhất, giữ mượt 60fps)
+        final srcRect = Rect.fromLTWH(
+          0,
+          0,
+          portrait.width.toDouble(),
+          portrait.height.toDouble(),
+        );
+        final dstRect = Rect.fromCircle(
+          center: Offset(cx, cy),
+          radius: tokenR - 0.8,
+        );
+        canvas.drawImageRect(portrait, srcRect, dstRect, _imagePaint);
+
+        // Nháy trắng nhẹ khi trúng đòn (không dùng ColorFilter/saveLayer)
+        if (u.hitFlashTimer > 0.0) {
+          _fillPaint.color = Colors.white.withAlpha(170);
+          canvas.drawCircle(Offset(cx, cy), tokenR, _fillPaint);
+        }
+      } else {
+        _fillPaint.color = ringColor;
+        canvas.drawCircle(Offset(cx, cy), r * 1.06, _fillPaint);
+
+        _fillPaint.color = bodyColor;
+        canvas.drawCircle(Offset(cx, cy), r * 0.84, _fillPaint);
+
+        _drawUnitDetail(canvas, u, cx, cy, r);
+      }
 
       if (u.attackAnimTimer > 0.0 && !u.isRanged) {
         final slashAngle = u.facingAngle;
@@ -477,11 +570,14 @@ class ArenaPainter extends CustomPainter {
       }
 
       if (u.hpRatio < 0.999 || u.maxHp >= 650) {
+        final barRadius = portrait != null
+            ? (u.isSwarmMember ? r * 1.18 : r * 1.15)
+            : r;
         _drawHealthBar(
           canvas,
           cx: cx,
-          top: cy - r - 7.5,
-          width: max(18.0, r * 2.15),
+          top: cy - barRadius - 7.0,
+          width: max(18.0, barRadius * 2.05),
           height: u.isSwarmMember ? 3.2 : 4.2,
           ratio: u.hpRatio,
           isPlayer: isPlayer,
@@ -998,5 +1094,7 @@ class ArenaPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant ArenaPainter oldDelegate) => false;
+  bool shouldRepaint(covariant ArenaPainter oldDelegate) =>
+      oldDelegate.cardImages.length != cardImages.length ||
+      oldDelegate.engine != engine;
 }
