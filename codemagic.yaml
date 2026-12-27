@@ -1,0 +1,76 @@
+workflows:
+  ios-unsigned-ipa:
+    name: Build Unsigned IPA (TrollStore)
+    max_build_duration: 25
+    instance_type: mac_mini_m2
+    environment:
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Verify Flutter environment
+        script: flutter --version
+
+      - name: Ensure iOS project scaffolding exists
+        script: |
+          set -euo pipefail
+          if [ ! -d "ios/Runner.xcodeproj" ]; then
+            echo "ios/Runner.xcodeproj not found — generating iOS scaffolding..."
+            if [ -f "ios/Podfile" ]; then
+              cp ios/Podfile /tmp/Podfile.custom
+            fi
+            flutter create --platforms=ios --org com.royalelite --project-name royale_lite .
+            if [ -f /tmp/Podfile.custom ]; then
+              mv /tmp/Podfile.custom ios/Podfile
+            fi
+          fi
+
+      - name: Configure iOS 15.0 target and portrait orientation
+        script: |
+          set -euo pipefail
+          if [ -f ios/Runner.xcodeproj/project.pbxproj ]; then
+            sed -i '' -E 's/IPHONEOS_DEPLOYMENT_TARGET = [0-9]+\.[0-9]+;/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/g' ios/Runner.xcodeproj/project.pbxproj
+          fi
+          PLIST="ios/Runner/Info.plist"
+          if [ -f "$PLIST" ]; then
+            /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName Royale Lite" "$PLIST" || \
+              /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string Royale Lite" "$PLIST"
+            /usr/libexec/PlistBuddy -c "Set :UIRequiresFullScreen true" "$PLIST" || \
+              /usr/libexec/PlistBuddy -c "Add :UIRequiresFullScreen bool true" "$PLIST"
+            /usr/libexec/PlistBuddy -c "Delete :UISupportedInterfaceOrientations" "$PLIST" || true
+            /usr/libexec/PlistBuddy -c "Add :UISupportedInterfaceOrientations array" "$PLIST"
+            /usr/libexec/PlistBuddy -c "Add :UISupportedInterfaceOrientations:0 string UIInterfaceOrientationPortrait" "$PLIST"
+          fi
+
+      - name: Install dependencies
+        script: flutter pub get
+
+      - name: Analyze Dart code
+        script: flutter analyze --no-fatal-infos
+
+      - name: Build unsigned iOS release
+        script: flutter build ios --release --no-codesign
+
+      - name: Package Payload/Runner.app into unsigned IPA
+        script: |
+          set -euo pipefail
+          rm -rf build/ipa build/RoyaleLite-unsigned.ipa
+          mkdir -p build/ipa/Payload
+          ditto build/ios/iphoneos/Runner.app build/ipa/Payload/Runner.app
+          cd build/ipa
+          zip -r -y -9 -q ../RoyaleLite-unsigned.ipa Payload
+          ls -lh ../RoyaleLite-unsigned.ipa
+
+      # (Tùy chọn) Nếu bạn thêm biến môi trường GITHUB_TOKEN (scope repo) trong Codemagic,
+      # bước này sẽ tự động đính kèm file .ipa thẳng vào Release v1.0 trên GitHub.
+      - name: Upload IPA to GitHub Release v1.0 (optional)
+        script: |
+          if [ -n "${GITHUB_TOKEN:-}" ] && command -v gh >/dev/null 2>&1; then
+            export GH_TOKEN="$GITHUB_TOKEN"
+            gh release upload v1.0 build/RoyaleLite-unsigned.ipa -R haidangstylee/RoyaleLite --clobber
+          else
+            echo "Skipping GitHub Release upload (no GITHUB_TOKEN configured). Download artifact directly from Codemagic."
+          fi
+
+    artifacts:
+      - build/RoyaleLite-unsigned.ipa

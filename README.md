@@ -9,7 +9,14 @@ Game chiến thuật thẻ bài 2D offline phong cách Clash Royale, viết bằ
 - **Bộ 16 lá bài đa dạng** (Tank, Đấu sĩ cận chiến, Tầm xa, Bầy đàn, Bay, Phép thuật) + chọn bộ 8 lá & nút **Chọn ngẫu nhiên 8 lá**.
 - **AI 3 chế độ** (`Dễ` / `Trung bình` / `Khó`) tự động random bộ bài 8 lá mỗi trận mới.
 
-## Build file `.ipa` không ký (TrollStore) qua GitHub Actions
+## Build file `.ipa` không ký (TrollStore)
+
+### Cách 1: Codemagic (nhanh, Mac M2, miễn phí 500 phút/tháng)
+1. Đăng nhập https://codemagic.io bằng tài khoản GitHub → **Add application** → chọn repo **`haidangstylee/RoyaleLite`**.
+2. Chọn workflow **`Build Unsigned IPA (TrollStore)`** (tự nhận từ file `codemagic.yaml`) → bấm **Start new build**.
+3. Sau khoảng 2–4 phút, tải **`RoyaleLite-unsigned.ipa`** ở mục **Artifacts** và cài trực tiếp qua **TrollStore** (hoặc tải lên Release `v1.0`).
+
+### Cách 2: GitHub Actions
 1. Vào tab **Actions** trên repo GitHub.
-2. Chọn workflow **Build Unsigned IPA (TrollStore)** (tự chạy khi push lên `main`/`master` hoặc bấm **Run workflow**).
-3. Khi build xong, tải artifact **`RoyaleLite-unsigned-ipa`** (`RoyaleLite-unsigned.ipa`) và cài trực tiếp qua **TrollStore** trên iPhone 6s (iOS 15).
+2. Chọn workflow **Build Unsigned IPA (TrollStore)** (tự chạy khi push lên `main`/`master`, tag `v*`, hoặc bấm **Run workflow**).
+3. Khi build xong, tải artifact **`RoyaleLite-unsigned-ipa`** (`RoyaleLite-unsigned.ipa`) hoặc lấy trực tiếp từ mục **Releases**.
