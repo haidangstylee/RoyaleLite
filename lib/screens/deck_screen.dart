@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../models/card_catalog.dart';
 import '../models/card_model.dart';
+import '../widgets/card_slot_widget.dart';
 
 class DeckScreen extends StatefulWidget {
   final List<String> initialDeckIds;
@@ -136,33 +137,38 @@ class _DeckScreenState extends State<DeckScreen> {
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 100),
                       decoration: BoxDecoration(
-                        color: card.primaryColor,
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(11),
                         border: Border.all(
                           color: selected
                               ? const Color(0xFFFACC15)
                               : focused
                                   ? Colors.white
-                                  : Colors.transparent,
-                          width: selected ? 2.5 : 1.5,
+                                  : card.frameColor.withAlpha(110),
+                          width: selected ? 2.6 : 1.5,
                         ),
-                      ),
-                      child: Stack(
-                        children: [
-                          if (!selected)
-                            Positioned.fill(
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  color: Colors.black.withAlpha(85),
-                                  borderRadius: BorderRadius.circular(8.5),
+                        boxShadow: selected
+                            ? [
+                                BoxShadow(
+                                  color: const Color(0xFFFACC15).withAlpha(105),
+                                  blurRadius: 6,
+                                  offset: const Offset(0, 2),
                                 ),
-                              ),
-                            ),
-                          Center(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
+                              ]
+                            : null,
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(8.5),
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            Image.asset(
+                              card.imageAsset,
+                              fit: BoxFit.cover,
+                              cacheWidth: 256,
+                              errorBuilder: (_, __, ___) => Container(
+                                color: card.primaryColor,
+                                alignment: Alignment.center,
+                                child: Text(
                                   card.glyph,
                                   style: TextStyle(
                                     color: card.secondaryColor,
@@ -170,63 +176,87 @@ class _DeckScreenState extends State<DeckScreen> {
                                     fontWeight: FontWeight.w900,
                                   ),
                                 ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  card.shortName,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                                Text(
-                                  card.roleLabel,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: Colors.white.withAlpha(200),
-                                    fontSize: 8.5,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Positioned(
-                            top: 3,
-                            left: 3,
-                            child: Container(
-                              width: 18,
-                              height: 18,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF9333EA),
-                                shape: BoxShape.circle,
-                                border: Border.all(color: Colors.white, width: 1),
                               ),
-                              child: Text(
-                                '${card.elixir}',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w900,
+                            ),
+                            if (!selected)
+                              Container(color: Colors.black.withAlpha(90)),
+                            Positioned(
+                              left: 0,
+                              right: 0,
+                              bottom: 0,
+                              height: 30,
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: [
+                                      Colors.transparent,
+                                      Colors.black.withAlpha(220),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                          if (selected)
-                            const Positioned(
+                            Positioned(
+                              left: 2,
+                              right: 2,
+                              bottom: 3,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    card.shortName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w900,
+                                      height: 1.0,
+                                    ),
+                                  ),
+                                  Text(
+                                    card.roleLabel,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: Colors.white.withAlpha(210),
+                                      fontSize: 8.2,
+                                      fontWeight: FontWeight.w600,
+                                      height: 1.15,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Positioned(
                               top: 3,
-                              right: 3,
-                              child: Icon(
-                                Icons.check_circle_rounded,
-                                size: 16,
-                                color: Color(0xFFFACC15),
+                              left: 3,
+                              child: ElixirCostBadge(
+                                cost: card.elixir,
+                                active: selected,
+                                size: 19,
                               ),
                             ),
-                        ],
+                            if (selected)
+                              const Positioned(
+                                top: 3,
+                                right: 3,
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: Colors.black54,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    Icons.check_circle_rounded,
+                                    size: 17,
+                                    color: Color(0xFFFACC15),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                   );
@@ -236,65 +266,106 @@ class _DeckScreenState extends State<DeckScreen> {
             Container(
               width: double.infinity,
               margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: const EdgeInsets.all(9),
               decoration: BoxDecoration(
                 color: const Color(0xFF1E293B),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFF334155)),
+                border: Border.all(color: _focusedCard.frameColor.withAlpha(170)),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Row(
                 children: [
-                  Row(
-                    children: [
-                      Text(
-                        _focusedCard.name,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w900,
-                        ),
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: _focusedCard.frameColor,
+                        width: 1.5,
                       ),
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 1.5,
-                        ),
-                        decoration: BoxDecoration(
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(6.5),
+                      child: Image.asset(
+                        _focusedCard.imageAsset,
+                        fit: BoxFit.cover,
+                        cacheWidth: 128,
+                        errorBuilder: (_, __, ___) => Container(
                           color: _focusedCard.primaryColor,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          _focusedCard.roleLabel,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w700,
+                          alignment: Alignment.center,
+                          child: Text(
+                            _focusedCard.glyph,
+                            style: TextStyle(
+                              color: _focusedCard.secondaryColor,
+                              fontWeight: FontWeight.w900,
+                            ),
                           ),
                         ),
                       ),
-                      const Spacer(),
-                      Text(
-                        '${_focusedCard.elixir} Elixir • ${_focusedCard.targetLabel}',
-                        style: const TextStyle(
-                          color: Color(0xFFE879F9),
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
-                  const SizedBox(height: 5),
-                  Text(
-                    _focusedCard.isSpell
-                        ? 'Sát thương: ${_focusedCard.damage.round()} (Tháp: ${_focusedCard.crownTowerSpellDamage.round()}) • Bán kính: ${_focusedCard.spellRadius.toStringAsFixed(1)}'
-                            '${_focusedCard.stunDuration > 0 ? ' • Choáng: ${_focusedCard.stunDuration.toStringAsFixed(2)}s' : ''}'
-                            '${_focusedCard.knockback > 0 ? ' • Đẩy lùi' : ''}'
-                        : 'SL: x${_focusedCard.spawnCount} • HP: ${_focusedCard.hp.round()} • ST: ${_focusedCard.damage.round()} • Tốc đánh: ${_focusedCard.attackInterval.toStringAsFixed(2)}s • Chạy: ${_focusedCard.moveSpeed.toStringAsFixed(1)} • Tầm: ${_focusedCard.range.toStringAsFixed(1)}',
-                    style: const TextStyle(
-                      color: Color(0xFFCBD5E1),
-                      fontSize: 10.5,
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Text(
+                              _focusedCard.name,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 5,
+                                vertical: 1,
+                              ),
+                              decoration: BoxDecoration(
+                                color: _focusedCard.frameColor.withAlpha(65),
+                                borderRadius: BorderRadius.circular(5),
+                                border: Border.all(
+                                  color: _focusedCard.frameColor,
+                                  width: 0.8,
+                                ),
+                              ),
+                              child: Text(
+                                _focusedCard.roleLabel,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 9.0,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            const Spacer(),
+                            Text(
+                              '${_focusedCard.elixir}E • ${_focusedCard.targetLabel}',
+                              style: const TextStyle(
+                                color: Color(0xFFE879F9),
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          _focusedCard.isSpell
+                              ? 'ST: ${_focusedCard.damage.round()} (Tháp: ${_focusedCard.crownTowerSpellDamage.round()}) • BK: ${_focusedCard.spellRadius.toStringAsFixed(1)}'
+                                  '${_focusedCard.stunDuration > 0 ? ' • Choáng ${_focusedCard.stunDuration.toStringAsFixed(2)}s' : ''}'
+                                  '${_focusedCard.knockback > 0 ? ' • Đẩy lùi' : ''}'
+                              : 'SL x${_focusedCard.spawnCount} • HP ${_focusedCard.hp.round()} • ST ${_focusedCard.damage.round()} • Đánh ${_focusedCard.attackInterval.toStringAsFixed(2)}s • Chạy ${_focusedCard.moveSpeed.toStringAsFixed(1)} • Tầm ${_focusedCard.range.toStringAsFixed(1)}',
+                          style: const TextStyle(
+                            color: Color(0xFFCBD5E1),
+                            fontSize: 10.0,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],

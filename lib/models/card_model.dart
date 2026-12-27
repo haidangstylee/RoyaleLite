@@ -152,6 +152,26 @@ class CardModel {
 
   double get crownTowerSpellDamage => damage * crownTowerDamageRatio;
 
+  String get imageAsset => 'assets/cards/$id.jpg';
+
+  /// Màu viền khung thẻ bài theo nhóm độ hiếm / vai trò
+  Color get frameColor {
+    switch (category) {
+      case CardCategory.tank:
+        return const Color(0xFFF59E0B);
+      case CardCategory.melee:
+        return const Color(0xFF94A3B8);
+      case CardCategory.ranged:
+        return const Color(0xFFA855F7);
+      case CardCategory.swarm:
+        return const Color(0xFF4ADE80);
+      case CardCategory.flying:
+        return const Color(0xFF38BDF8);
+      case CardCategory.spell:
+        return const Color(0xFFFB7185);
+    }
+  }
+
   String get targetLabel {
     switch (targetPreference) {
       case TargetPreference.groundOnly:

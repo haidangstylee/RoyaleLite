@@ -210,38 +210,68 @@ class _HomeScreenState extends State<HomeScreen> {
                         children: _deckIds.map((id) {
                           final card = CardCatalog.byId(id);
                           return Expanded(
-                            child: Container(
-                              margin: const EdgeInsets.symmetric(horizontal: 2),
-                              padding: const EdgeInsets.symmetric(vertical: 7),
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                color: card.primaryColor,
-                                borderRadius: BorderRadius.circular(7),
-                                border: Border.all(
-                                  color: card.secondaryColor.withAlpha(200),
-                                  width: 1,
+                            child: AspectRatio(
+                              aspectRatio: 0.78,
+                              child: Container(
+                                margin: const EdgeInsets.symmetric(horizontal: 2),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(7),
+                                  border: Border.all(
+                                    color: card.frameColor,
+                                    width: 1.4,
+                                  ),
                                 ),
-                              ),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    card.glyph,
-                                    style: TextStyle(
-                                      color: card.secondaryColor,
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w900,
-                                    ),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(5.5),
+                                  child: Stack(
+                                    fit: StackFit.expand,
+                                    children: [
+                                      Image.asset(
+                                        card.imageAsset,
+                                        fit: BoxFit.cover,
+                                        cacheWidth: 128,
+                                        errorBuilder: (_, __, ___) => Container(
+                                          color: card.primaryColor,
+                                          alignment: Alignment.center,
+                                          child: Text(
+                                            card.glyph,
+                                            style: TextStyle(
+                                              color: card.secondaryColor,
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w900,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      Positioned(
+                                        top: 1.5,
+                                        left: 1.5,
+                                        child: Container(
+                                          width: 13,
+                                          height: 13,
+                                          alignment: Alignment.center,
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFF9333EA),
+                                            shape: BoxShape.circle,
+                                            border: Border.all(
+                                              color: Colors.white,
+                                              width: 0.8,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            '${card.elixir}',
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 7.5,
+                                              fontWeight: FontWeight.w900,
+                                              height: 1.0,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                  Text(
-                                    '${card.elixir}',
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 9,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ],
+                                ),
                               ),
                             ),
                           );

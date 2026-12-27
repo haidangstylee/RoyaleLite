@@ -22,114 +22,136 @@ class CardSlotWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final affordable = !isLocked && currentElixir >= card.elixir;
     final fillRatio = (currentElixir / card.elixir).clamp(0.0, 1.0);
+    final borderColor = isSelected
+        ? const Color(0xFFFDE047)
+        : affordable
+            ? card.frameColor
+            : const Color(0xFF475569);
 
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 110),
-        transform: Matrix4.translationValues(0, isSelected ? -6.0 : 0.0, 0),
+        transform: Matrix4.translationValues(0, isSelected ? -7.0 : 0.0, 0),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(10),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [card.primaryColor, card.primaryColor.withAlpha(205)],
-          ),
+          borderRadius: BorderRadius.circular(11),
+          color: const Color(0xFF0F172A),
           border: Border.all(
-            color: isSelected
-                ? const Color(0xFFFACC15)
-                : affordable
-                    ? const Color(0xFFF8FAFC).withAlpha(200)
-                    : const Color(0xFF475569),
-            width: isSelected ? 2.6 : 1.5,
+            color: borderColor,
+            width: isSelected ? 2.8 : 2.0,
           ),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: const Color(0xFFFACC15).withAlpha(110),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ]
-              : null,
+          boxShadow: [
+            BoxShadow(
+              color: isSelected
+                  ? const Color(0xFFFACC15).withAlpha(140)
+                  : Colors.black.withAlpha(110),
+              blurRadius: isSelected ? 10 : 4,
+              offset: const Offset(0, 2),
+            ),
+          ],
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(8.5),
           child: Stack(
+            fit: StackFit.expand,
             children: [
-              Center(
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        _categoryIcon(card.category),
-                        size: 14,
-                        color: card.secondaryColor.withAlpha(230),
-                      ),
-                      const SizedBox(height: 1),
-                      Text(
-                        card.glyph,
-                        style: TextStyle(
-                          color: card.secondaryColor,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 0.4,
-                          height: 1.05,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        card.shortName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w700,
-                          height: 1.0,
-                        ),
+              // Ảnh chân dung 3D gốc (cacheWidth 256 giữ RAM nhẹ trên iPhone 6s)
+              Image.asset(
+                card.imageAsset,
+                fit: BoxFit.cover,
+                cacheWidth: 256,
+                errorBuilder: (_, __, ___) => _FallbackCardArt(card: card),
+              ),
+
+              // Dải tối dưới chân để tên thẻ luôn rõ nét
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: 24,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.transparent,
+                        Colors.black.withAlpha(215),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+
+              // Viền bóng nhẹ phía trên
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 0,
+                height: 10,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.white.withAlpha(75),
+                        Colors.transparent,
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+
+              // Tên ngắn của lá bài
+              Positioned(
+                left: 2,
+                right: 2,
+                bottom: 2.5,
+                child: Text(
+                  card.shortName,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w900,
+                    height: 1.0,
+                    shadows: [
+                      Shadow(
+                        color: Colors.black.withAlpha(240),
+                        offset: const Offset(0, 1),
                       ),
                     ],
                   ),
                 ),
               ),
+
+              // Lớp mờ tiến trình hồi Elixir khi chưa đủ tiền
               if (!affordable)
                 Positioned.fill(
-                  child: Container(
-                    color: Colors.black.withAlpha(135),
+                  child: Stack(
                     alignment: Alignment.bottomCenter,
-                    child: FractionallySizedBox(
-                      widthFactor: 1.0,
-                      heightFactor: 1.0 - fillRatio,
-                      child: Container(color: Colors.black.withAlpha(60)),
-                    ),
+                    children: [
+                      Container(color: Colors.black.withAlpha(110)),
+                      FractionallySizedBox(
+                        widthFactor: 1.0,
+                        heightFactor: 1.0 - fillRatio,
+                        child: Container(color: Colors.black.withAlpha(90)),
+                      ),
+                    ],
                   ),
                 ),
+
+              // Huy hiệu giọt Elixir bóng loáng góc trên trái
               Positioned(
-                top: 3,
-                left: 3,
-                child: Container(
-                  width: 19,
-                  height: 19,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: affordable
-                        ? const Color(0xFF9333EA)
-                        : const Color(0xFF334155),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 1.1),
-                  ),
-                  child: Text(
-                    '${card.elixir}',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w900,
-                      height: 1.0,
-                    ),
-                  ),
+                top: 2.5,
+                left: 2.5,
+                child: ElixirCostBadge(
+                  cost: card.elixir,
+                  active: affordable,
+                  size: 20,
                 ),
               ),
             ],
@@ -148,11 +170,11 @@ class NextCardWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 48,
+      width: 50,
       decoration: BoxDecoration(
         color: const Color(0xFF1E293B),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFF475569), width: 1.2),
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: const Color(0xFF475569), width: 1.4),
       ),
       padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 3),
       child: Column(
@@ -161,40 +183,50 @@ class NextCardWidget extends StatelessWidget {
           const Text(
             'NEXT',
             style: TextStyle(
-              color: Color(0xFF94A3B8),
+              color: Color(0xFFCBD5E1),
               fontSize: 8.5,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 0.4,
               height: 1.0,
             ),
           ),
           const SizedBox(height: 3),
           Container(
-            width: 34,
-            height: 34,
-            alignment: Alignment.center,
+            width: 38,
+            height: 38,
             decoration: BoxDecoration(
-              color: card.primaryColor,
               borderRadius: BorderRadius.circular(7),
-              border: Border.all(color: card.secondaryColor, width: 1.2),
+              border: Border.all(color: card.frameColor, width: 1.5),
             ),
-            child: Text(
-              card.glyph,
-              style: TextStyle(
-                color: card.secondaryColor,
-                fontSize: 12.5,
-                fontWeight: FontWeight.w900,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(5.5),
+              child: Image.asset(
+                card.imageAsset,
+                fit: BoxFit.cover,
+                cacheWidth: 128,
+                errorBuilder: (_, __, ___) => _FallbackCardArt(card: card),
               ),
             ),
           ),
-          const SizedBox(height: 2),
-          Text(
-            '${card.elixir} E',
-            style: const TextStyle(
-              color: Color(0xFFE879F9),
-              fontSize: 9.0,
-              fontWeight: FontWeight.w900,
-              height: 1.0,
-            ),
+          const SizedBox(height: 3),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(
+                Icons.water_drop_rounded,
+                size: 9,
+                color: Color(0xFFE879F9),
+              ),
+              Text(
+                '${card.elixir}',
+                style: const TextStyle(
+                  color: Color(0xFFF5D0FE),
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w900,
+                  height: 1.0,
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -202,19 +234,79 @@ class NextCardWidget extends StatelessWidget {
   }
 }
 
-IconData _categoryIcon(CardCategory category) {
-  switch (category) {
-    case CardCategory.tank:
-      return Icons.shield_rounded;
-    case CardCategory.melee:
-      return Icons.sports_martial_arts_rounded;
-    case CardCategory.ranged:
-      return Icons.my_location_rounded;
-    case CardCategory.swarm:
-      return Icons.groups_rounded;
-    case CardCategory.flying:
-      return Icons.air_rounded;
-    case CardCategory.spell:
-      return Icons.bolt_rounded;
+class ElixirCostBadge extends StatelessWidget {
+  final int cost;
+  final bool active;
+  final double size;
+
+  const ElixirCostBadge({
+    super.key,
+    required this.cost,
+    this.active = true,
+    this.size = 20,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: active
+              ? const [Color(0xFFE879F9), Color(0xFF7E22CE)]
+              : const [Color(0xFF64748B), Color(0xFF334155)],
+        ),
+        border: Border.all(color: Colors.white, width: 1.3),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withAlpha(140),
+            blurRadius: 2,
+            offset: const Offset(0, 1),
+          ),
+        ],
+      ),
+      child: Text(
+        '$cost',
+        style: TextStyle(
+          color: Colors.white,
+          fontSize: size * 0.56,
+          fontWeight: FontWeight.w900,
+          height: 1.0,
+        ),
+      ),
+    );
+  }
+}
+
+class _FallbackCardArt extends StatelessWidget {
+  final CardModel card;
+
+  const _FallbackCardArt({required this.card});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [card.primaryColor, card.primaryColor.withAlpha(190)],
+        ),
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        card.glyph,
+        style: TextStyle(
+          color: card.secondaryColor,
+          fontSize: 18,
+          fontWeight: FontWeight.w900,
+        ),
+      ),
+    );
   }
 }
