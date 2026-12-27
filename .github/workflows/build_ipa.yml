@@ -1,0 +1,88 @@
+name: Build Unsigned IPA (TrollStore)
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+jobs:
+  build-ios-unsigned:
+    name: Build iOS Release (.ipa unsigned)
+    runs-on: macos-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Verify Flutter environment
+        run: flutter --version
+
+      - name: Ensure iOS project scaffolding exists
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -d "ios/Runner.xcodeproj" ]; then
+            echo "ios/Runner.xcodeproj not found — generating iOS scaffolding..."
+            if [ -f "ios/Podfile" ]; then
+              cp ios/Podfile /tmp/Podfile.custom
+            fi
+            flutter create --platforms=ios --org com.royalelite --project-name royale_lite .
+            if [ -f /tmp/Podfile.custom ]; then
+              mv /tmp/Podfile.custom ios/Podfile
+            fi
+          fi
+
+      - name: Configure iOS 15.0 target and portrait orientation
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -f ios/Runner.xcodeproj/project.pbxproj ]; then
+            sed -i '' -E 's/IPHONEOS_DEPLOYMENT_TARGET = [0-9]+\.[0-9]+;/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/g' ios/Runner.xcodeproj/project.pbxproj
+          fi
+          PLIST="ios/Runner/Info.plist"
+          if [ -f "$PLIST" ]; then
+            /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName Royale Lite" "$PLIST" || \
+              /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string Royale Lite" "$PLIST"
+            /usr/libexec/PlistBuddy -c "Set :UIRequiresFullScreen true" "$PLIST" || \
+              /usr/libexec/PlistBuddy -c "Add :UIRequiresFullScreen bool true" "$PLIST"
+            /usr/libexec/PlistBuddy -c "Delete :UISupportedInterfaceOrientations" "$PLIST" || true
+            /usr/libexec/PlistBuddy -c "Add :UISupportedInterfaceOrientations array" "$PLIST"
+            /usr/libexec/PlistBuddy -c "Add :UISupportedInterfaceOrientations:0 string UIInterfaceOrientationPortrait" "$PLIST"
+          fi
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze Dart code
+        run: flutter analyze --no-fatal-infos
+
+      - name: Build unsigned iOS release
+        run: flutter build ios --release --no-codesign
+
+      - name: Package Payload/Runner.app into unsigned IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf build/ipa build/RoyaleLite-unsigned.ipa
+          mkdir -p build/ipa/Payload
+          ditto build/ios/iphoneos/Runner.app build/ipa/Payload/Runner.app
+          cd build/ipa
+          zip -r -y -9 -q ../RoyaleLite-unsigned.ipa Payload
+          ls -lh ../RoyaleLite-unsigned.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RoyaleLite-unsigned-ipa
+          path: build/RoyaleLite-unsigned.ipa
+          retention-days: 14
+          if-no-files-found: error

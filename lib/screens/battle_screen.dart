@@ -1,0 +1,292 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
+
+import '../engine/arena_constants.dart';
+import '../engine/game_engine.dart';
+import '../models/card_catalog.dart';
+import '../models/game_state.dart';
+import '../widgets/arena_painter.dart';
+import '../widgets/card_slot_widget.dart';
+import '../widgets/elixir_bar_widget.dart';
+import '../widgets/hud_overlay.dart';
+import '../widgets/pause_dialog.dart';
+import 'result_screen.dart';
+
+class BattleScreen extends StatefulWidget {
+  final AiDifficulty difficulty;
+  final List<String> playerDeckIds;
+
+  const BattleScreen({
+    super.key,
+    required this.difficulty,
+    required this.playerDeckIds,
+  });
+
+  @override
+  State<BattleScreen> createState() => _BattleScreenState();
+}
+
+class _BattleScreenState extends State<BattleScreen>
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  late final GameEngine _engine;
+  late final Ticker _ticker;
+  Duration? _lastTick;
+  final GlobalKey _arenaKey = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+
+    _engine = GameEngine(
+      difficulty: widget.difficulty,
+      playerDeckIds: widget.playerDeckIds,
+      onHaptic: _handleHaptic,
+    );
+
+    _ticker = createTicker(_onTick)..start();
+  }
+
+  void _handleHaptic(HapticKind kind) {
+    switch (kind) {
+      case HapticKind.dropCard:
+        HapticFeedback.lightImpact();
+        break;
+      case HapticKind.spellHit:
+        HapticFeedback.mediumImpact();
+        break;
+      case HapticKind.towerDown:
+        HapticFeedback.heavyImpact();
+        break;
+      case HapticKind.phaseAlert:
+        HapticFeedback.selectionClick();
+        break;
+    }
+  }
+
+  void _onTick(Duration elapsed) {
+    if (_lastTick == null) {
+      _lastTick = elapsed;
+      return;
+    }
+    final dt = (elapsed - _lastTick!).inMicroseconds / 1000000.0;
+    _lastTick = elapsed;
+    _engine.update(dt);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive) {
+      _engine.setPaused(true);
+    }
+  }
+
+  (double, double)? _toArenaCoords(Offset localPosition) {
+    final renderBox =
+        _arenaKey.currentContext?.findRenderObject() as RenderBox?;
+    if (renderBox == null || !renderBox.hasSize) return null;
+    final size = renderBox.size;
+    final ax = (localPosition.dx / size.width) * ArenaConstants.width;
+    final ay = (localPosition.dy / size.height) * ArenaConstants.height;
+    return (ax, ay);
+  }
+
+  void _handleArenaTapUp(TapUpDetails details) {
+    final selectedIdx = _engine.selectedHandIndex;
+    if (selectedIdx == null) return;
+    final pos = _toArenaCoords(details.localPosition);
+    if (pos == null) return;
+    _engine.tryPlayPlayerCard(selectedIdx, pos.$1, pos.$2);
+  }
+
+  void _handleArenaPanUpdate(DragUpdateDetails details) {
+    if (_engine.selectedHandIndex == null) return;
+    final pos = _toArenaCoords(details.localPosition);
+    if (pos == null) return;
+    _engine.updatePreview(pos.$1, pos.$2);
+  }
+
+  void _handleArenaPanEnd(DragEndDetails details) {
+    final selectedIdx = _engine.selectedHandIndex;
+    final px = _engine.previewX;
+    final py = _engine.previewY;
+    if (selectedIdx == null || px == null || py == null) return;
+    _engine.tryPlayPlayerCard(selectedIdx, px, py);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _ticker.dispose();
+    _engine.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFF0F172A),
+      body: SafeArea(
+        child: ValueListenableBuilder<HudSnapshot>(
+          valueListenable: _engine.hud,
+          builder: (context, snap, _) {
+            return Stack(
+              children: [
+                Column(
+                  children: [
+                    HudOverlay(
+                      snapshot: snap,
+                      difficulty: widget.difficulty,
+                      onPauseTap: _engine.togglePause,
+                    ),
+                    Expanded(
+                      child: Container(
+                        color: const Color(0xFF142716),
+                        alignment: Alignment.center,
+                        child: AspectRatio(
+                          aspectRatio:
+                              ArenaConstants.width / ArenaConstants.height,
+                          child: RepaintBoundary(
+                            child: GestureDetector(
+                              key: _arenaKey,
+                              behavior: HitTestBehavior.opaque,
+                              onTapUp: _handleArenaTapUp,
+                              onPanStart: (d) {
+                                if (_engine.selectedHandIndex == null) return;
+                                final pos = _toArenaCoords(d.localPosition);
+                                if (pos != null) {
+                                  _engine.updatePreview(pos.$1, pos.$2);
+                                }
+                              },
+                              onPanUpdate: _handleArenaPanUpdate,
+                              onPanEnd: _handleArenaPanEnd,
+                              child: CustomPaint(
+                                painter: ArenaPainter(engine: _engine),
+                                isComplex: true,
+                                willChange: true,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
+                      decoration: const BoxDecoration(
+                        color: Color(0xFF0F172A),
+                        border: Border(
+                          top: BorderSide(color: Color(0xFF334155), width: 1.2),
+                        ),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SizedBox(
+                            height: 76,
+                            child: Row(
+                              children: [
+                                NextCardWidget(
+                                  card: CardCatalog.byId(snap.nextCardId),
+                                ),
+                                const SizedBox(width: 6),
+                                ...List.generate(4, (i) {
+                                  final card =
+                                      CardCatalog.byId(snap.handCardIds[i]);
+                                  return Expanded(
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 2.5,
+                                      ),
+                                      child: CardSlotWidget(
+                                        card: card,
+                                        currentElixir: snap.playerElixir,
+                                        isSelected:
+                                            snap.selectedHandIndex == i,
+                                        isLocked:
+                                            snap.phase == MatchPhase.tiebreaker,
+                                        onTap: () {
+                                          HapticFeedback.selectionClick();
+                                          _engine.selectHandIndex(i);
+                                        },
+                                      ),
+                                    ),
+                                  );
+                                }),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          ElixirBarWidget(
+                            elixir: snap.playerElixir,
+                            isDoubleElixir: snap.isDoubleElixir,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                if (snap.bannerText != null && snap.phase != MatchPhase.ended)
+                  Positioned(
+                    top: 64,
+                    left: 0,
+                    right: 0,
+                    child: IgnorePointer(
+                      child: Center(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 18,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF0F172A).withAlpha(220),
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(
+                              color: const Color(0xFFFACC15),
+                              width: 1.8,
+                            ),
+                          ),
+                          child: Text(
+                            snap.bannerText!,
+                            style: const TextStyle(
+                              color: Color(0xFFFACC15),
+                              fontSize: 16,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 1.0,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                if (snap.isPaused && snap.phase != MatchPhase.ended)
+                  PauseDialog(
+                    onResume: _engine.togglePause,
+                    onRestart: () {
+                      _lastTick = null;
+                      _engine.restartMatch();
+                    },
+                    onExitHome: () => Navigator.of(context).pop(),
+                  ),
+                if (snap.phase == MatchPhase.ended && snap.result != null)
+                  ResultOverlay(
+                    result: snap.result!,
+                    reason: snap.resultReason,
+                    playerCrowns: snap.playerCrowns,
+                    aiCrowns: snap.aiCrowns,
+                    difficulty: widget.difficulty,
+                    onRematch: () {
+                      _lastTick = null;
+                      _engine.restartMatch();
+                    },
+                    onExitHome: () => Navigator.of(context).pop(),
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}

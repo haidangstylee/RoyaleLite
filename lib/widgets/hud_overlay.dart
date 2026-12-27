@@ -1,0 +1,160 @@
+import 'package:flutter/material.dart';
+
+import '../models/game_state.dart';
+
+class HudOverlay extends StatelessWidget {
+  final HudSnapshot snapshot;
+  final AiDifficulty difficulty;
+  final VoidCallback onPauseTap;
+
+  const HudOverlay({
+    super.key,
+    required this.snapshot,
+    required this.difficulty,
+    required this.onPauseTap,
+  });
+
+  String _formatClock(double seconds) {
+    if (snapshot.phase == MatchPhase.tiebreaker) return 'TIE';
+    final total = seconds.ceil().clamp(0, 999);
+    final m = total ~/ 60;
+    final s = total % 60;
+    return '$m:${s.toString().padLeft(2, '0')}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isUrgent = snapshot.phase == MatchPhase.overtime ||
+        snapshot.phase == MatchPhase.tiebreaker ||
+        snapshot.isDoubleElixir;
+
+    final phaseLabel = snapshot.phase == MatchPhase.tiebreaker
+        ? 'TIEBREAKER'
+        : snapshot.phase == MatchPhase.overtime
+            ? 'OVERTIME'
+            : snapshot.isDoubleElixir
+                ? 'x2 ELIXIR'
+                : 'AI • ${difficulty.label}';
+
+    return Container(
+      height: 44,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      decoration: const BoxDecoration(
+        color: Color(0xFF0F172A),
+        border: Border(bottom: BorderSide(color: Color(0xFF334155), width: 1.0)),
+      ),
+      child: Row(
+        children: [
+          _CrownBadge(count: snapshot.aiCrowns, isPlayer: false),
+          const SizedBox(width: 6),
+          _CrownBadge(count: snapshot.playerCrowns, isPlayer: true),
+          const Spacer(),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+            decoration: BoxDecoration(
+              color: isUrgent
+                  ? const Color(0xFF7C2D12)
+                  : const Color(0xFF1E293B),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: isUrgent
+                    ? const Color(0xFFFACC15)
+                    : const Color(0xFF475569),
+                width: 1.2,
+              ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  phaseLabel,
+                  style: TextStyle(
+                    color: isUrgent
+                        ? const Color(0xFFFDE047)
+                        : const Color(0xFF94A3B8),
+                    fontSize: 8.5,
+                    fontWeight: FontWeight.w800,
+                    height: 1.0,
+                  ),
+                ),
+                Text(
+                  _formatClock(snapshot.remainingSeconds),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w900,
+                    height: 1.15,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Spacer(),
+          SizedBox(
+            width: 34,
+            height: 34,
+            child: IconButton(
+              padding: EdgeInsets.zero,
+              onPressed: onPauseTap,
+              style: IconButton.styleFrom(
+                backgroundColor: const Color(0xFF1E293B),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  side: const BorderSide(color: Color(0xFF475569)),
+                ),
+              ),
+              icon: Icon(
+                snapshot.isPaused
+                    ? Icons.play_arrow_rounded
+                    : Icons.pause_rounded,
+                color: Colors.white,
+                size: 20,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CrownBadge extends StatelessWidget {
+  final int count;
+  final bool isPlayer;
+
+  const _CrownBadge({required this.count, required this.isPlayer});
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = isPlayer ? const Color(0xFF1D4ED8) : const Color(0xFFB91C1C);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.white.withAlpha(110), width: 1),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(
+            Icons.emoji_events_rounded,
+            size: 13,
+            color: Color(0xFFFACC15),
+          ),
+          const SizedBox(width: 2),
+          Text(
+            '$count',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 12,
+              fontWeight: FontWeight.w900,
+              height: 1.0,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
