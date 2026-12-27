@@ -8,6 +8,17 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      runner:
+        description: 'macOS runner label'
+        required: false
+        default: 'macos-15'
+        type: choice
+        options:
+          - macos-15
+          - macos-15-intel
+          - macos-26-intel
+          - macos-latest
 
 permissions:
   contents: write
@@ -19,7 +30,7 @@ concurrency:
 jobs:
   build-ios-unsigned:
     name: Build iOS Release (.ipa unsigned)
-    runs-on: macos-15-intel
+    runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 25
 
     steps:
