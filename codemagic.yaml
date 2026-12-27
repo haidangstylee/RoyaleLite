@@ -20,6 +20,7 @@ workflows:
               cp ios/Podfile /tmp/Podfile.custom
             fi
             flutter create --platforms=ios --org com.royalelite --project-name royale_lite .
+            rm -f test/widget_test.dart
             if [ -f /tmp/Podfile.custom ]; then
               mv /tmp/Podfile.custom ios/Podfile
             fi

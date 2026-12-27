@@ -12,12 +12,12 @@ on:
       runner:
         description: 'macOS runner label'
         required: false
-        default: 'macos-15'
+        default: 'macos-26-intel'
         type: choice
         options:
+          - macos-26-intel
           - macos-15
           - macos-15-intel
-          - macos-26-intel
           - macos-latest
 
 permissions:
@@ -30,7 +30,7 @@ concurrency:
 jobs:
   build-ios-unsigned:
     name: Build iOS Release (.ipa unsigned)
-    runs-on: ${{ inputs.runner || 'macos-15' }}
+    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 25
 
     steps:
@@ -56,6 +56,7 @@ jobs:
               cp ios/Podfile /tmp/Podfile.custom
             fi
             flutter create --platforms=ios --org com.royalelite --project-name royale_lite .
+            rm -f test/widget_test.dart
             if [ -f /tmp/Podfile.custom ]; then
               mv /tmp/Podfile.custom ios/Podfile
             fi
