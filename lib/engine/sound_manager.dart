@@ -5,6 +5,8 @@ import '../models/card_model.dart';
 import '../models/emote_model.dart';
 import '../models/unit_model.dart';
 
+enum BgmTrack { none, menu, battle, intense }
+
 enum SfxKind {
   uiSelect,
   battleStart,
@@ -133,8 +135,14 @@ class SoundManager {
   };
 
   final ValueNotifier<bool> enabled = ValueNotifier<bool>(true);
+  final ValueNotifier<bool> bgmEnabled = ValueNotifier<bool>(true);
+  final ValueNotifier<double> sfxVolume = ValueNotifier<double>(0.90);
+  final ValueNotifier<double> bgmVolume = ValueNotifier<double>(0.42);
   final Map<SfxKind, AudioPool> _pools = {};
   final Map<SfxKind, int> _lastPlayedMs = {};
+  AudioPlayer? _bgmPlayer;
+  BgmTrack _currentBgm = BgmTrack.none;
+  bool _bgmDucked = false;
   bool _initialized = false;
 
   Future<void> init() async {
@@ -157,6 +165,10 @@ class SoundManager {
       );
     } catch (_) {}
 
+    try {
+      _bgmPlayer = AudioPlayer()..setReleaseMode(ReleaseMode.loop);
+    } catch (_) {}
+
     for (final entry in _specs.entries) {
       try {
         final pool = await AudioPool.createFromAsset(
@@ -165,6 +177,103 @@ class SoundManager {
         );
         _pools[entry.key] = pool;
       } catch (_) {}
+    }
+
+    if (_currentBgm != BgmTrack.none) {
+      await _startBgmInternal(_currentBgm);
+    }
+  }
+
+  double get _effectiveBgmVolume {
+    if (!bgmEnabled.value) return 0.0;
+    return (bgmVolume.value * (_bgmDucked ? 0.35 : 1.0)).clamp(0.0, 1.0);
+  }
+
+  Future<void> playBgm(BgmTrack track) async {
+    if (_currentBgm == track) return;
+    _currentBgm = track;
+    if (track == BgmTrack.none) {
+      await _bgmPlayer?.stop();
+      return;
+    }
+    await _startBgmInternal(track);
+  }
+
+  Future<void> _startBgmInternal(BgmTrack track) async {
+    final player = _bgmPlayer;
+    if (player == null) return;
+    final file = switch (track) {
+      BgmTrack.menu => 'bgm/bgm_menu.wav',
+      BgmTrack.battle => 'bgm/bgm_battle.wav',
+      BgmTrack.intense => 'bgm/bgm_intense.wav',
+      BgmTrack.none => null,
+    };
+    if (file == null) return;
+    try {
+      await player.stop();
+      await player.setReleaseMode(ReleaseMode.loop);
+      await player.setVolume(_effectiveBgmVolume);
+      if (bgmEnabled.value && bgmVolume.value > 0.001) {
+        await player.play(AssetSource(file), volume: _effectiveBgmVolume);
+      }
+    } catch (_) {}
+  }
+
+  void setBgmDucked(bool ducked) {
+    _bgmDucked = ducked;
+    _applyBgmVolume();
+  }
+
+  void pauseBgm() {
+    try {
+      _bgmPlayer?.pause();
+    } catch (_) {}
+  }
+
+  void resumeBgm() {
+    if (!bgmEnabled.value || _currentBgm == BgmTrack.none) return;
+    try {
+      _bgmPlayer?.resume();
+      _applyBgmVolume();
+    } catch (_) {}
+  }
+
+  void toggleBgm() {
+    bgmEnabled.value = !bgmEnabled.value;
+    if (bgmEnabled.value) {
+      if (_currentBgm != BgmTrack.none) {
+        _startBgmInternal(_currentBgm);
+      }
+    } else {
+      try {
+        _bgmPlayer?.stop();
+      } catch (_) {}
+    }
+  }
+
+  void setBgmVolume(double v) {
+    final clamped = v.clamp(0.0, 1.0);
+    bgmVolume.value = clamped;
+    if (clamped > 0.001 && !bgmEnabled.value) {
+      bgmEnabled.value = true;
+      if (_currentBgm != BgmTrack.none) {
+        _startBgmInternal(_currentBgm);
+      }
+    }
+    _applyBgmVolume();
+  }
+
+  void _applyBgmVolume() {
+    try {
+      _bgmPlayer?.setVolume(_effectiveBgmVolume);
+    } catch (_) {}
+  }
+
+  void setSfxVolume(double v) {
+    final clamped = v.clamp(0.0, 1.0);
+    sfxVolume.value = clamped;
+    if (clamped > 0.001 && !enabled.value) {
+      enabled.value = true;
     }
   }
 
@@ -176,7 +285,7 @@ class SoundManager {
   }
 
   void play(SfxKind kind, {double volume = 0.85}) {
-    if (!enabled.value) return;
+    if (!enabled.value || sfxVolume.value <= 0.001) return;
     final pool = _pools[kind];
     final spec = _specs[kind];
     if (pool == null || spec == null) return;
@@ -186,7 +295,7 @@ class SoundManager {
     if (now - last < spec.cooldownMs) return;
     _lastPlayedMs[kind] = now;
 
-    _fire(pool, volume.clamp(0.0, 1.0));
+    _fire(pool, (volume * sfxVolume.value).clamp(0.0, 1.0));
   }
 
   Future<void> _fire(AudioPool pool, double volume) async {

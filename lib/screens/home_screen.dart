@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../engine/sound_manager.dart';
 import '../models/card_catalog.dart';
 import '../models/game_state.dart';
+import '../widgets/settings_dialog.dart';
 import 'battle_screen.dart';
 import 'deck_screen.dart';
 
@@ -17,6 +18,13 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   AiDifficulty _difficulty = AiDifficulty.medium;
   List<String> _deckIds = List<String>.from(CardCatalog.defaultPlayerDeckIds);
+  bool _showSettings = false;
+
+  @override
+  void initState() {
+    super.initState();
+    SoundManager.instance.playBgm(BgmTrack.menu);
+  }
 
   Future<void> _openDeckScreen() async {
     SoundManager.instance.play(SfxKind.uiSelect, volume: 0.7);
@@ -30,10 +38,10 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  void _startBattle() {
+  void _startBattle() async {
     HapticFeedback.mediumImpact();
     SoundManager.instance.play(SfxKind.uiSelect, volume: 0.8);
-    Navigator.of(context).push(
+    await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => BattleScreen(
           difficulty: _difficulty,
@@ -41,6 +49,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
     );
+    SoundManager.instance.playBgm(BgmTrack.menu);
   }
 
   @override
@@ -48,30 +57,34 @@ class _HomeScreenState extends State<HomeScreen> {
     final avgElixir = CardCatalog.averageElixir(_deckIds);
 
     return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color(0xFF1D4ED8),
-              Color(0xFF172554),
-              Color(0xFF0B1120),
-            ],
-          ),
-        ),
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-            child: Column(
-              children: [
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: ValueListenableBuilder<bool>(
-                    valueListenable: SoundManager.instance.enabled,
-                    builder: (context, soundOn, _) {
-                      return GestureDetector(
-                        onTap: SoundManager.instance.toggleEnabled,
+      body: Stack(
+        children: [
+          Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Color(0xFF1D4ED8),
+                  Color(0xFF172554),
+                  Color(0xFF0B1120),
+                ],
+              ),
+            ),
+            child: SafeArea(
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                child: Column(
+                  children: [
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: GestureDetector(
+                        onTap: () {
+                          SoundManager.instance
+                              .play(SfxKind.uiSelect, volume: 0.65);
+                          setState(() => _showSettings = true);
+                        },
                         child: Container(
                           width: 38,
                           height: 38,
@@ -94,20 +107,14 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                             ],
                           ),
-                          child: Icon(
-                            soundOn
-                                ? Icons.volume_up_rounded
-                                : Icons.volume_off_rounded,
-                            color: soundOn
-                                ? const Color(0xFFFACC15)
-                                : const Color(0xFF94A3B8),
+                          child: const Icon(
+                            Icons.settings_rounded,
+                            color: Color(0xFFFACC15),
                             size: 20,
                           ),
                         ),
-                      );
-                    },
-                  ),
-                ),
+                      ),
+                    ),
 
                 // Biểu trưng Vương miện Hoàng gia phong cách đấu trường
                 Container(
@@ -461,6 +468,10 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
         ),
+      ),
+      if (_showSettings)
+        SettingsDialog(onClose: () => setState(() => _showSettings = false)),
+      ],
       ),
     );
   }

@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 
 class PauseDialog extends StatelessWidget {
   final VoidCallback onResume;
+  final VoidCallback onOpenSettings;
   final VoidCallback onRestart;
   final VoidCallback onExitHome;
 
   const PauseDialog({
     super.key,
     required this.onResume,
+    required this.onOpenSettings,
     required this.onRestart,
     required this.onExitHome,
   });
@@ -18,12 +20,16 @@ class PauseDialog extends StatelessWidget {
       color: Colors.black.withAlpha(155),
       alignment: Alignment.center,
       child: Container(
-        width: 260,
+        width: 268,
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: const Color(0xFF1E293B),
+          gradient: const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF283C6E), Color(0xFF15203B)],
+          ),
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: const Color(0xFFFACC15), width: 2),
+          border: Border.all(color: const Color(0xFFFACC15), width: 2.2),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -31,7 +37,7 @@ class PauseDialog extends StatelessWidget {
             const Text(
               'TẠM DỪNG',
               style: TextStyle(
-                color: Colors.white,
+                color: Color(0xFFFDE047),
                 fontSize: 20,
                 fontWeight: FontWeight.w900,
                 letterSpacing: 1.0,
@@ -50,7 +56,20 @@ class PauseDialog extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 9),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: onOpenSettings,
+                icon: const Icon(Icons.settings_rounded),
+                label: const Text('Cài đặt âm thanh'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF475569),
+                  padding: const EdgeInsets.symmetric(vertical: 11),
+                ),
+              ),
+            ),
+            const SizedBox(height: 9),
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
@@ -63,7 +82,7 @@ class PauseDialog extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 9),
             SizedBox(
               width: double.infinity,
               child: OutlinedButton.icon(

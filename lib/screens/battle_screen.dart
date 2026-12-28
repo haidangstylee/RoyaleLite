@@ -15,6 +15,7 @@ import '../widgets/elixir_bar_widget.dart';
 import '../widgets/emote_widgets.dart';
 import '../widgets/hud_overlay.dart';
 import '../widgets/pause_dialog.dart';
+import '../widgets/settings_dialog.dart';
 import 'result_screen.dart';
 
 class BattleScreen extends StatefulWidget {
@@ -39,6 +40,8 @@ class _BattleScreenState extends State<BattleScreen>
   final GlobalKey _arenaKey = GlobalKey();
   Map<String, ui.Image> _cardImages = const {};
   bool _showEmotePicker = false;
+  bool _showSettings = false;
+  MatchPhase _lastBgmPhase = MatchPhase.regular;
 
   @override
   void initState() {
@@ -59,6 +62,8 @@ class _BattleScreenState extends State<BattleScreen>
     );
 
     _preloadCardPortraits();
+    SoundManager.instance.setBgmDucked(false);
+    SoundManager.instance.playBgm(BgmTrack.battle);
     SoundManager.instance.play(SfxKind.battleStart, volume: 0.78);
     _ticker = createTicker(_onTick)..start();
   }
@@ -140,6 +145,17 @@ class _BattleScreenState extends State<BattleScreen>
     final dt = (elapsed - _lastTick!).inMicroseconds / 1000000.0;
     _lastTick = elapsed;
     _engine.update(dt);
+    final phase = _engine.phase;
+    if (phase != _lastBgmPhase) {
+      _lastBgmPhase = phase;
+      if (phase == MatchPhase.ended) {
+        SoundManager.instance.playBgm(BgmTrack.none);
+      } else if (phase == MatchPhase.doubleElixir ||
+          phase == MatchPhase.overtime ||
+          phase == MatchPhase.tiebreaker) {
+        SoundManager.instance.playBgm(BgmTrack.intense);
+      }
+    }
   }
 
   @override
@@ -147,6 +163,9 @@ class _BattleScreenState extends State<BattleScreen>
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.inactive) {
       _engine.setPaused(true);
+      SoundManager.instance.pauseBgm();
+    } else if (state == AppLifecycleState.resumed) {
+      SoundManager.instance.resumeBgm();
     }
   }
 
@@ -191,6 +210,7 @@ class _BattleScreenState extends State<BattleScreen>
       img.dispose();
     }
     _engine.dispose();
+    SoundManager.instance.setBgmDucked(false);
     super.dispose();
   }
 
@@ -214,7 +234,11 @@ class _BattleScreenState extends State<BattleScreen>
                           difficulty: widget.difficulty,
                           soundEnabled: soundOn,
                           onToggleSound: SoundManager.instance.toggleEnabled,
-                          onPauseTap: _engine.togglePause,
+                          onPauseTap: () {
+                            _engine.togglePause();
+                            SoundManager.instance
+                                .setBgmDucked(_engine.isPaused);
+                          },
                         );
                       },
                     ),
@@ -421,16 +445,29 @@ class _BattleScreenState extends State<BattleScreen>
                       ),
                     ),
                   ),
-                if (snap.isPaused && snap.phase != MatchPhase.ended)
+                if (snap.isPaused &&
+                    snap.phase != MatchPhase.ended &&
+                    !_showSettings)
                   PauseDialog(
-                    onResume: _engine.togglePause,
+                    onResume: () {
+                      _engine.togglePause();
+                      SoundManager.instance.setBgmDucked(false);
+                    },
+                    onOpenSettings: () => setState(() => _showSettings = true),
                     onRestart: () {
                       _lastTick = null;
+                      _lastBgmPhase = MatchPhase.regular;
+                      SoundManager.instance.setBgmDucked(false);
+                      SoundManager.instance.playBgm(BgmTrack.battle);
                       SoundManager.instance
                           .play(SfxKind.battleStart, volume: 0.78);
                       _engine.restartMatch();
                     },
                     onExitHome: () => Navigator.of(context).pop(),
+                  ),
+                if (_showSettings)
+                  SettingsDialog(
+                    onClose: () => setState(() => _showSettings = false),
                   ),
                 if (snap.phase == MatchPhase.ended && snap.result != null)
                   ResultOverlay(
@@ -441,6 +478,9 @@ class _BattleScreenState extends State<BattleScreen>
                     difficulty: widget.difficulty,
                     onRematch: () {
                       _lastTick = null;
+                      _lastBgmPhase = MatchPhase.regular;
+                      SoundManager.instance.setBgmDucked(false);
+                      SoundManager.instance.playBgm(BgmTrack.battle);
                       SoundManager.instance
                           .play(SfxKind.battleStart, volume: 0.78);
                       _engine.restartMatch();

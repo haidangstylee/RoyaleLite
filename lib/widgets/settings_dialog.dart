@@ -1,0 +1,207 @@
+import 'package:flutter/material.dart';
+
+import '../engine/sound_manager.dart';
+
+class SettingsDialog extends StatelessWidget {
+  final VoidCallback onClose;
+
+  const SettingsDialog({super.key, required this.onClose});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: Colors.black.withAlpha(165),
+      alignment: Alignment.center,
+      child: Container(
+        width: 292,
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF283C6E), Color(0xFF15203B)],
+          ),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: const Color(0xFFFACC15), width: 2.2),
+          boxShadow: const [
+            BoxShadow(color: Color(0xFF090D16), offset: Offset(0, 6)),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.settings_rounded, color: Color(0xFFFDE047), size: 22),
+                SizedBox(width: 6),
+                Text(
+                  'CÀI ĐẶT ÂM THANH',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 0.8,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            ValueListenableBuilder<double>(
+              valueListenable: SoundManager.instance.bgmVolume,
+              builder: (context, bgmVol, _) {
+                return ValueListenableBuilder<bool>(
+                  valueListenable: SoundManager.instance.bgmEnabled,
+                  builder: (context, bgmOn, _) {
+                    return _VolumeRow(
+                      icon: Icons.music_note_rounded,
+                      label: 'Nhạc nền (BGM)',
+                      enabled: bgmOn,
+                      volume: bgmVol,
+                      accent: const Color(0xFF38BDF8),
+                      onToggle: SoundManager.instance.toggleBgm,
+                      onChanged: SoundManager.instance.setBgmVolume,
+                    );
+                  },
+                );
+              },
+            ),
+            const SizedBox(height: 12),
+            ValueListenableBuilder<double>(
+              valueListenable: SoundManager.instance.sfxVolume,
+              builder: (context, sfxVol, _) {
+                return ValueListenableBuilder<bool>(
+                  valueListenable: SoundManager.instance.enabled,
+                  builder: (context, sfxOn, _) {
+                    return _VolumeRow(
+                      icon: Icons.graphic_eq_rounded,
+                      label: 'Hiệu ứng (SFX)',
+                      enabled: sfxOn,
+                      volume: sfxVol,
+                      accent: const Color(0xFFFACC15),
+                      onToggle: SoundManager.instance.toggleEnabled,
+                      onChanged: SoundManager.instance.setSfxVolume,
+                    );
+                  },
+                );
+              },
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () =>
+                        SoundManager.instance.play(SfxKind.emoteCrown, volume: 0.9),
+                    icon: const Icon(Icons.volume_up_rounded, size: 17),
+                    label: const Text(
+                      'Thử SFX',
+                      style: TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFFFDE047),
+                      side: const BorderSide(color: Color(0xFFFACC15)),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: onClose,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFFF59E0B),
+                      foregroundColor: const Color(0xFF0F172A),
+                    ),
+                    child: const Text(
+                      'Xong',
+                      style: TextStyle(fontWeight: FontWeight.w900),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _VolumeRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool enabled;
+  final double volume;
+  final Color accent;
+  final VoidCallback onToggle;
+  final ValueChanged<double> onChanged;
+
+  const _VolumeRow({
+    required this.icon,
+    required this.label,
+    required this.enabled,
+    required this.volume,
+    required this.accent,
+    required this.onToggle,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 2),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0F172A).withAlpha(170),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFF334155)),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              GestureDetector(
+                onTap: onToggle,
+                child: Icon(
+                  enabled ? icon : Icons.volume_off_rounded,
+                  color: enabled ? accent : const Color(0xFF64748B),
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                enabled ? '${(volume * 100).round()}%' : 'Tắt',
+                style: TextStyle(
+                  color: enabled ? accent : const Color(0xFF64748B),
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ],
+          ),
+          SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              activeTrackColor: accent,
+              inactiveTrackColor: const Color(0xFF334155),
+              thumbColor: Colors.white,
+              overlayColor: accent.withAlpha(50),
+              trackHeight: 4,
+            ),
+            child: Slider(
+              value: enabled ? volume : 0.0,
+              onChanged: onChanged,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
