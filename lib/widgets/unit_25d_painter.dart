@@ -369,11 +369,12 @@ class Unit25dPainter {
     Rect rect,
     Color fill, {
     double strokeW = 1.25,
+    Color strokeColor = _ink,
   }) {
     _fill.color = fill;
     canvas.drawOval(rect, _fill);
     _stroke
-      ..color = _ink
+      ..color = strokeColor
       ..strokeWidth = strokeW;
     canvas.drawOval(rect, _stroke);
   }

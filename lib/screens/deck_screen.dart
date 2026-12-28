@@ -152,9 +152,9 @@ class _DeckScreenState extends State<DeckScreen> {
                 child: OutlinedButton.icon(
                   onPressed: _randomizeDeck,
                   icon: const Icon(Icons.shuffle_rounded, size: 18),
-                  label: const Text(
+                  label: Text(
                     'Chọn ngẫu nhiên 8 lá (từ ${CardCatalog.allCards.length} lá)',
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
                   ),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: const Color(0xFF93C5FD),

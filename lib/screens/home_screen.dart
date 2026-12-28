@@ -1115,14 +1115,14 @@ class _HomeScreenState extends State<HomeScreen> {
                   BoxShadow(color: Color(0xFF1E3A8A), offset: Offset(0, 5)),
                 ],
               ),
-              child: const Row(
+              child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.edit_rounded, color: Colors.white, size: 22),
-                  SizedBox(width: 8),
+                  const Icon(Icons.edit_rounded, color: Colors.white, size: 22),
+                  const SizedBox(width: 8),
                   Text(
                     'MỞ KHO ${CardCatalog.allCards.length} LÁ BÀI',
-                    style: TextStyle(
+                    style: const TextStyle(
                       color: Colors.white,
                       fontSize: 16,
                       fontWeight: FontWeight.w900,
