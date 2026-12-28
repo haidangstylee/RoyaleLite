@@ -64,46 +64,53 @@ class EmotePickerPopup extends StatelessWidget {
                   opacity: isCooling ? 0.45 : 1.0,
                   duration: const Duration(milliseconds: 120),
                   child: Container(
+                    padding: const EdgeInsets.only(bottom: 2.5),
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          kind.accentColor.withAlpha(90),
-                          kind.accentColor.withAlpha(38),
+                      color: Colors.black.withAlpha(145),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            kind.accentColor.withAlpha(110),
+                            kind.accentColor.withAlpha(46),
+                          ],
+                        ),
+                        borderRadius: BorderRadius.circular(11),
+                        border: Border.all(
+                          color: kind.accentColor.withAlpha(235),
+                          width: 1.5,
+                        ),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            kind.emoji,
+                            style: TextStyle(
+                              fontSize: kind == EmoteKind.gg ? 20 : 28,
+                              fontWeight: FontWeight.w900,
+                              color: kind == EmoteKind.gg
+                                  ? const Color(0xFFFDE047)
+                                  : Colors.white,
+                              height: 1.05,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            kind.label,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w800,
+                              height: 1.0,
+                            ),
+                          ),
                         ],
                       ),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: kind.accentColor.withAlpha(220),
-                        width: 1.5,
-                      ),
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          kind.emoji,
-                          style: TextStyle(
-                            fontSize: kind == EmoteKind.gg ? 20 : 28,
-                            fontWeight: FontWeight.w900,
-                            color: kind == EmoteKind.gg
-                                ? const Color(0xFFFDE047)
-                                : Colors.white,
-                            height: 1.05,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          kind.label,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w800,
-                            height: 1.0,
-                          ),
-                        ),
-                      ],
                     ),
                   ),
                 ),

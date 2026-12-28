@@ -882,77 +882,91 @@ class _MiniLiveCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
+      padding: EdgeInsets.only(bottom: isNext ? 2.0 : 2.8),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(
-          color: isNext ? const Color(0xFF94A3B8) : card.frameColor,
-          width: isNext ? 1.0 : 1.3,
-        ),
+        borderRadius: BorderRadius.circular(6.5),
+        color: isNext
+            ? const Color(0xFF0F172A)
+            : (Color.lerp(card.frameColor, Colors.black, 0.5) ??
+                const Color(0xFF0F172A)),
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(4.8),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Image.asset(
-              card.imageAsset,
-              fit: BoxFit.cover,
-              cacheWidth: 96,
-              errorBuilder: (_, __, ___) => Container(
-                color: card.primaryColor,
-                alignment: Alignment.center,
-                child: Text(
-                  card.glyph,
-                  style: TextStyle(
-                    color: card.secondaryColor,
-                    fontSize: 9,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              top: 1,
-              left: 1,
-              child: Container(
-                width: 12,
-                height: 12,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF9333EA),
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 0.7),
-                ),
-                child: Text(
-                  '${card.elixir}',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 7.0,
-                    fontWeight: FontWeight.w900,
-                    height: 1.0,
-                  ),
-                ),
-              ),
-            ),
-            if (isNext)
-              Positioned(
-                right: 0,
-                bottom: 0,
-                left: 0,
-                child: Container(
-                  color: Colors.black.withAlpha(170),
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(5.5),
+          border: Border.all(
+            color: isNext ? const Color(0xFF94A3B8) : card.frameColor,
+            width: isNext ? 1.0 : 1.3,
+          ),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(4.4),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Image.asset(
+                card.imageAsset,
+                fit: BoxFit.cover,
+                cacheWidth: 96,
+                errorBuilder: (_, __, ___) => Container(
+                  color: card.primaryColor,
                   alignment: Alignment.center,
-                  child: const Text(
-                    'NEXT',
+                  child: Text(
+                    card.glyph,
                     style: TextStyle(
-                      color: Color(0xFFE2E8F0),
-                      fontSize: 6.2,
+                      color: card.secondaryColor,
+                      fontSize: 9,
                       fontWeight: FontWeight.w900,
                     ),
                   ),
                 ),
               ),
-          ],
+              Positioned(
+                top: 1,
+                left: 1,
+                child: Container(
+                  width: 12,
+                  height: 12,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xFFF5D0FE), Color(0xFF7E22CE)],
+                    ),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 0.7),
+                  ),
+                  child: Text(
+                    '${card.elixir}',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 7.0,
+                      fontWeight: FontWeight.w900,
+                      height: 1.0,
+                    ),
+                  ),
+                ),
+              ),
+              if (isNext)
+                Positioned(
+                  right: 0,
+                  bottom: 0,
+                  left: 0,
+                  child: Container(
+                    color: Colors.black.withAlpha(170),
+                    alignment: Alignment.center,
+                    child: const Text(
+                      'NEXT',
+                      style: TextStyle(
+                        color: Color(0xFFE2E8F0),
+                        fontSize: 6.2,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

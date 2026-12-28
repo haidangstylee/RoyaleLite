@@ -314,86 +314,111 @@ class _ResultOverlayState extends State<ResultOverlay> {
                           itemBuilder: (context, idx) {
                             final card = CardCatalog.byId(deckList[idx]);
                             return Container(
+                              padding: const EdgeInsets.only(bottom: 3.0),
                               decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(7),
-                                border: Border.all(
-                                  color: card.frameColor,
-                                  width: 1.4,
-                                ),
+                                borderRadius: BorderRadius.circular(8),
+                                color: Color.lerp(
+                                      card.frameColor,
+                                      Colors.black,
+                                      0.52,
+                                    ) ??
+                                    const Color(0xFF0F172A),
+                                boxShadow: const [
+                                  BoxShadow(
+                                    color: Colors.black54,
+                                    offset: Offset(0, 2),
+                                  ),
+                                ],
                               ),
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(5.5),
-                                child: Stack(
-                                  fit: StackFit.expand,
-                                  children: [
-                                    Image.asset(
-                                      card.imageAsset,
-                                      fit: BoxFit.cover,
-                                      cacheWidth: 96,
-                                      errorBuilder: (_, __, ___) => Container(
-                                        color: card.primaryColor,
-                                        alignment: Alignment.center,
-                                        child: Text(
-                                          card.glyph,
-                                          style: TextStyle(
-                                            color: card.secondaryColor,
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w900,
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(7),
+                                  border: Border.all(
+                                    color: card.frameColor,
+                                    width: 1.4,
+                                  ),
+                                ),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(5.5),
+                                  child: Stack(
+                                    fit: StackFit.expand,
+                                    children: [
+                                      Image.asset(
+                                        card.imageAsset,
+                                        fit: BoxFit.cover,
+                                        cacheWidth: 96,
+                                        errorBuilder: (_, __, ___) => Container(
+                                          color: card.primaryColor,
+                                          alignment: Alignment.center,
+                                          child: Text(
+                                            card.glyph,
+                                            style: TextStyle(
+                                              color: card.secondaryColor,
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w900,
+                                            ),
                                           ),
                                         ),
                                       ),
-                                    ),
-                                    Positioned(
-                                      top: 1.5,
-                                      left: 1.5,
-                                      child: Container(
-                                        width: 14,
-                                        height: 14,
-                                        alignment: Alignment.center,
-                                        decoration: BoxDecoration(
-                                          color: const Color(0xFF9333EA),
-                                          shape: BoxShape.circle,
-                                          border: Border.all(
-                                            color: Colors.white,
-                                            width: 0.8,
+                                      Positioned(
+                                        top: 1.5,
+                                        left: 1.5,
+                                        child: Container(
+                                          width: 14,
+                                          height: 14,
+                                          alignment: Alignment.center,
+                                          decoration: BoxDecoration(
+                                            gradient: const LinearGradient(
+                                              begin: Alignment.topLeft,
+                                              end: Alignment.bottomRight,
+                                              colors: [
+                                                Color(0xFFF5D0FE),
+                                                Color(0xFF7E22CE),
+                                              ],
+                                            ),
+                                            shape: BoxShape.circle,
+                                            border: Border.all(
+                                              color: Colors.white,
+                                              width: 0.8,
+                                            ),
                                           ),
-                                        ),
-                                        child: Text(
-                                          '${card.elixir}',
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 8,
-                                            fontWeight: FontWeight.w900,
-                                            height: 1.0,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    Positioned(
-                                      left: 0,
-                                      right: 0,
-                                      bottom: 0,
-                                      child: Container(
-                                        color: Colors.black.withAlpha(175),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 2,
-                                          vertical: 1.5,
-                                        ),
-                                        child: Text(
-                                          card.name,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          textAlign: TextAlign.center,
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 7.4,
-                                            fontWeight: FontWeight.w800,
-                                            height: 1.0,
+                                          child: Text(
+                                            '${card.elixir}',
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 8,
+                                              fontWeight: FontWeight.w900,
+                                              height: 1.0,
+                                            ),
                                           ),
                                         ),
                                       ),
-                                    ),
-                                  ],
+                                      Positioned(
+                                        left: 0,
+                                        right: 0,
+                                        bottom: 0,
+                                        child: Container(
+                                          color: Colors.black.withAlpha(175),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 2,
+                                            vertical: 1.5,
+                                          ),
+                                          child: Text(
+                                            card.name,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            textAlign: TextAlign.center,
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 7.4,
+                                              fontWeight: FontWeight.w800,
+                                              height: 1.0,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             );

@@ -123,12 +123,54 @@ class ArenaPainter extends CustomPainter {
       _fillPaint,
     );
 
-    // Bệ đá tròn trang trí dưới vị trí các tháp
+    // Đường viền đá lót & hoa cỏ li ti tạo chiều sâu mặt sân
+    _strokePaint
+      ..color = const Color(0xFFB4955F).withAlpha(110)
+      ..strokeWidth = 1.2;
+    for (final bx in ArenaConstants.bridgeXs) {
+      for (var gy = 5.4; gy < ArenaConstants.height - 5.2; gy += 1.6) {
+        if (gy > ArenaConstants.riverTop - 0.5 &&
+            gy < ArenaConstants.riverBottom + 0.5) {
+          continue;
+        }
+        canvas.drawLine(
+          Offset((bx - 0.95) * sx, gy * sy),
+          Offset((bx + 0.95) * sx, gy * sy),
+          _strokePaint,
+        );
+      }
+    }
+    // Bụi hoa trắng / vàng nhỏ điểm xuyết trên nền cỏ (cố định deterministic)
+    for (var i = 0; i < 16; i++) {
+      final side = i.isEven ? 1.3 + (i * 0.13) % 1.4 : 15.6 + (i * 0.17) % 1.4;
+      final fy = 2.6 + ((i * 3.7) % 18.8);
+      if (fy > ArenaConstants.riverTop - 0.6 &&
+          fy < ArenaConstants.riverBottom + 0.6) {
+        continue;
+      }
+      _fillPaint.color =
+          i % 3 == 0 ? const Color(0xFFFEF08A) : Colors.white.withAlpha(190);
+      canvas.drawCircle(Offset(side * sx, fy * sy), 1.6, _fillPaint);
+    }
+
+    // Bệ đá tròn 2.5D trang trí dưới vị trí các tháp
     for (final t in engine.towers) {
-      _fillPaint.color = const Color(0xFF94A3B8).withAlpha(90);
-      canvas.drawCircle(
-        Offset(t.x * sx, t.y * sy),
-        t.radius * min(sx, sy) * 1.18,
+      _fillPaint.color = const Color(0xFF475569).withAlpha(115);
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(t.x * sx, t.y * sy + 3.5),
+          width: t.radius * min(sx, sy) * 2.42,
+          height: t.radius * min(sx, sy) * 2.12,
+        ),
+        _fillPaint,
+      );
+      _fillPaint.color = const Color(0xFFCBD5E1).withAlpha(120);
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(t.x * sx, t.y * sy),
+          width: t.radius * min(sx, sy) * 2.34,
+          height: t.radius * min(sx, sy) * 2.02,
+        ),
         _fillPaint,
       );
     }
@@ -168,24 +210,44 @@ class ArenaPainter extends CustomPainter {
 
     _fillPaint.color = const Color(0xFF3E6F2D);
     canvas.drawRect(
-      Rect.fromLTWH(0, top - 3, size.width, height + 6),
+      Rect.fromLTWH(0, top - 4, size.width, height + 8),
       _fillPaint,
     );
+    // Vách đất sâu 2.5D hai bờ sông
+    _fillPaint.color = const Color(0xFF1E3A5F);
+    canvas.drawRect(Rect.fromLTWH(0, top, size.width, 6.0), _fillPaint);
 
     _fillPaint.color = const Color(0xFF2B88C9);
-    canvas.drawRect(Rect.fromLTWH(0, top, size.width, height), _fillPaint);
+    canvas.drawRect(
+      Rect.fromLTWH(0, top + 5.0, size.width, height - 5.0),
+      _fillPaint,
+    );
+    // Bọt sóng trắng dọc bờ trên & bờ dưới
+    _strokePaint
+      ..color = Colors.white.withAlpha(95)
+      ..strokeWidth = 1.6;
+    canvas.drawLine(
+      Offset(0, top + 6.2),
+      Offset(size.width, top + 6.2),
+      _strokePaint,
+    );
+    canvas.drawLine(
+      Offset(0, bottom - 2.0),
+      Offset(size.width, bottom - 2.0),
+      _strokePaint,
+    );
 
     _strokePaint
-      ..color = const Color(0xFF7DD3FC).withAlpha(140)
+      ..color = const Color(0xFF7DD3FC).withAlpha(155)
       ..strokeWidth = 1.6;
     final phase = (engine.matchTime * 1.8) % 2.4;
     for (var x = -1.0; x < ArenaConstants.width + 1.0; x += 2.4) {
       final wx = (x + phase) * sx;
-      final wy = top + height * 0.36;
+      final wy = top + height * 0.42;
       canvas.drawLine(Offset(wx, wy), Offset(wx + sx * 0.9, wy), _strokePaint);
       canvas.drawLine(
-        Offset(wx + sx * 0.7, top + height * 0.70),
-        Offset(wx + sx * 1.5, top + height * 0.70),
+        Offset(wx + sx * 0.7, top + height * 0.74),
+        Offset(wx + sx * 1.5, top + height * 0.74),
         _strokePaint,
       );
     }
@@ -196,8 +258,24 @@ class ArenaPainter extends CustomPainter {
           Rect.fromLTRB(bx * sx - halfW, top - 4, bx * sx + halfW, bottom + 4);
       final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(4));
 
+      // Bóng cầu đổ xuống mặt nước (2.5D độ cao)
+      _fillPaint.color = const Color(0xFF0C4A6E).withAlpha(150);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          rect.translate(3.0, 5.5),
+          const Radius.circular(4),
+        ),
+        _fillPaint,
+      );
+
       _fillPaint.color = const Color(0xFF8C5A2B);
       canvas.drawRRect(rrect, _fillPaint);
+      // Cạnh gỗ mặt trước cầu dày 2.5D
+      _fillPaint.color = const Color(0xFF533316);
+      canvas.drawRect(
+        Rect.fromLTRB(rect.left, rect.bottom - 4.0, rect.right, rect.bottom),
+        _fillPaint,
+      );
 
       _strokePaint
         ..color = const Color(0xFF533316)
@@ -524,6 +602,50 @@ class ArenaPainter extends CustomPainter {
               : const Color(0xFFDC2626);
       final roofColor =
           isPlayer ? const Color(0xFF1D4ED8) : const Color(0xFF991B1B);
+
+      // Thân tường đá mặt trước 2.5D giúp tháp đứng cao nổi khối
+      final wallDepth = r * 0.44;
+      final wallRect = RRect.fromRectAndRadius(
+        Rect.fromCenter(
+          center: Offset(cx, cy + wallDepth * 0.56),
+          width: r * 1.92,
+          height: r * 1.82,
+        ),
+        Radius.circular(r * 0.28),
+      );
+      _fillPaint.color = const Color(0xFF64748B);
+      canvas.drawRRect(wallRect, _fillPaint);
+      // Cổng vòm nhỏ mặt trước & cờ hiệu đội trên tường
+      _fillPaint.color = const Color(0xFF334155);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(
+            center: Offset(cx, cy + r * 0.96),
+            width: r * 0.44,
+            height: r * 0.34,
+          ),
+          Radius.circular(r * 0.14),
+        ),
+        _fillPaint,
+      );
+      _fillPaint.color =
+          isPlayer ? const Color(0xFF1D4ED8) : const Color(0xFF991B1B);
+      canvas.drawRect(
+        Rect.fromCenter(
+          center: Offset(cx - r * 0.54, cy + r * 0.94),
+          width: r * 0.26,
+          height: r * 0.28,
+        ),
+        _fillPaint,
+      );
+      canvas.drawRect(
+        Rect.fromCenter(
+          center: Offset(cx + r * 0.54, cy + r * 0.94),
+          width: r * 0.26,
+          height: r * 0.28,
+        ),
+        _fillPaint,
+      );
 
       final baseRect = RRect.fromRectAndRadius(
         Rect.fromCenter(
