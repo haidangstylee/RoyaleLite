@@ -43,16 +43,25 @@ extension AiDifficultyX on AiDifficulty {
   String get description {
     switch (this) {
       case AiDifficulty.medium:
-        return 'Dầu ngang bạn (1.0x) • Trụ địch 1.10x HP • Phản ứng 0.55s';
+        return 'Dầu ngang bạn (1.00x) • Trụ địch 1.10x HP • Phản ứng 0.55s';
       case AiDifficulty.hard:
-        return 'Dầu ngang bạn (1.0x) • Trụ địch 1.25x HP • Phản ứng 0.28s';
+        return 'Dầu địch +5% (1.05x) • Trụ địch 1.25x HP • Phản ứng 0.28s';
       case AiDifficulty.superHard:
-        return 'Dầu ngang bạn (1.0x) • Trụ địch 1.55x HP • Phản ứng 0.16s';
+        return 'Dầu địch +10% (1.10x) • Trụ địch 1.55x HP • Phản ứng 0.16s';
     }
   }
 
-  /// Tốc độ hồi dầu ngang nhau 1.00× công bằng tuyệt đối ở mọi mức khó
-  double get elixirRateMultiplier => 1.0;
+  /// Trung bình ngang bạn (1.00×), Khó +5% (1.05×), Siêu khó +10% (1.10×)
+  double get elixirRateMultiplier {
+    switch (this) {
+      case AiDifficulty.medium:
+        return 1.00;
+      case AiDifficulty.hard:
+        return 1.05;
+      case AiDifficulty.superHard:
+        return 1.10;
+    }
+  }
 
   /// Máu trụ AI địch tăng theo độ khó để tăng thử thách công bằng
   double get enemyTowerHpMultiplier {
