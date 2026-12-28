@@ -85,32 +85,42 @@ class EmotePickerPopup extends StatelessWidget {
                           width: 1.5,
                         ),
                       ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            kind.emoji,
-                            style: TextStyle(
-                              fontSize: kind == EmoteKind.gg ? 20 : 28,
-                              fontWeight: FontWeight.w900,
-                              color: kind == EmoteKind.gg
-                                  ? const Color(0xFFFDE047)
-                                  : Colors.white,
-                              height: 1.05,
+                      child: kind == EmoteKind.gg
+                          ? const Center(
+                              child: Text(
+                                'GG',
+                                style: TextStyle(
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.w900,
+                                  color: Color(0xFFFDE047),
+                                  height: 1.0,
+                                ),
+                              ),
+                            )
+                          : Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  kind.emoji,
+                                  style: const TextStyle(
+                                    fontSize: 28,
+                                    fontWeight: FontWeight.w900,
+                                    color: Colors.white,
+                                    height: 1.05,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  kind.label,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w800,
+                                    height: 1.0,
+                                  ),
+                                ),
+                              ],
                             ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            kind.label,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w800,
-                              height: 1.0,
-                            ),
-                          ),
-                        ],
-                      ),
                     ),
                   ),
                 ),
@@ -174,31 +184,39 @@ class EmoteSpeechBubble extends StatelessWidget {
                 ),
               ],
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  emote.kind.emoji,
-                  style: TextStyle(
-                    fontSize: emote.kind == EmoteKind.gg ? 15 : 22,
-                    fontWeight: FontWeight.w900,
-                    color: emote.kind == EmoteKind.gg
-                        ? const Color(0xFFD97706)
-                        : Colors.black,
-                    height: 1.0,
+            child: emote.kind == EmoteKind.gg
+                ? const Text(
+                    'GG',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w900,
+                      color: Color(0xFFD97706),
+                      height: 1.0,
+                    ),
+                  )
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        emote.kind.emoji,
+                        style: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w900,
+                          color: Colors.black,
+                          height: 1.0,
+                        ),
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        emote.kind.label,
+                        style: const TextStyle(
+                          color: Color(0xFF0F172A),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                const SizedBox(width: 5),
-                Text(
-                  emote.kind.label,
-                  style: const TextStyle(
-                    color: Color(0xFF0F172A),
-                    fontSize: 12,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ],
-            ),
           ),
         ),
       ),

@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/card_catalog.dart';
 import '../models/game_state.dart';
 import '../models/match_history_model.dart';
+import '../models/tower_skin.dart';
 
 class PlayerStats {
   final int wins;
@@ -87,6 +88,8 @@ class StorageService {
   double sfxVolume = 0.90;
   bool bgmEnabled = true;
   bool sfxEnabled = true;
+  String playerTowerSkinId = TowerSkinCatalog.defaultPlayerId;
+  String opponentTowerSkinId = TowerSkinCatalog.defaultOpponentId;
 
   final ValueNotifier<PlayerStats> stats =
       ValueNotifier<PlayerStats>(const PlayerStats());
@@ -123,6 +126,14 @@ class StorageService {
     sfxVolume = (p.getDouble('sfx_volume') ?? 0.90).clamp(0.0, 1.0);
     bgmEnabled = p.getBool('bgm_enabled') ?? true;
     sfxEnabled = p.getBool('sfx_enabled') ?? true;
+    final pSkin = p.getString('player_tower_skin');
+    if (pSkin != null && TowerSkinCatalog.isValidId(pSkin)) {
+      playerTowerSkinId = pSkin;
+    }
+    final oSkin = p.getString('opponent_tower_skin');
+    if (oSkin != null && TowerSkinCatalog.isValidId(oSkin)) {
+      opponentTowerSkinId = oSkin;
+    }
 
     stats.value = PlayerStats(
       wins: p.getInt('stats_wins') ?? 0,
@@ -188,6 +199,22 @@ class StorageService {
     gameMode = value;
     try {
       await _prefs?.setInt('game_mode', value.index);
+    } catch (_) {}
+  }
+
+  Future<void> savePlayerTowerSkin(String skinId) async {
+    if (!TowerSkinCatalog.isValidId(skinId)) return;
+    playerTowerSkinId = skinId;
+    try {
+      await _prefs?.setString('player_tower_skin', skinId);
+    } catch (_) {}
+  }
+
+  Future<void> saveOpponentTowerSkin(String skinId) async {
+    if (!TowerSkinCatalog.isValidId(skinId)) return;
+    opponentTowerSkinId = skinId;
+    try {
+      await _prefs?.setString('opponent_tower_skin', skinId);
     } catch (_) {}
   }
 

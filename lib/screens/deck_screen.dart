@@ -4,9 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../engine/sound_manager.dart';
+import '../engine/storage_service.dart';
 import '../models/card_catalog.dart';
 import '../models/card_model.dart';
+import '../models/tower_skin.dart';
 import '../widgets/card_slot_widget.dart';
+import '../widgets/tower_skin_painter.dart';
 
 class DeckScreen extends StatefulWidget {
   final List<String> initialDeckIds;
@@ -27,6 +30,10 @@ class _DeckScreenState extends State<DeckScreen> {
   late final Set<String> _selectedIds;
   CardModel _focusedCard = CardCatalog.allCards.first;
   CardCategory? _filter;
+  int _activeTab = 0; // 0 = Thẻ bài, 1 = Kiểu tháp
+  bool _editingOpponentTower = false;
+  late String _playerTowerSkinId;
+  late String _opponentTowerSkinId;
 
   @override
   void initState() {
@@ -34,6 +41,25 @@ class _DeckScreenState extends State<DeckScreen> {
     _selectedIds = Set<String>.from(widget.initialDeckIds);
     if (_selectedIds.isNotEmpty) {
       _focusedCard = CardCatalog.byId(_selectedIds.first);
+    }
+    _playerTowerSkinId = StorageService.instance.playerTowerSkinId;
+    _opponentTowerSkinId = StorageService.instance.opponentTowerSkinId;
+  }
+
+  void _selectTowerSkin(String skinId) {
+    HapticFeedback.selectionClick();
+    SoundManager.instance.play(SfxKind.uiSelect, volume: 0.55);
+    setState(() {
+      if (_editingOpponentTower) {
+        _opponentTowerSkinId = skinId;
+      } else {
+        _playerTowerSkinId = skinId;
+      }
+    });
+    if (_editingOpponentTower) {
+      StorageService.instance.saveOpponentTowerSkin(skinId);
+    } else {
+      StorageService.instance.savePlayerTowerSkin(skinId);
     }
   }
 
@@ -110,6 +136,37 @@ class _DeckScreenState extends State<DeckScreen> {
       body: SafeArea(
         child: Column(
           children: [
+            // Thanh chuyển tab Thẻ bài / Kiểu tháp ngay trong màn Kho bài
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 6),
+              child: Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF1E293B),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFF334155)),
+                ),
+                child: Row(
+                  children: [
+                    _TopTabBtn(
+                      label: 'Thẻ bài (${_selectedIds.length}/8)',
+                      icon: Icons.style_rounded,
+                      selected: _activeTab == 0,
+                      onTap: () => setState(() => _activeTab = 0),
+                    ),
+                    _TopTabBtn(
+                      label: 'Kiểu tháp (${TowerSkinCatalog.all.length})',
+                      icon: Icons.castle_rounded,
+                      selected: _activeTab == 1,
+                      onTap: () => setState(() => _activeTab = 1),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (_activeTab == 1)
+              Expanded(child: _buildTowerSkinTab())
+            else ...[
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
               child: SizedBox(
@@ -484,9 +541,196 @@ class _DeckScreenState extends State<DeckScreen> {
                 ),
               ),
             ),
+            ],
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildTowerSkinTab() {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: _TeamTowerToggle(
+                  label: 'Tháp của bạn',
+                  skinName: TowerSkinCatalog.byId(_playerTowerSkinId).name,
+                  accent: const Color(0xFF38BDF8),
+                  selected: !_editingOpponentTower,
+                  onTap: () => setState(() => _editingOpponentTower = false),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _TeamTowerToggle(
+                  label: 'Tháp đối thủ',
+                  skinName: TowerSkinCatalog.byId(_opponentTowerSkinId).name,
+                  accent: const Color(0xFFEF4444),
+                  selected: _editingOpponentTower,
+                  onTap: () => setState(() => _editingOpponentTower = true),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: GridView.builder(
+            padding: const EdgeInsets.fromLTRB(12, 2, 12, 12),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              crossAxisSpacing: 10,
+              mainAxisSpacing: 10,
+              childAspectRatio: 1.24,
+            ),
+            itemCount: TowerSkinCatalog.all.length,
+            itemBuilder: (context, index) {
+              final skin = TowerSkinCatalog.all[index];
+              final isMine = _playerTowerSkinId == skin.id;
+              final isEnemy = _opponentTowerSkinId == skin.id;
+              final isActive = _editingOpponentTower ? isEnemy : isMine;
+              final badgeText = isMine && isEnemy
+                  ? 'CẢ HAI'
+                  : isMine
+                      ? 'BẠN'
+                      : isEnemy
+                          ? 'ĐỊCH'
+                          : null;
+
+              return GestureDetector(
+                onTap: () => _selectTowerSkin(skin.id),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 120),
+                  padding: const EdgeInsets.all(7),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF1E293B),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: isActive
+                          ? const Color(0xFFFDE047)
+                          : const Color(0xFF334155),
+                      width: isActive ? 2.4 : 1.2,
+                    ),
+                    boxShadow: isActive
+                        ? [
+                            BoxShadow(
+                              color: const Color(0xFFFACC15).withAlpha(110),
+                              blurRadius: 8,
+                            ),
+                          ]
+                        : null,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: Stack(
+                          children: [
+                            Positioned.fill(
+                              child: CustomPaint(
+                                painter: TowerSkinPreviewPainter(
+                                  skin: skin,
+                                  isPlayer: !_editingOpponentTower,
+                                ),
+                              ),
+                            ),
+                            if (badgeText != null)
+                              Positioned(
+                                top: 4,
+                                right: 4,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: isMine && isEnemy
+                                        ? const Color(0xFFF59E0B)
+                                        : isMine
+                                            ? const Color(0xFF0EA5E9)
+                                            : const Color(0xFFDC2626),
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(
+                                      color: Colors.white,
+                                      width: 0.9,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    badgeText,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 8.5,
+                                      fontWeight: FontWeight.w900,
+                                      height: 1.0,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        skin.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12.0,
+                          fontWeight: FontWeight.w900,
+                          height: 1.05,
+                        ),
+                      ),
+                      Text(
+                        skin.tagline,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Color(0xFF94A3B8),
+                          fontSize: 9.2,
+                          fontWeight: FontWeight.w600,
+                          height: 1.15,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+          child: SizedBox(
+            width: double.infinity,
+            height: 44,
+            child: FilledButton(
+              onPressed: () {
+                HapticFeedback.lightImpact();
+                Navigator.of(context).pop(
+                  _selectedIds.length == CardCatalog.deckSize
+                      ? _selectedIds.toList(growable: false)
+                      : null,
+                );
+              },
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF0EA5E9),
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              child: const Text(
+                'ĐÃ TỰ ĐỘNG LƯU • QUAY LẠI',
+                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -517,6 +761,112 @@ class _DeckScreenState extends State<DeckScreen> {
       if (c.slowOnHitDuration > 0) 'Làm chậm',
     ];
     return parts.join(' • ');
+  }
+}
+
+class _TopTabBtn extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _TopTabBtn({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          height: 34,
+          decoration: BoxDecoration(
+            color: selected ? const Color(0xFFF59E0B) : Colors.transparent,
+            borderRadius: BorderRadius.circular(9),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                size: 16,
+                color: selected ? const Color(0xFF0F172A) : Colors.white70,
+              ),
+              const SizedBox(width: 5),
+              Text(
+                label,
+                style: TextStyle(
+                  color: selected ? const Color(0xFF0F172A) : Colors.white70,
+                  fontSize: 12.0,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TeamTowerToggle extends StatelessWidget {
+  final String label;
+  final String skinName;
+  final Color accent;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _TeamTowerToggle({
+    required this.label,
+    required this.skinName,
+    required this.accent,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        decoration: BoxDecoration(
+          color: selected ? accent.withAlpha(42) : const Color(0xFF1E293B),
+          borderRadius: BorderRadius.circular(11),
+          border: Border.all(
+            color: selected ? accent : const Color(0xFF334155),
+            width: selected ? 2.0 : 1.1,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                color: selected ? Colors.white : const Color(0xFF94A3B8),
+                fontSize: 10.5,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            Text(
+              skinName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: accent,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

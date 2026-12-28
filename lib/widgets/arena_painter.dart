@@ -8,12 +8,16 @@ import '../models/card_model.dart';
 import '../models/projectile_model.dart';
 import '../models/spell_effect_model.dart';
 import '../models/tower_model.dart';
+import '../models/tower_skin.dart';
 import '../models/unit_model.dart';
 import '../models/vfx_model.dart';
+import 'tower_skin_painter.dart';
 import 'unit_25d_painter.dart';
 
 class ArenaPainter extends CustomPainter {
   final GameEngine engine;
+  final TowerSkin playerTowerSkin;
+  final TowerSkin opponentTowerSkin;
 
   final Paint _fillPaint = Paint()..style = PaintingStyle.fill;
   final Paint _strokePaint = Paint()..style = PaintingStyle.stroke;
@@ -23,6 +27,8 @@ class ArenaPainter extends CustomPainter {
 
   ArenaPainter({
     required this.engine,
+    required this.playerTowerSkin,
+    required this.opponentTowerSkin,
   }) : super(repaint: engine);
 
   @override
@@ -778,69 +784,9 @@ class ArenaPainter extends CustomPainter {
         continue;
       }
 
-      _fillPaint.color = Colors.black.withAlpha(75);
-      canvas.drawOval(
-        Rect.fromCenter(
-          center: Offset(cx, cy + r * 0.42),
-          width: r * 2.15,
-          height: r * 1.45,
-        ),
-        _fillPaint,
-      );
-
       final isPlayer = tower.team == Team.player;
-      final teamColor = tower.hitFlashTimer > 0.0
-          ? Colors.white
-          : isPlayer
-              ? const Color(0xFF2563EB)
-              : const Color(0xFFDC2626);
-      final roofColor =
-          isPlayer ? const Color(0xFF1D4ED8) : const Color(0xFF991B1B);
-
-      // Thân tường đá mặt trước 2.5D giúp tháp đứng cao nổi khối
-      final wallDepth = r * 0.44;
-      final wallRect = RRect.fromRectAndRadius(
-        Rect.fromCenter(
-          center: Offset(cx, cy + wallDepth * 0.56),
-          width: r * 1.92,
-          height: r * 1.82,
-        ),
-        Radius.circular(r * 0.28),
-      );
-      _fillPaint.color = const Color(0xFF64748B);
-      canvas.drawRRect(wallRect, _fillPaint);
-      // Cổng vòm nhỏ mặt trước & cờ hiệu đội trên tường
-      _fillPaint.color = const Color(0xFF334155);
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromCenter(
-            center: Offset(cx, cy + r * 0.96),
-            width: r * 0.44,
-            height: r * 0.34,
-          ),
-          Radius.circular(r * 0.14),
-        ),
-        _fillPaint,
-      );
-      _fillPaint.color =
-          isPlayer ? const Color(0xFF1D4ED8) : const Color(0xFF991B1B);
-      canvas.drawRect(
-        Rect.fromCenter(
-          center: Offset(cx - r * 0.54, cy + r * 0.94),
-          width: r * 0.26,
-          height: r * 0.28,
-        ),
-        _fillPaint,
-      );
-      canvas.drawRect(
-        Rect.fromCenter(
-          center: Offset(cx + r * 0.54, cy + r * 0.94),
-          width: r * 0.26,
-          height: r * 0.28,
-        ),
-        _fillPaint,
-      );
-
+      final skin = isPlayer ? playerTowerSkin : opponentTowerSkin;
+      final recoil = tower.recoilTimer > 0.0 ? r * 0.14 : 0.0;
       final baseRect = RRect.fromRectAndRadius(
         Rect.fromCenter(
           center: Offset(cx, cy),
@@ -849,55 +795,23 @@ class ArenaPainter extends CustomPainter {
         ),
         Radius.circular(r * 0.28),
       );
-      _fillPaint.color = const Color(0xFFCBD5E1);
-      canvas.drawRRect(baseRect, _fillPaint);
-      _strokePaint
-        ..color = const Color(0xFF1E293B)
-        ..strokeWidth = 2.0;
-      canvas.drawRRect(baseRect, _strokePaint);
 
-      // Lỗ châu mai đá 4 góc
-      _fillPaint.color = const Color(0xFFF1F5F9);
-      final merlon = r * 0.34;
-      canvas.drawRect(Rect.fromLTWH(cx - r * 0.92, cy - r * 0.88, merlon, merlon), _fillPaint);
-      canvas.drawRect(Rect.fromLTWH(cx + r * 0.92 - merlon, cy - r * 0.88, merlon, merlon), _fillPaint);
-      canvas.drawRect(Rect.fromLTWH(cx - r * 0.92, cy + r * 0.88 - merlon, merlon, merlon), _fillPaint);
-      canvas.drawRect(Rect.fromLTWH(cx + r * 0.92 - merlon, cy + r * 0.88 - merlon, merlon, merlon), _fillPaint);
-
-      final innerRect = RRect.fromRectAndRadius(
-        Rect.fromCenter(
-          center: Offset(cx, cy - r * 0.06),
-          width: r * 1.38,
-          height: r * 1.28,
-        ),
-        Radius.circular(r * 0.22),
+      TowerSkinPainter.drawTowerBody(
+        canvas: canvas,
+        fill: _fillPaint,
+        stroke: _strokePaint,
+        skin: skin,
+        cx: cx,
+        cy: cy,
+        r: r,
+        isPlayer: isPlayer,
+        isKing: tower.type == TowerType.king,
+        hitFlash: tower.hitFlashTimer > 0.0,
+        turretAngle: tower.turretAngle,
+        recoil: recoil,
       );
-      _fillPaint.color = teamColor;
-      canvas.drawRRect(innerRect, _fillPaint);
 
       if (tower.type == TowerType.king) {
-        _fillPaint.color = roofColor;
-        canvas.drawCircle(Offset(cx, cy - r * 0.06), r * 0.58, _fillPaint);
-
-        // Vương miện vàng kèm ngọc
-        _fillPaint.color = const Color(0xFFFACC15);
-        final crownPath = Path()
-          ..moveTo(cx - r * 0.38, cy + r * 0.08)
-          ..lineTo(cx - r * 0.44, cy - r * 0.28)
-          ..lineTo(cx - r * 0.17, cy - r * 0.10)
-          ..lineTo(cx, cy - r * 0.38)
-          ..lineTo(cx + r * 0.17, cy - r * 0.10)
-          ..lineTo(cx + r * 0.44, cy - r * 0.28)
-          ..lineTo(cx + r * 0.38, cy + r * 0.08)
-          ..close();
-        canvas.drawPath(crownPath, _fillPaint);
-        _strokePaint
-          ..color = const Color(0xFF92400E)
-          ..strokeWidth = 1.2;
-        canvas.drawPath(crownPath, _strokePaint);
-        _fillPaint.color = isPlayer ? const Color(0xFF38BDF8) : const Color(0xFFFB7185);
-        canvas.drawCircle(Offset(cx, cy - r * 0.05), r * 0.11, _fillPaint);
-
         if (!tower.isActive) {
           _drawSimpleText(
             canvas,
@@ -908,41 +822,15 @@ class ArenaPainter extends CustomPainter {
             shadowAlpha: 180,
           );
         }
-      } else {
-        final recoil = tower.recoilTimer > 0.0 ? r * 0.14 : 0.0;
+      } else if (tower.recoilTimer > 0.07) {
         final dx = cos(tower.turretAngle);
         final dy = sin(tower.turretAngle);
-        _strokePaint
-          ..color = const Color(0xFF0F172A)
-          ..strokeWidth = r * 0.30
-          ..strokeCap = StrokeCap.round;
-        canvas.drawLine(
-          Offset(cx - dx * recoil, cy - dy * recoil),
-          Offset(cx + dx * (r * 0.68 - recoil), cy + dy * (r * 0.68 - recoil)),
-          _strokePaint,
-        );
-        _strokePaint
-          ..color = const Color(0xFF64748B)
-          ..strokeWidth = r * 0.14;
-        canvas.drawLine(
-          Offset(cx - dx * recoil, cy - dy * recoil),
-          Offset(cx + dx * (r * 0.60 - recoil), cy + dy * (r * 0.60 - recoil)),
-          _strokePaint,
-        );
-        _fillPaint.color = const Color(0xFFFDE047);
-        canvas.drawCircle(Offset(cx, cy - r * 0.04), r * 0.28, _fillPaint);
-        _strokePaint
-          ..color = const Color(0xFF92400E)
-          ..strokeWidth = 1.2;
-        canvas.drawCircle(Offset(cx, cy - r * 0.04), r * 0.28, _strokePaint);
-        if (tower.recoilTimer > 0.07) {
-          final mx = cx + dx * (r * 0.76);
-          final my = cy + dy * (r * 0.76);
-          _fillPaint.color = const Color(0xFFF97316).withAlpha(210);
-          canvas.drawCircle(Offset(mx, my), r * 0.28, _fillPaint);
-          _fillPaint.color = const Color(0xFFFEF9C3);
-          canvas.drawCircle(Offset(mx, my), r * 0.14, _fillPaint);
-        }
+        final mx = cx + dx * (r * 0.76);
+        final my = cy + dy * (r * 0.76);
+        _fillPaint.color = const Color(0xFFF97316).withAlpha(210);
+        canvas.drawCircle(Offset(mx, my), r * 0.28, _fillPaint);
+        _fillPaint.color = const Color(0xFFFEF9C3);
+        canvas.drawCircle(Offset(mx, my), r * 0.14, _fillPaint);
       }
 
       if (tower.hpRatio < 0.45) {
@@ -1983,5 +1871,7 @@ class ArenaPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant ArenaPainter oldDelegate) =>
-      oldDelegate.engine != engine;
+      oldDelegate.engine != engine ||
+      oldDelegate.playerTowerSkin.id != playerTowerSkin.id ||
+      oldDelegate.opponentTowerSkin.id != opponentTowerSkin.id;
 }

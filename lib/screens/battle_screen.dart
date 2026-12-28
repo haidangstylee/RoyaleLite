@@ -9,6 +9,7 @@ import '../engine/storage_service.dart';
 import '../models/card_catalog.dart';
 import '../models/card_model.dart';
 import '../models/game_state.dart';
+import '../models/tower_skin.dart';
 import '../widgets/arena_painter.dart';
 import '../widgets/card_slot_widget.dart';
 import '../widgets/elixir_bar_widget.dart';
@@ -72,8 +73,6 @@ class _BattleScreenState extends State<BattleScreen>
           SoundManager.instance.playDeployForCard(card, isPlayer: isPlayer),
       onUnitAttackSfx: (unit, isPlayer, isCharged) => SoundManager.instance
           .playAttackForUnit(unit, isPlayer: isPlayer, isCharged: isCharged),
-      onEmoteSfx: (kind, isPlayer) =>
-          SoundManager.instance.playEmote(kind, isPlayer: isPlayer),
       onMatchFinished: (entry) => StorageService.instance.recordMatch(
         entry.result,
         entry.playerCrowns,
@@ -330,7 +329,15 @@ class _BattleScreenState extends State<BattleScreen>
                             onPanEnd: _handleArenaPanEnd,
                             child: CustomPaint(
                               size: Size.infinite,
-                              painter: ArenaPainter(engine: _engine),
+                              painter: ArenaPainter(
+                                engine: _engine,
+                                playerTowerSkin: TowerSkinCatalog.byId(
+                                  StorageService.instance.playerTowerSkinId,
+                                ),
+                                opponentTowerSkin: TowerSkinCatalog.byId(
+                                  StorageService.instance.opponentTowerSkinId,
+                                ),
+                              ),
                               isComplex: true,
                               willChange: true,
                             ),

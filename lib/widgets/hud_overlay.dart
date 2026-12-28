@@ -103,35 +103,16 @@ class HudOverlay extends StatelessWidget {
                         ),
                       ],
                     )
-                  : Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${snapshot.opponentBadge} ${snapshot.opponentName}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 10.2,
-                            fontWeight: FontWeight.w900,
-                            height: 1.08,
-                          ),
-                        ),
-                        Text(
-                          snapshot.opponentStyle.isEmpty
-                              ? difficulty.label
-                              : snapshot.opponentStyle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Color(0xFFFCA5A5),
-                            fontSize: 8.5,
-                            fontWeight: FontWeight.w700,
-                            height: 1.05,
-                          ),
-                        ),
-                      ],
+                  : Text(
+                      '${snapshot.opponentBadge} ${snapshot.opponentName}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10.6,
+                        fontWeight: FontWeight.w900,
+                        height: 1.1,
+                      ),
                     ),
             ),
           ),
@@ -205,19 +186,7 @@ class HudOverlay extends StatelessWidget {
                         height: 1.05,
                       ),
                     ),
-                    if (isAiVsAi)
-                      Text(
-                        snapshot.allyStyle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Color(0xFF7DD3FC),
-                          fontSize: 7.8,
-                          fontWeight: FontWeight.w700,
-                          height: 1.05,
-                        ),
-                      )
-                    else ...[
+                    if (!isAiVsAi) ...[
                       const SizedBox(height: 2.5),
                       ClipRRect(
                         borderRadius: BorderRadius.circular(3),

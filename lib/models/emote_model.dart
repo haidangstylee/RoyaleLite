@@ -29,7 +29,7 @@ extension EmoteKindX on EmoteKind {
       case EmoteKind.fire:
         return '🔥';
       case EmoteKind.crown:
-        return '👑';
+        return '🐓';
     }
   }
 
@@ -46,7 +46,7 @@ extension EmoteKindX on EmoteKind {
       case EmoteKind.wow:
         return 'Wow!';
       case EmoteKind.gg:
-        return 'GG!';
+        return 'GG';
       case EmoteKind.fire:
         return 'Cháy!';
       case EmoteKind.crown:
