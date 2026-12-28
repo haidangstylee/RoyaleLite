@@ -182,10 +182,10 @@ class CardModel {
     return (elixir * 0.14).clamp(0.20, 1.05);
   }
 
-  /// Phép thuật càng nhiều Elixir → thời gian bay/kích hoạt càng lâu.
+  /// Phép thuật / bình thuốc càng nhiều Elixir → thời gian bay & chờ kích hoạt càng rõ rệt.
   double get effectiveSpellTravelTime {
     if (!isSpell) return 0.0;
-    final scaled = 0.18 + (elixir - 1) * 0.22;
+    final scaled = 0.55 + (elixir - 1) * 0.30;
     return scaled > spellTravelTime ? scaled : spellTravelTime;
   }
 

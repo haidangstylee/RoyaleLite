@@ -488,7 +488,7 @@ class GameEngine extends ChangeNotifier {
 
     final deployGap = max(
       1.10,
-      card.isSpell ? 0.90 : min(1.50, card.effectiveDeployTime),
+      card.isSpell ? card.effectiveSpellTravelTime : min(1.50, card.effectiveDeployTime),
     );
     if (isAlly) {
       allyElixir -= card.elixir;
@@ -690,8 +690,8 @@ class GameEngine extends ChangeNotifier {
           team: team,
           kind: ProjectileKind.spellFreeze,
           color: card.secondaryColor,
-          startX: x,
-          startY: y,
+          startX: sx,
+          startY: sy,
           targetX: x,
           targetY: y,
           speed: 0.0,
@@ -710,8 +710,8 @@ class GameEngine extends ChangeNotifier {
           team: team,
           kind: ProjectileKind.spellRage,
           color: card.secondaryColor,
-          startX: x,
-          startY: y,
+          startX: sx,
+          startY: sy,
           targetX: x,
           targetY: y,
           speed: 0.0,
@@ -729,8 +729,8 @@ class GameEngine extends ChangeNotifier {
           team: team,
           kind: ProjectileKind.spellPoison,
           color: card.secondaryColor,
-          startX: x,
-          startY: y,
+          startX: sx,
+          startY: sy,
           targetX: x,
           targetY: y,
           speed: 0.0,

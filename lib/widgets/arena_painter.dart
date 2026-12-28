@@ -1115,6 +1115,17 @@ class ArenaPainter extends CustomPainter {
             ..strokeWidth = 1.6;
           canvas.drawCircle(targetOff, sr * (1.0 - p.progress * 0.65), _strokePaint);
 
+          _strokePaint
+            ..color = const Color(0xFFFDE047).withAlpha(220)
+            ..strokeWidth = 2.6
+            ..strokeCap = StrokeCap.round;
+          canvas.drawArc(
+            Rect.fromCircle(center: targetOff, radius: sr),
+            -pi / 2,
+            2 * pi * p.progress,
+            false,
+            _strokePaint,
+          );
           final arc = sin(p.progress * pi) * unitScale * 3.0;
           // Đuôi sao chổi lửa 4 lớp
           for (var i = 3; i >= 1; i--) {
@@ -1143,6 +1154,17 @@ class ArenaPainter extends CustomPainter {
             ..color = const Color(0xFFE0F2FE).withAlpha(175)
             ..strokeWidth = 1.8;
           canvas.drawCircle(targetOff, sr, _strokePaint);
+          _strokePaint
+            ..color = const Color(0xFFFDE047).withAlpha(215)
+            ..strokeWidth = 2.4
+            ..strokeCap = StrokeCap.round;
+          canvas.drawArc(
+            Rect.fromCircle(center: targetOff, radius: sr),
+            -pi / 2,
+            2 * pi * p.progress,
+            false,
+            _strokePaint,
+          );
           final arc = sin(p.progress * pi) * unitScale * 3.3;
           _strokePaint
             ..color = const Color(0xFFF8FAFC)
@@ -1159,12 +1181,24 @@ class ArenaPainter extends CustomPainter {
             );
           }
         } else if (p.kind == ProjectileKind.spellFreeze) {
-          _fillPaint.color = const Color(0xFF7DD3FC).withAlpha(55);
+          _fillPaint.color = const Color(0xFF7DD3FC).withAlpha(46);
           canvas.drawCircle(targetOff, sr * (0.4 + 0.6 * p.progress), _fillPaint);
           _strokePaint
-            ..color = const Color(0xFFE0F2FE).withAlpha(220)
-            ..strokeWidth = 2.4;
+            ..color = const Color(0xFFE0F2FE).withAlpha(135)
+            ..strokeWidth = 2.0;
           canvas.drawCircle(targetOff, sr, _strokePaint);
+          // Vòng đếm thời gian chờ bình Freeze vỡ
+          _strokePaint
+            ..color = const Color(0xFF38BDF8)
+            ..strokeWidth = 3.2
+            ..strokeCap = StrokeCap.round;
+          canvas.drawArc(
+            Rect.fromCircle(center: targetOff, radius: sr),
+            -pi / 2,
+            2 * pi * p.progress,
+            false,
+            _strokePaint,
+          );
           for (var i = 0; i < 6; i++) {
             final a = i * (pi / 3) + p.progress * 0.8;
             canvas.drawLine(
@@ -1173,23 +1207,38 @@ class ArenaPainter extends CustomPainter {
                 targetOff.dx + cos(a) * sr * 0.85,
                 targetOff.dy + sin(a) * sr * 0.85,
               ),
-              _strokePaint,
+              _strokePaint..strokeWidth = 1.6,
             );
           }
+          _drawPotionBottle(
+            canvas,
+            Offset(px, py - sin(p.progress * pi) * unitScale * 3.2),
+            unitScale * 0.62,
+            const Color(0xFF38BDF8),
+            p.progress * pi * 4.0,
+          );
         } else if (p.kind == ProjectileKind.spellRage) {
-          _fillPaint.color = const Color(0xFFD946EF).withAlpha(48);
+          _fillPaint.color = const Color(0xFFD946EF).withAlpha(42);
           canvas.drawCircle(targetOff, sr, _fillPaint);
           _strokePaint
-            ..color = const Color(0xFFF0ABFC).withAlpha(215)
-            ..strokeWidth = 2.4;
+            ..color = const Color(0xFFF0ABFC).withAlpha(140)
+            ..strokeWidth = 2.0;
+          canvas.drawCircle(targetOff, sr, _strokePaint);
+          // Vòng đếm thời gian chờ bình Rage kích hoạt
+          _strokePaint
+            ..color = const Color(0xFFE879F9)
+            ..strokeWidth = 3.2
+            ..strokeCap = StrokeCap.round;
           canvas.drawArc(
-            Rect.fromCircle(center: targetOff, radius: sr * 0.88),
-            p.progress * 6.0,
-            pi * 1.35,
+            Rect.fromCircle(center: targetOff, radius: sr),
+            -pi / 2,
+            2 * pi * p.progress,
             false,
             _strokePaint,
           );
-          _strokePaint.color = const Color(0xFFFDE047).withAlpha(190);
+          _strokePaint
+            ..color = const Color(0xFFFDE047).withAlpha(205)
+            ..strokeWidth = 2.0;
           canvas.drawArc(
             Rect.fromCircle(center: targetOff, radius: sr * 0.56),
             -p.progress * 7.0,
@@ -1197,15 +1246,54 @@ class ArenaPainter extends CustomPainter {
             false,
             _strokePaint,
           );
+          _drawPotionBottle(
+            canvas,
+            Offset(px, py - sin(p.progress * pi) * unitScale * 2.9),
+            unitScale * 0.58,
+            const Color(0xFFD946EF),
+            p.progress * pi * 4.2,
+          );
         } else if (p.kind == ProjectileKind.spellPoison) {
-          _fillPaint.color = const Color(0xFF10B981).withAlpha(42);
+          _fillPaint.color = const Color(0xFF10B981).withAlpha(38);
           canvas.drawCircle(targetOff, sr, _fillPaint);
           _strokePaint
-            ..color = const Color(0xFFA855F7).withAlpha(200)
-            ..strokeWidth = 2.2;
+            ..color = const Color(0xFFA855F7).withAlpha(130)
+            ..strokeWidth = 2.0;
           canvas.drawCircle(targetOff, sr, _strokePaint);
+          // Vòng đếm thời gian chờ bình Poison vỡ
+          _strokePaint
+            ..color = const Color(0xFF34D399)
+            ..strokeWidth = 3.2
+            ..strokeCap = StrokeCap.round;
+          canvas.drawArc(
+            Rect.fromCircle(center: targetOff, radius: sr),
+            -pi / 2,
+            2 * pi * p.progress,
+            false,
+            _strokePaint,
+          );
+          _drawPotionBottle(
+            canvas,
+            Offset(px, py - sin(p.progress * pi) * unitScale * 3.2),
+            unitScale * 0.62,
+            const Color(0xFF10B981),
+            p.progress * pi * 4.0,
+          );
         } else {
-          // Zap charging lightning streak
+          // Zap charging ring + lightning streak
+          _fillPaint.color = const Color(0xFF38BDF8).withAlpha(36);
+          canvas.drawCircle(targetOff, sr, _fillPaint);
+          _strokePaint
+            ..color = const Color(0xFF7DD3FC)
+            ..strokeWidth = 2.8
+            ..strokeCap = StrokeCap.round;
+          canvas.drawArc(
+            Rect.fromCircle(center: targetOff, radius: sr),
+            -pi / 2,
+            2 * pi * p.progress,
+            false,
+            _strokePaint,
+          );
           _strokePaint
             ..color = const Color(0xFF38BDF8).withAlpha(220)
             ..strokeWidth = 5.2
@@ -1350,6 +1438,44 @@ class ArenaPainter extends CustomPainter {
           );
       }
     }
+  }
+
+  void _drawPotionBottle(
+    Canvas canvas,
+    Offset center,
+    double size,
+    Color liquidColor,
+    double spin,
+  ) {
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.rotate(spin);
+    // Hào quang phát sáng quanh bình thuốc
+    _fillPaint.color = liquidColor.withAlpha(88);
+    canvas.drawCircle(Offset.zero, size * 1.05, _fillPaint);
+    // Thân bình thủy tinh tròn
+    _fillPaint.color = const Color(0xFFE0F2FE);
+    canvas.drawCircle(Offset(0, size * 0.14), size * 0.62, _fillPaint);
+    _fillPaint.color = liquidColor;
+    canvas.drawCircle(Offset(0, size * 0.18), size * 0.48, _fillPaint);
+    // Cổ bình & nút bần gỗ
+    _fillPaint.color = const Color(0xFFE0F2FE);
+    canvas.drawRect(
+      Rect.fromCenter(center: Offset(0, -size * 0.44), width: size * 0.34, height: size * 0.36),
+      _fillPaint,
+    );
+    _fillPaint.color = const Color(0xFFB45309);
+    canvas.drawRect(
+      Rect.fromCenter(center: Offset(0, -size * 0.66), width: size * 0.42, height: size * 0.22),
+      _fillPaint,
+    );
+    _strokePaint
+      ..color = const Color(0xFF0F172A)
+      ..strokeWidth = 1.4;
+    canvas.drawCircle(Offset(0, size * 0.14), size * 0.62, _strokePaint);
+    _fillPaint.color = Colors.white.withAlpha(200);
+    canvas.drawCircle(Offset(-size * 0.18, 0), size * 0.15, _fillPaint);
+    canvas.restore();
   }
 
   void _drawEffects(Canvas canvas, double sx, double sy, double unitScale) {
