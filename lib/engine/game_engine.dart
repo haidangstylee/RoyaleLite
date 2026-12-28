@@ -30,9 +30,12 @@ class GameEngine extends ChangeNotifier {
   static const double _playerEmoteCooldownSec = 2.5;
   static const double _aiEmoteCooldownSec = 4.5;
 
+  final GameMode mode;
   final AiDifficulty difficulty;
   final List<String> playerDeckIds;
+  final String? preferredAllyId;
   final String? preferredOpponentId;
+  final String? preferredOpponent2Id;
   final void Function(HapticKind kind)? onHaptic;
   final void Function(SfxKind kind, double volume)? onSfx;
   final void Function(CardModel card, bool isPlayer)? onCardDeploySfx;
@@ -47,8 +50,25 @@ class GameEngine extends ChangeNotifier {
   late AiCharacter aiCharacter;
   late List<String> currentAiDeckIds;
   late final AiController _ai;
+
+  // Ghế Đồng đội AI & Đối thủ AI 2 (dùng trong chế độ 2v2)
+  DeckManager? allyDeck;
+  AiCharacter? allyCharacter;
+  List<String> currentAllyDeckIds = const [];
+  AiController? _allyAi;
+  double allyElixir = ArenaConstants.startingElixir;
+
+  DeckManager? ai2Deck;
+  AiCharacter? ai2Character;
+  List<String> currentAi2DeckIds = const [];
+  AiController? _ai2;
+  double ai2Elixir = ArenaConstants.startingElixir;
+
   bool playerHasPlayedCard = false;
+  bool aiTeamHasPlayedCard = false;
   double _postMatchTimer = 0.0;
+
+  bool get isTwoVsTwo => mode == GameMode.twoVsTwo;
 
   final List<TowerModel> towers = [];
   final List<UnitModel> units = [];
@@ -92,9 +112,12 @@ class GameEngine extends ChangeNotifier {
   late final ValueNotifier<HudSnapshot> hud;
 
   GameEngine({
+    this.mode = GameMode.oneVsOne,
     required this.difficulty,
     required this.playerDeckIds,
+    this.preferredAllyId,
     this.preferredOpponentId,
+    this.preferredOpponent2Id,
     this.onHaptic,
     this.onSfx,
     this.onCardDeploySfx,
@@ -102,35 +125,78 @@ class GameEngine extends ChangeNotifier {
     this.onEmoteSfx,
     this.onMatchFinished,
   }) {
-    aiCharacter = _pickAiCharacter();
-    currentAiDeckIds = _pickAiDeckIds();
+    aiCharacter = _pickAiCharacter(preferredOpponentId, exclude: const {});
+    currentAiDeckIds = _pickAiDeckIds(aiCharacter);
     playerDeck = DeckManager(playerDeckIds, _rng);
     aiDeck = DeckManager(currentAiDeckIds, _rng);
     _ai = AiController(
       difficulty: difficulty,
       character: aiCharacter,
       rng: _rng,
+      team: Team.ai,
+      initialDelay: 0.0,
     );
+    if (isTwoVsTwo) {
+      final ally = _pickAiCharacter(
+        preferredAllyId,
+        exclude: {aiCharacter.id},
+      );
+      final opp2 = _pickAiCharacter(
+        preferredOpponent2Id,
+        exclude: {aiCharacter.id, ally.id},
+      );
+      allyCharacter = ally;
+      ai2Character = opp2;
+      currentAllyDeckIds = _pickAiDeckIds(ally);
+      currentAi2DeckIds = _pickAiDeckIds(opp2);
+      allyDeck = DeckManager(currentAllyDeckIds, _rng);
+      ai2Deck = DeckManager(currentAi2DeckIds, _rng);
+      _allyAi = AiController(
+        difficulty: difficulty == AiDifficulty.easy
+            ? AiDifficulty.medium
+            : difficulty,
+        character: ally,
+        rng: _rng,
+        team: Team.player,
+        initialDelay: 0.35,
+      );
+      _ai2 = AiController(
+        difficulty: difficulty,
+        character: opp2,
+        rng: _rng,
+        team: Team.ai,
+        initialDelay: 0.70,
+      );
+    }
     hud = ValueNotifier<HudSnapshot>(_buildSnapshot());
     _initMatchState();
   }
 
-  AiCharacter _pickAiCharacter() {
-    if (preferredOpponentId != null) {
-      return AiCharacterCatalog.byId(preferredOpponentId!);
+  AiCharacter _pickAiCharacter(
+    String? preferredId, {
+    required Set<String> exclude,
+  }) {
+    if (preferredId != null) {
+      return AiCharacterCatalog.byId(preferredId);
     }
-    return AiCharacterCatalog.pickRandom(_rng);
+    final pool =
+        AiCharacterCatalog.all.where((c) => !exclude.contains(c.id)).toList();
+    if (pool.isEmpty) return AiCharacterCatalog.pickRandom(_rng);
+    return pool[_rng.nextInt(pool.length)];
   }
 
   bool get isDoubleElixir =>
       phase == MatchPhase.doubleElixir || phase == MatchPhase.overtime;
 
-  List<String> _pickAiDeckIds() => aiCharacter.buildDeck(_rng);
+  List<String> _pickAiDeckIds(AiCharacter ch) => ch.buildDeck(_rng);
 
   void _initMatchState() {
     towers
       ..clear()
-      ..addAll(ArenaConstants.createInitialTowers());
+      ..addAll(ArenaConstants.createInitialTowers(
+        hpMultiplier:
+            isTwoVsTwo ? ArenaConstants.twoVsTwoTowerHpMultiplier : 1.0,
+      ));
     units.clear();
     projectiles.clear();
     effects.clear();
@@ -140,12 +206,35 @@ class GameEngine extends ChangeNotifier {
     floatingTexts.clear();
     _fireworkTimer = 0.0;
 
-    aiCharacter = _pickAiCharacter();
-    currentAiDeckIds = _pickAiDeckIds();
+    aiCharacter = _pickAiCharacter(preferredOpponentId, exclude: const {});
+    currentAiDeckIds = _pickAiDeckIds(aiCharacter);
     playerDeck.reset(playerDeckIds, _rng);
     aiDeck.reset(currentAiDeckIds, _rng);
     _ai.reset(aiCharacter);
+
+    if (isTwoVsTwo) {
+      final ally = _pickAiCharacter(
+        preferredAllyId,
+        exclude: {aiCharacter.id},
+      );
+      final opp2 = _pickAiCharacter(
+        preferredOpponent2Id,
+        exclude: {aiCharacter.id, ally.id},
+      );
+      allyCharacter = ally;
+      ai2Character = opp2;
+      currentAllyDeckIds = _pickAiDeckIds(ally);
+      currentAi2DeckIds = _pickAiDeckIds(opp2);
+      allyDeck!.reset(currentAllyDeckIds, _rng);
+      ai2Deck!.reset(currentAi2DeckIds, _rng);
+      _allyAi!.reset(ally);
+      _ai2!.reset(opp2);
+      allyElixir = ArenaConstants.startingElixir;
+      ai2Elixir = ArenaConstants.startingElixir;
+    }
+
     playerHasPlayedCard = false;
+    aiTeamHasPlayedCard = false;
     _postMatchTimer = 0.0;
 
     playerElixir = ArenaConstants.startingElixir;
@@ -170,7 +259,12 @@ class GameEngine extends ChangeNotifier {
     _aiEmoteCooldown = 0.0;
     _hudSyncTimer = 0.0;
 
-    _showBanner('VS ${aiCharacter.badge} ${aiCharacter.name}', 1.55);
+    _showBanner(
+      isTwoVsTwo
+          ? '2v2: ${allyCharacter!.badge} Bạn VS ${aiCharacter.badge}${ai2Character!.badge}'
+          : 'VS ${aiCharacter.badge} ${aiCharacter.name}',
+      1.75,
+    );
 
     if (_rng.nextDouble() < 0.65) {
       _triggerAiEmote(aiCharacter.greetingEmote, force: true);
@@ -308,28 +402,71 @@ class GameEngine extends ChangeNotifier {
     return true;
   }
 
-  bool playAiCard(int handIndex, double x, double y) {
+  bool playAiCard(int handIndex, double x, double y) => _playSeatCard(
+        team: Team.ai,
+        deck: aiDeck,
+        handIndex: handIndex,
+        x: x,
+        y: y,
+        isAlly: false,
+        seatIndex: 1,
+      );
+
+  bool _playSeatCard({
+    required Team team,
+    required DeckManager deck,
+    required int handIndex,
+    required double x,
+    required double y,
+    required bool isAlly,
+    required int seatIndex,
+  }) {
     if (isPaused ||
         phase == MatchPhase.ended ||
         phase == MatchPhase.tiebreaker) {
       return false;
     }
     if (handIndex < 0 || handIndex >= 4) return false;
-    final card = aiDeck.cardAt(handIndex);
-    if (aiElixir < card.elixir) return false;
+    final card = deck.cardAt(handIndex);
+    final curElixir = isAlly
+        ? allyElixir
+        : (seatIndex == 2 ? ai2Elixir : aiElixir);
+    if (curElixir < card.elixir) return false;
 
     final clampedX = x.clamp(1.0, ArenaConstants.width - 1.0);
     final clampedY = card.isSpell
         ? y.clamp(1.0, ArenaConstants.height - 1.0)
-        : y.clamp(1.2, ArenaConstants.riverTop - 0.25);
+        : team == Team.player
+            ? y.clamp(ArenaConstants.riverBottom + 0.25, ArenaConstants.height - 1.2)
+            : y.clamp(1.2, ArenaConstants.riverTop - 0.25);
 
-    if (!isValidPlacement(Team.ai, card, clampedX, clampedY)) {
+    if (!isValidPlacement(team, card, clampedX, clampedY)) {
       return false;
     }
 
-    aiElixir -= card.elixir;
-    aiDeck.playCardAt(handIndex);
-    _executeCard(Team.ai, card, clampedX, clampedY);
+    if (isAlly) {
+      allyElixir -= card.elixir;
+      playerHasPlayedCard = true;
+    } else if (seatIndex == 2) {
+      ai2Elixir -= card.elixir;
+      aiTeamHasPlayedCard = true;
+    } else {
+      aiElixir -= card.elixir;
+      aiTeamHasPlayedCard = true;
+    }
+    deck.playCardAt(handIndex);
+    _executeCard(team, card, clampedX, clampedY);
+
+    if (isAlly && allyCharacter != null) {
+      _addFloatingText(FloatingTextModel(
+        text: '🤝 ${allyCharacter!.name}',
+        x: clampedX,
+        y: max(1.2, clampedY - 0.8),
+        color: const Color(0xFF7DD3FC),
+        fontSize: 9.5,
+        duration: 0.75,
+      ));
+    }
     return true;
   }
 
@@ -359,7 +496,15 @@ class GameEngine extends ChangeNotifier {
         final offset = _spawnOffset(spawnedOffsetIndex, total, spec.radius);
         final ux = (x + offset.$1).clamp(0.7, ArenaConstants.width - 0.7);
         final uy = (y + offset.$2).clamp(0.7, ArenaConstants.height - 0.7);
-        _spawnSingleUnit(card, spec, team, ux, uy, deployOverride: card.deployTime);
+        _spawnSingleUnit(
+          card,
+          spec,
+          team,
+          ux,
+          uy,
+          deployOverride: card.effectiveDeployTime,
+          initialAttackCooldown: card.firstAttackDelay,
+        );
         spawnedOffsetIndex++;
       }
     }
@@ -372,6 +517,7 @@ class GameEngine extends ChangeNotifier {
     double ux,
     double uy, {
     required double deployOverride,
+    double initialAttackCooldown = 0.25,
   }) {
     final unit = UnitModel(
       uid: _nextUid++,
@@ -407,6 +553,7 @@ class GameEngine extends ChangeNotifier {
       primaryColor: card.primaryColor,
       secondaryColor: spec.accentColor,
       deployTimer: deployOverride,
+      initialAttackCooldown: initialAttackCooldown,
       facingAngle: team == Team.player ? -pi / 2 : pi / 2,
     );
     _pushOutOfTowers(unit);
@@ -454,7 +601,7 @@ class GameEngine extends ChangeNotifier {
           stunDuration: card.stunDuration,
           crownTowerDamageRatio: card.crownTowerDamageRatio,
           isSpell: true,
-          travelDuration: card.spellTravelTime,
+          travelDuration: card.effectiveSpellTravelTime,
         ));
         return;
 
@@ -474,7 +621,7 @@ class GameEngine extends ChangeNotifier {
           freezeDuration: card.freezeDuration,
           crownTowerDamageRatio: card.crownTowerDamageRatio,
           isSpell: true,
-          travelDuration: card.spellTravelTime,
+          travelDuration: card.effectiveSpellTravelTime,
         ));
         return;
 
@@ -493,7 +640,7 @@ class GameEngine extends ChangeNotifier {
           splashRadius: card.spellRadius,
           zoneDuration: card.spellDuration,
           isSpell: true,
-          travelDuration: card.spellTravelTime,
+          travelDuration: card.effectiveSpellTravelTime,
         ));
         return;
 
@@ -513,7 +660,7 @@ class GameEngine extends ChangeNotifier {
           zoneDuration: card.spellDuration,
           crownTowerDamageRatio: card.crownTowerDamageRatio,
           isSpell: true,
-          travelDuration: card.spellTravelTime,
+          travelDuration: card.effectiveSpellTravelTime,
         ));
         return;
 
@@ -533,7 +680,7 @@ class GameEngine extends ChangeNotifier {
           splashRadius: card.spellRadius,
           crownTowerDamageRatio: card.crownTowerDamageRatio,
           isSpell: true,
-          travelDuration: card.spellTravelTime,
+          travelDuration: card.effectiveSpellTravelTime,
         ));
         return;
 
@@ -554,7 +701,7 @@ class GameEngine extends ChangeNotifier {
           knockback: card.knockback,
           crownTowerDamageRatio: card.crownTowerDamageRatio,
           isSpell: true,
-          travelDuration: card.spellTravelTime,
+          travelDuration: card.effectiveSpellTravelTime,
         ));
         return;
     }
@@ -615,7 +762,48 @@ class GameEngine extends ChangeNotifier {
 
     if (phase != MatchPhase.tiebreaker) {
       _updateElixir(dt);
-      _ai.update(dt, this);
+      _ai.update(
+        dt,
+        this,
+        deck: aiDeck,
+        currentElixir: aiElixir,
+        opponentHasPlayedCard: playerHasPlayedCard,
+        playCard: playAiCard,
+      );
+      if (isTwoVsTwo) {
+        _ai2?.update(
+          dt,
+          this,
+          deck: ai2Deck!,
+          currentElixir: ai2Elixir,
+          opponentHasPlayedCard: playerHasPlayedCard,
+          playCard: (idx, x, y) => _playSeatCard(
+            team: Team.ai,
+            deck: ai2Deck!,
+            handIndex: idx,
+            x: x,
+            y: y,
+            isAlly: false,
+            seatIndex: 2,
+          ),
+        );
+        _allyAi?.update(
+          dt,
+          this,
+          deck: allyDeck!,
+          currentElixir: allyElixir,
+          opponentHasPlayedCard: aiTeamHasPlayedCard,
+          playCard: (idx, x, y) => _playSeatCard(
+            team: Team.player,
+            deck: allyDeck!,
+            handIndex: idx,
+            x: x,
+            y: y,
+            isAlly: true,
+            seatIndex: 0,
+          ),
+        );
+      }
     }
 
     _updateActiveZones(dt);
@@ -819,11 +1007,25 @@ class GameEngine extends ChangeNotifier {
     final baseRate = isDoubleElixir
         ? ArenaConstants.doubleElixirPerSec
         : ArenaConstants.regularElixirPerSec;
-    playerElixir = min(ArenaConstants.maxElixir, playerElixir + baseRate * dt);
+    final modeScale = isTwoVsTwo ? ArenaConstants.twoVsTwoElixirScale : 1.0;
+    playerElixir = min(
+      ArenaConstants.maxElixir,
+      playerElixir + baseRate * modeScale * dt,
+    );
     aiElixir = min(
       ArenaConstants.maxElixir,
-      aiElixir + baseRate * difficulty.elixirRateMultiplier * dt,
+      aiElixir + baseRate * modeScale * difficulty.elixirRateMultiplier * dt,
     );
+    if (isTwoVsTwo) {
+      allyElixir = min(
+        ArenaConstants.maxElixir,
+        allyElixir + baseRate * modeScale * dt,
+      );
+      ai2Elixir = min(
+        ArenaConstants.maxElixir,
+        ai2Elixir + baseRate * modeScale * difficulty.elixirRateMultiplier * dt,
+      );
+    }
   }
 
   void _updateTowers(double dt) {
@@ -1955,6 +2157,7 @@ class GameEngine extends ChangeNotifier {
     );
     onMatchFinished?.call(MatchHistoryEntry(
       timestampMs: DateTime.now().millisecondsSinceEpoch,
+      mode: mode,
       result: matchResult,
       playerCrowns: playerCrowns,
       aiCrowns: aiCrowns,
@@ -1962,9 +2165,18 @@ class GameEngine extends ChangeNotifier {
       opponentName: aiCharacter.name,
       opponentBadge: aiCharacter.badge,
       opponentStyle: aiCharacter.styleLabel,
+      opponent2Name: isTwoVsTwo ? ai2Character!.name : '',
+      opponent2Badge: isTwoVsTwo ? ai2Character!.badge : '',
+      opponent2Style: isTwoVsTwo ? ai2Character!.styleLabel : '',
+      allyName: isTwoVsTwo ? allyCharacter!.name : '',
+      allyBadge: isTwoVsTwo ? allyCharacter!.badge : '',
+      allyStyle: isTwoVsTwo ? allyCharacter!.styleLabel : '',
       difficulty: difficulty,
       playerDeckIds: List<String>.from(playerDeckIds),
+      allyDeckIds:
+          isTwoVsTwo ? List<String>.from(currentAllyDeckIds) : const [],
       aiDeckIds: List<String>.from(currentAiDeckIds),
+      ai2DeckIds: isTwoVsTwo ? List<String>.from(currentAi2DeckIds) : const [],
       reason: reason,
     ));
     _emitHudNow();
@@ -2058,6 +2270,18 @@ class GameEngine extends ChangeNotifier {
       opponentBadge: aiCharacter.badge,
       opponentStyle: aiCharacter.styleLabel,
       aiDeckIds: List<String>.unmodifiable(currentAiDeckIds),
+      mode: mode,
+      allyElixir: isTwoVsTwo ? allyElixir : 0.0,
+      allyName: isTwoVsTwo ? allyCharacter!.name : '',
+      allyBadge: isTwoVsTwo ? allyCharacter!.badge : '',
+      allyStyle: isTwoVsTwo ? allyCharacter!.styleLabel : '',
+      allyDeckIds:
+          isTwoVsTwo ? List<String>.unmodifiable(currentAllyDeckIds) : const [],
+      opponent2Name: isTwoVsTwo ? ai2Character!.name : '',
+      opponent2Badge: isTwoVsTwo ? ai2Character!.badge : '',
+      opponent2Style: isTwoVsTwo ? ai2Character!.styleLabel : '',
+      ai2DeckIds:
+          isTwoVsTwo ? List<String>.unmodifiable(currentAi2DeckIds) : const [],
     );
   }
 

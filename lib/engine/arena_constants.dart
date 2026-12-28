@@ -25,6 +25,8 @@ class ArenaConstants {
   static const double startingElixir = 5.0;
   static const double regularElixirPerSec = 1.0 / 2.8;
   static const double doubleElixirPerSec = 1.0 / 1.4;
+  static const double twoVsTwoElixirScale = 0.85;
+  static const double twoVsTwoTowerHpMultiplier = 1.45;
 
   static const double princessHp = 1600.0;
   static const double princessDamage = 68.0;
@@ -41,7 +43,9 @@ class ArenaConstants {
   static const double playerExtendedMinY = 8.2;
   static const double aiExtendedMaxY = 15.8;
 
-  static List<TowerModel> createInitialTowers() {
+  static List<TowerModel> createInitialTowers({double hpMultiplier = 1.0}) {
+    final pHp = princessHp * hpMultiplier;
+    final kHp = kingHp * hpMultiplier;
     return [
       TowerModel(
         id: 'ai_king',
@@ -51,7 +55,7 @@ class ArenaConstants {
         x: width / 2,
         y: 2.35,
         radius: kingRadius,
-        maxHp: kingHp,
+        maxHp: kHp,
         damage: kingDamage,
         attackInterval: kingInterval,
         range: kingRange,
@@ -65,7 +69,7 @@ class ArenaConstants {
         x: leftLaneX,
         y: 5.25,
         radius: princessRadius,
-        maxHp: princessHp,
+        maxHp: pHp,
         damage: princessDamage,
         attackInterval: princessInterval,
         range: princessRange,
@@ -79,7 +83,7 @@ class ArenaConstants {
         x: rightLaneX,
         y: 5.25,
         radius: princessRadius,
-        maxHp: princessHp,
+        maxHp: pHp,
         damage: princessDamage,
         attackInterval: princessInterval,
         range: princessRange,
@@ -93,7 +97,7 @@ class ArenaConstants {
         x: leftLaneX,
         y: height - 5.25,
         radius: princessRadius,
-        maxHp: princessHp,
+        maxHp: pHp,
         damage: princessDamage,
         attackInterval: princessInterval,
         range: princessRange,
@@ -107,7 +111,7 @@ class ArenaConstants {
         x: rightLaneX,
         y: height - 5.25,
         radius: princessRadius,
-        maxHp: princessHp,
+        maxHp: pHp,
         damage: princessDamage,
         attackInterval: princessInterval,
         range: princessRange,
@@ -121,7 +125,7 @@ class ArenaConstants {
         x: width / 2,
         y: height - 2.35,
         radius: kingRadius,
-        maxHp: kingHp,
+        maxHp: kHp,
         damage: kingDamage,
         attackInterval: kingInterval,
         range: kingRange,

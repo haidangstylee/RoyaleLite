@@ -41,6 +41,7 @@ class UnitModel {
   final Color secondaryColor;
 
   /// Trạng thái động trong vòng lặp 60fps
+  final double totalDeployDuration;
   double deployTimer;
   double attackCooldown;
   double stunTimer;
@@ -94,10 +95,12 @@ class UnitModel {
     required this.primaryColor,
     required this.secondaryColor,
     required this.deployTimer,
+    double initialAttackCooldown = 0.25,
     required this.facingAngle,
   })  : hp = maxHp,
         maxShieldHp = shieldHp,
-        attackCooldown = 0.25,
+        totalDeployDuration = deployTimer,
+        attackCooldown = initialAttackCooldown,
         stunTimer = 0.0,
         freezeTimer = 0.0,
         slowTimer = 0.0,
@@ -119,6 +122,9 @@ class UnitModel {
   bool get isBuildingHunter =>
       targetPreference == TargetPreference.buildingsOnly;
   bool get isDeploying => deployTimer > 0.0;
+  double get deployProgress => totalDeployDuration > 0.0
+      ? (1.0 - (deployTimer / totalDeployDuration)).clamp(0.0, 1.0)
+      : 1.0;
   bool get isStunned => stunTimer > 0.0;
   bool get isFrozen => freezeTimer > 0.0;
   bool get isSlowed => slowTimer > 0.0;

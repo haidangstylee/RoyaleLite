@@ -20,9 +20,13 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   late AiDifficulty _difficulty;
+  late GameMode _mode;
   late int _activeSlot;
   late List<String> _deckIds;
+  String? _selectedAllyId;
   String? _selectedOpponentId;
+  String? _selectedOpponent2Id;
+  int _pickSeat = 1; // 0: Đồng đội, 1: Đối thủ 1, 2: Đối thủ 2
   bool _showSettings = false;
   bool _showStats = false;
 
@@ -30,6 +34,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _difficulty = StorageService.instance.difficulty;
+    _mode = StorageService.instance.gameMode;
     _activeSlot = StorageService.instance.activeSlot;
     _deckIds = StorageService.instance.activeDeck;
     SoundManager.instance.playBgm(BgmTrack.menu);
@@ -67,21 +72,47 @@ class _HomeScreenState extends State<HomeScreen> {
     await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => BattleScreen(
+          mode: _mode,
           difficulty: _difficulty,
           playerDeckIds: List<String>.from(_deckIds),
+          preferredAllyId: _mode == GameMode.twoVsTwo ? _selectedAllyId : null,
           preferredOpponentId: _selectedOpponentId,
+          preferredOpponent2Id:
+              _mode == GameMode.twoVsTwo ? _selectedOpponent2Id : null,
         ),
       ),
     );
     SoundManager.instance.playBgm(BgmTrack.menu);
   }
 
+  String? get _currentPickedId {
+    if (_mode == GameMode.oneVsOne) return _selectedOpponentId;
+    if (_pickSeat == 0) return _selectedAllyId;
+    if (_pickSeat == 2) return _selectedOpponent2Id;
+    return _selectedOpponentId;
+  }
+
+  void _setCurrentPickedId(String? id) {
+    setState(() {
+      if (_mode == GameMode.oneVsOne) {
+        _selectedOpponentId = id;
+      } else if (_pickSeat == 0) {
+        _selectedAllyId = id;
+      } else if (_pickSeat == 2) {
+        _selectedOpponent2Id = id;
+      } else {
+        _selectedOpponentId = id;
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final avgElixir = CardCatalog.averageElixir(_deckIds);
-    final selectedChar = _selectedOpponentId == null
-        ? null
-        : AiCharacterCatalog.byId(_selectedOpponentId!);
+    final isTwoVsTwo = _mode == GameMode.twoVsTwo;
+    final pickedId = _currentPickedId;
+    final selectedChar =
+        pickedId == null ? null : AiCharacterCatalog.byId(pickedId);
 
     return Scaffold(
       body: Stack(
@@ -314,14 +345,57 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                                 child: Column(
                                   children: [
-                                    const Text(
-                                      'CHỌN ĐỘ KHÓ AI',
-                                      style: TextStyle(
-                                        color: Color(0xFFFDE047),
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w900,
-                                        letterSpacing: 1.1,
-                                      ),
+                                    Row(
+                                      children: [
+                                        const Text(
+                                          'CHẾ ĐỘ & ĐỘ KHÓ',
+                                          style: TextStyle(
+                                            color: Color(0xFFFDE047),
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w900,
+                                            letterSpacing: 1.0,
+                                          ),
+                                        ),
+                                        const Spacer(),
+                                        _ModePill(
+                                          label: '1v1',
+                                          selected: !isTwoVsTwo,
+                                          accent: const Color(0xFF38BDF8),
+                                          onTap: () {
+                                            HapticFeedback.selectionClick();
+                                            SoundManager.instance.play(
+                                              SfxKind.uiSelect,
+                                              volume: 0.65,
+                                            );
+                                            StorageService.instance.saveGameMode(
+                                              GameMode.oneVsOne,
+                                            );
+                                            setState(() {
+                                              _mode = GameMode.oneVsOne;
+                                              _pickSeat = 1;
+                                            });
+                                          },
+                                        ),
+                                        const SizedBox(width: 5),
+                                        _ModePill(
+                                          label: '2v2',
+                                          selected: isTwoVsTwo,
+                                          accent: const Color(0xFFFACC15),
+                                          onTap: () {
+                                            HapticFeedback.selectionClick();
+                                            SoundManager.instance.play(
+                                              SfxKind.uiSelect,
+                                              volume: 0.65,
+                                            );
+                                            StorageService.instance.saveGameMode(
+                                              GameMode.twoVsTwo,
+                                            );
+                                            setState(() {
+                                              _mode = GameMode.twoVsTwo;
+                                            });
+                                          },
+                                        ),
+                                      ],
                                     ),
                                     const SizedBox(height: 7),
                                     Row(
@@ -451,31 +525,72 @@ class _HomeScreenState extends State<HomeScreen> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Row(
-                                      children: [
-                                        const Text(
-                                          'ĐỐI THỦ AI (10 NHÂN VẬT)',
-                                          style: TextStyle(
-                                            color: Color(0xFFE9D5FF),
-                                            fontSize: 10.5,
-                                            fontWeight: FontWeight.w900,
-                                            letterSpacing: 0.9,
+                                    if (!isTwoVsTwo)
+                                      Row(
+                                        children: [
+                                          const Text(
+                                            'ĐỐI THỦ AI (10 NHÂN VẬT)',
+                                            style: TextStyle(
+                                              color: Color(0xFFE9D5FF),
+                                              fontSize: 10.5,
+                                              fontWeight: FontWeight.w900,
+                                              letterSpacing: 0.9,
+                                            ),
                                           ),
-                                        ),
-                                        const Spacer(),
-                                        Text(
-                                          selectedChar == null
-                                              ? '🎲 Ngẫu nhiên'
-                                              : '${selectedChar.badge} ${selectedChar.styleLabel}',
-                                          style: TextStyle(
-                                            color: selectedChar?.color ??
-                                                const Color(0xFFFDE047),
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.w900,
+                                          const Spacer(),
+                                          Text(
+                                            selectedChar == null
+                                                ? '🎲 Ngẫu nhiên'
+                                                : '${selectedChar.badge} ${selectedChar.styleLabel}',
+                                            style: TextStyle(
+                                              color: selectedChar?.color ??
+                                                  const Color(0xFFFDE047),
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w900,
+                                            ),
                                           ),
-                                        ),
-                                      ],
-                                    ),
+                                        ],
+                                      )
+                                    else
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: _SeatTab(
+                                              label: _selectedAllyId == null
+                                                  ? '🤝 Đồng đội'
+                                                  : '🤝 ${AiCharacterCatalog.byId(_selectedAllyId!).name}',
+                                              selected: _pickSeat == 0,
+                                              accent: const Color(0xFF38BDF8),
+                                              onTap: () =>
+                                                  setState(() => _pickSeat = 0),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Expanded(
+                                            child: _SeatTab(
+                                              label: _selectedOpponentId == null
+                                                  ? '⚔ Địch 1'
+                                                  : '⚔ ${AiCharacterCatalog.byId(_selectedOpponentId!).name}',
+                                              selected: _pickSeat == 1,
+                                              accent: const Color(0xFFF87171),
+                                              onTap: () =>
+                                                  setState(() => _pickSeat = 1),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Expanded(
+                                            child: _SeatTab(
+                                              label: _selectedOpponent2Id == null
+                                                  ? '🔥 Địch 2'
+                                                  : '🔥 ${AiCharacterCatalog.byId(_selectedOpponent2Id!).name}',
+                                              selected: _pickSeat == 2,
+                                              accent: const Color(0xFFFB923C),
+                                              onTap: () =>
+                                                  setState(() => _pickSeat = 2),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     const SizedBox(height: 7),
                                     SizedBox(
                                       height: 54,
@@ -487,8 +602,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                             const SizedBox(width: 6),
                                         itemBuilder: (context, idx) {
                                           if (idx == 0) {
-                                            final active =
-                                                _selectedOpponentId == null;
+                                            final active = pickedId == null;
                                             return _OpponentChip(
                                               badge: '🎲',
                                               name: 'Ngẫu nhiên',
@@ -501,17 +615,13 @@ class _HomeScreenState extends State<HomeScreen> {
                                                   SfxKind.uiSelect,
                                                   volume: 0.6,
                                                 );
-                                                setState(
-                                                  () => _selectedOpponentId =
-                                                      null,
-                                                );
+                                                _setCurrentPickedId(null);
                                               },
                                             );
                                           }
                                           final ch =
                                               AiCharacterCatalog.all[idx - 1];
-                                          final active =
-                                              _selectedOpponentId == ch.id;
+                                          final active = pickedId == ch.id;
                                           return _OpponentChip(
                                             badge: ch.badge,
                                             name: ch.name,
@@ -524,10 +634,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                                 SfxKind.uiSelect,
                                                 volume: 0.6,
                                               );
-                                              setState(
-                                                () => _selectedOpponentId =
-                                                    ch.id,
-                                              );
+                                              _setCurrentPickedId(ch.id);
                                             },
                                           );
                                         },
@@ -536,7 +643,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                     const SizedBox(height: 5),
                                     Text(
                                       selectedChar == null
-                                          ? 'Tự động bốc ngẫu nhiên 1 trong 10 nhân vật với lối đánh & bộ bài riêng'
+                                          ? (isTwoVsTwo
+                                              ? 'Chế độ 2v2: bốc ngẫu nhiên Đồng đội & 2 Đối thủ AI (tháp +45% HP)'
+                                              : 'Tự động bốc ngẫu nhiên 1 trong 10 nhân vật với lối đánh & bộ bài riêng')
                                           : '${selectedChar.name}: ${selectedChar.description}',
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
@@ -797,7 +906,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                 lipColor: const Color(0xFF92400E),
                                 borderColor: const Color(0xFFFEF9C3),
                                 icon: Icons.play_arrow_rounded,
-                                label: 'CHIẾN ĐẤU!',
+                                label: isTwoVsTwo
+                                    ? 'CHIẾN ĐẤU 2v2!'
+                                    : 'CHIẾN ĐẤU!',
                                 textColor: const Color(0xFF451A03),
                                 fontSize: 19,
                                 onTap: _startBattle,
@@ -845,6 +956,89 @@ class _HomeScreenState extends State<HomeScreen> {
           const Color(0xFF7F1D1D),
         );
     }
+  }
+}
+
+class _ModePill extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final Color accent;
+  final VoidCallback onTap;
+
+  const _ModePill({
+    required this.label,
+    required this.selected,
+    required this.accent,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3.5),
+        decoration: BoxDecoration(
+          color: selected ? accent : const Color(0xFF0F172A),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: selected ? Colors.white : const Color(0xFF475569),
+            width: selected ? 1.5 : 1.0,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: selected ? const Color(0xFF0F172A) : const Color(0xFFCBD5E1),
+            fontSize: 10.5,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SeatTab extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final Color accent;
+  final VoidCallback onTap;
+
+  const _SeatTab({
+    required this.label,
+    required this.selected,
+    required this.accent,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3.5),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected ? accent.withAlpha(220) : const Color(0xFF0F172A),
+          borderRadius: BorderRadius.circular(7),
+          border: Border.all(
+            color: selected ? Colors.white : accent.withAlpha(130),
+            width: selected ? 1.4 : 1.0,
+          ),
+        ),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: selected ? const Color(0xFF0F172A) : const Color(0xFFE2E8F0),
+            fontSize: 9.0,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+      ),
+    );
   }
 }
 

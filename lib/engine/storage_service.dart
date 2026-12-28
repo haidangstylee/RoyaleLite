@@ -82,6 +82,7 @@ class StorageService {
 
   int activeSlot = 0;
   AiDifficulty difficulty = AiDifficulty.medium;
+  GameMode gameMode = GameMode.oneVsOne;
   double bgmVolume = 0.42;
   double sfxVolume = 0.90;
   bool bgmEnabled = true;
@@ -115,6 +116,9 @@ class StorageService {
     difficulty =
         AiDifficulty.values[diffIdx.clamp(0, AiDifficulty.values.length - 1)];
 
+    final modeIdx = p.getInt('game_mode') ?? GameMode.oneVsOne.index;
+    gameMode = GameMode.values[modeIdx.clamp(0, GameMode.values.length - 1)];
+
     bgmVolume = (p.getDouble('bgm_volume') ?? 0.42).clamp(0.0, 1.0);
     sfxVolume = (p.getDouble('sfx_volume') ?? 0.90).clamp(0.0, 1.0);
     bgmEnabled = p.getBool('bgm_enabled') ?? true;
@@ -135,6 +139,8 @@ class StorageService {
       final entry = MatchHistoryEntry.fromJsonString(s);
       if (entry != null &&
           entry.aiDeckIds.every(_isValidCardId) &&
+          entry.ai2DeckIds.every(_isValidCardId) &&
+          entry.allyDeckIds.every(_isValidCardId) &&
           entry.playerDeckIds.every(_isValidCardId)) {
         parsed.add(entry);
       }
@@ -174,6 +180,13 @@ class StorageService {
     difficulty = value;
     try {
       await _prefs?.setInt('ai_difficulty', value.index);
+    } catch (_) {}
+  }
+
+  Future<void> saveGameMode(GameMode value) async {
+    gameMode = value;
+    try {
+      await _prefs?.setInt('game_mode', value.index);
     } catch (_) {}
   }
 

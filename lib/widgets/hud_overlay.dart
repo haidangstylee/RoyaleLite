@@ -28,21 +28,24 @@ class HudOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isTwoVsTwo = snapshot.mode == GameMode.twoVsTwo;
     final isUrgent = snapshot.phase == MatchPhase.overtime ||
         snapshot.phase == MatchPhase.tiebreaker ||
         snapshot.isDoubleElixir;
 
     final phaseLabel = snapshot.phase == MatchPhase.tiebreaker
-        ? 'TIEBREAKER'
+        ? 'TIEBREAK'
         : snapshot.phase == MatchPhase.overtime
             ? 'OVERTIME'
             : snapshot.isDoubleElixir
                 ? 'x2 ELIXIR'
-                : 'AI • ${difficulty.label}';
+                : isTwoVsTwo
+                    ? '2v2 • ${difficulty.label}'
+                    : 'AI • ${difficulty.label}';
 
     return Container(
-      height: 48,
-      padding: const EdgeInsets.symmetric(horizontal: 6),
+      height: isTwoVsTwo ? 50 : 48,
+      padding: const EdgeInsets.symmetric(horizontal: 5),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
@@ -56,53 +59,82 @@ class HudOverlay extends StatelessWidget {
       child: Row(
         children: [
           _CrownBadge(count: snapshot.aiCrowns, isPlayer: false),
-          const SizedBox(width: 5),
+          const SizedBox(width: 4),
           Expanded(
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2.5),
               decoration: BoxDecoration(
-                color: const Color(0xFF0F172A).withAlpha(165),
+                color: const Color(0xFF0F172A).withAlpha(170),
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
-                  color: const Color(0xFFEF4444).withAlpha(155),
+                  color: const Color(0xFFEF4444).withAlpha(160),
                   width: 1.0,
                 ),
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${snapshot.opponentBadge} ${snapshot.opponentName}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 10.2,
-                      fontWeight: FontWeight.w900,
-                      height: 1.08,
+              child: isTwoVsTwo
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${snapshot.opponentBadge} ${snapshot.opponentName}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 9.2,
+                            fontWeight: FontWeight.w900,
+                            height: 1.1,
+                          ),
+                        ),
+                        Text(
+                          '${snapshot.opponent2Badge} ${snapshot.opponent2Name}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Color(0xFFFCA5A5),
+                            fontSize: 9.0,
+                            fontWeight: FontWeight.w800,
+                            height: 1.1,
+                          ),
+                        ),
+                      ],
+                    )
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${snapshot.opponentBadge} ${snapshot.opponentName}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10.2,
+                            fontWeight: FontWeight.w900,
+                            height: 1.08,
+                          ),
+                        ),
+                        Text(
+                          snapshot.opponentStyle.isEmpty
+                              ? difficulty.label
+                              : snapshot.opponentStyle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Color(0xFFFCA5A5),
+                            fontSize: 8.5,
+                            fontWeight: FontWeight.w700,
+                            height: 1.05,
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                  Text(
-                    snapshot.opponentStyle.isEmpty
-                        ? difficulty.label
-                        : snapshot.opponentStyle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Color(0xFFFCA5A5),
-                      fontSize: 8.5,
-                      fontWeight: FontWeight.w700,
-                      height: 1.05,
-                    ),
-                  ),
-                ],
-              ),
             ),
           ),
-          const SizedBox(width: 5),
+          const SizedBox(width: 4),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
             decoration: BoxDecoration(
               color: isUrgent
                   ? const Color(0xFF7C2D12)
@@ -124,7 +156,7 @@ class HudOverlay extends StatelessWidget {
                     color: isUrgent
                         ? const Color(0xFFFDE047)
                         : const Color(0xFF94A3B8),
-                    fontSize: 8.2,
+                    fontSize: 7.8,
                     fontWeight: FontWeight.w800,
                     height: 1.0,
                   ),
@@ -133,7 +165,7 @@ class HudOverlay extends StatelessWidget {
                   _formatClock(snapshot.remainingSeconds),
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 13.5,
+                    fontSize: 13.0,
                     fontWeight: FontWeight.w900,
                     height: 1.12,
                     fontFeatures: [FontFeature.tabularFigures()],
@@ -142,12 +174,65 @@ class HudOverlay extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 5),
+          if (isTwoVsTwo) ...[
+            const SizedBox(width: 4),
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0F172A).withAlpha(170),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: const Color(0xFF38BDF8).withAlpha(165),
+                    width: 1.0,
+                  ),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${snapshot.allyBadge} ${snapshot.allyName}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Color(0xFFBAE6FD),
+                        fontSize: 9.0,
+                        fontWeight: FontWeight.w900,
+                        height: 1.05,
+                      ),
+                    ),
+                    const SizedBox(height: 2.5),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(3),
+                      child: Container(
+                        height: 5.5,
+                        color: const Color(0xFF1E293B),
+                        child: FractionallySizedBox(
+                          alignment: Alignment.centerLeft,
+                          widthFactor:
+                              (snapshot.allyElixir / 10.0).clamp(0.0, 1.0),
+                          child: Container(
+                            decoration: const BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: [Color(0xFFC084FC), Color(0xFF9333EA)],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(width: 4),
           _CrownBadge(count: snapshot.playerCrowns, isPlayer: true),
-          const SizedBox(width: 5),
+          const SizedBox(width: 4),
           SizedBox(
-            width: 32,
-            height: 32,
+            width: 30,
+            height: 30,
             child: IconButton(
               padding: EdgeInsets.zero,
               onPressed: onToggleSound,
@@ -165,14 +250,14 @@ class HudOverlay extends StatelessWidget {
                 color: soundEnabled
                     ? const Color(0xFFFACC15)
                     : const Color(0xFF64748B),
-                size: 17,
+                size: 16,
               ),
             ),
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: 3),
           SizedBox(
-            width: 32,
-            height: 32,
+            width: 30,
+            height: 30,
             child: IconButton(
               padding: EdgeInsets.zero,
               onPressed: onPauseTap,
@@ -188,7 +273,7 @@ class HudOverlay extends StatelessWidget {
                     ? Icons.play_arrow_rounded
                     : Icons.pause_rounded,
                 color: Colors.white,
-                size: 19,
+                size: 18,
               ),
             ),
           ),
@@ -209,7 +294,7 @@ class _CrownBadge extends StatelessWidget {
     final top = isPlayer ? const Color(0xFF3B82F6) : const Color(0xFFEF4444);
     final bot = isPlayer ? const Color(0xFF1D4ED8) : const Color(0xFFB91C1C);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 3.5),
+      padding: const EdgeInsets.symmetric(horizontal: 5.5, vertical: 3.5),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
@@ -227,15 +312,15 @@ class _CrownBadge extends StatelessWidget {
         children: [
           const Icon(
             Icons.emoji_events_rounded,
-            size: 12.5,
+            size: 12,
             color: Color(0xFFFACC15),
           ),
-          const SizedBox(width: 2),
+          const SizedBox(width: 1.5),
           Text(
             '$count',
             style: const TextStyle(
               color: Colors.white,
-              fontSize: 12,
+              fontSize: 11.5,
               fontWeight: FontWeight.w900,
               height: 1.0,
             ),

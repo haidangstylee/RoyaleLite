@@ -697,11 +697,35 @@ class ArenaPainter extends CustomPainter {
       );
 
       if (u.isDeploying) {
+        final ringRect = Rect.fromCircle(
+          center: Offset(cx, groundCy),
+          radius: r * 1.28,
+        );
         _strokePaint
-          ..color = (isPlayer ? const Color(0xFF38BDF8) : const Color(0xFFF87171))
-              .withAlpha(200)
-          ..strokeWidth = 2.0;
-        canvas.drawCircle(Offset(cx, groundCy), r * 1.25, _strokePaint);
+          ..color = Colors.black.withAlpha(115)
+          ..strokeWidth = 3.2;
+        canvas.drawCircle(Offset(cx, groundCy), r * 1.28, _strokePaint);
+        _strokePaint
+          ..color = isPlayer ? const Color(0xFF38BDF8) : const Color(0xFFF87171)
+          ..strokeWidth = 2.4;
+        canvas.drawArc(
+          ringRect,
+          -pi / 2,
+          2 * pi * u.deployProgress,
+          false,
+          _strokePaint,
+        );
+        // Điểm đầu vàng báo hiệu tiến độ triệu hồi
+        final headAngle = -pi / 2 + 2 * pi * u.deployProgress;
+        _fillPaint.color = const Color(0xFFFDE047);
+        canvas.drawCircle(
+          Offset(
+            cx + cos(headAngle) * r * 1.28,
+            groundCy + sin(headAngle) * r * 1.28,
+          ),
+          2.2,
+          _fillPaint,
+        );
       }
 
       final bodyColor = u.hitFlashTimer > 0.0 ? Colors.white : u.primaryColor;

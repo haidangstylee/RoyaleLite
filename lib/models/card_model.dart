@@ -170,6 +170,25 @@ class CardModel {
   double get dps => attackInterval > 0.0 ? (damage / attackInterval) : 0.0;
   double get crownTowerSpellDamage => damage * crownTowerDamageRatio;
 
+  /// Thẻ càng nhiều Elixir → thời gian xuất hiện (triệu hồi) càng lâu.
+  double get effectiveDeployTime {
+    if (isSpell) return 0.0;
+    return 0.45 + (elixir - 1) * 0.32;
+  }
+
+  /// Độ trễ trước đòn đánh/chiêu đầu tiên sau khi xuất hiện (tăng theo Elixir).
+  double get firstAttackDelay {
+    if (isSpell) return 0.0;
+    return (elixir * 0.14).clamp(0.20, 1.05);
+  }
+
+  /// Phép thuật càng nhiều Elixir → thời gian bay/kích hoạt càng lâu.
+  double get effectiveSpellTravelTime {
+    if (!isSpell) return 0.0;
+    final scaled = 0.18 + (elixir - 1) * 0.22;
+    return scaled > spellTravelTime ? scaled : spellTravelTime;
+  }
+
   String get imageAsset => 'assets/cards/$id.jpg';
 
   Color get frameColor {

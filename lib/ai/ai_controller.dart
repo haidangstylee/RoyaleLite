@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import '../engine/arena_constants.dart';
+import '../engine/deck_manager.dart';
 import '../engine/game_engine.dart';
 import '../models/ai_character.dart';
 import '../models/card_model.dart';
@@ -37,8 +38,12 @@ class _ClusterResult {
   });
 }
 
+/// Bộ điều khiển AI đối xứng — dùng chung cho cả AI địch (`Team.ai`)
+/// và Đồng đội AI trong chế độ 2v2 (`Team.player`).
 class AiController {
   final AiDifficulty difficulty;
+  final Team team;
+  final double initialDelay;
   AiCharacter character;
   final Random _rng;
   double _decisionTimer = 0.6;
@@ -47,18 +52,35 @@ class AiController {
     required this.difficulty,
     required this.character,
     required Random rng,
+    this.team = Team.ai,
+    this.initialDelay = 0.0,
   }) : _rng = rng;
+
+  bool get _isPlayerTeam => team == Team.player;
+  Team get _enemyTeam => _isPlayerTeam ? Team.ai : Team.player;
+
+  /// Đổi tọa độ dọc quy chuẩn theo phe địch (`Team.ai`: 0→11.2) sang phe hiện tại
+  double _myY(double aiY) =>
+      _isPlayerTeam ? (ArenaConstants.height - aiY) : aiY;
 
   void reset(AiCharacter newCharacter) {
     character = newCharacter;
-    _decisionTimer = difficulty == AiDifficulty.hard
+    final base = difficulty == AiDifficulty.hard
         ? 0.30
         : difficulty == AiDifficulty.medium
             ? 0.55
             : 1.05;
+    _decisionTimer = base + initialDelay;
   }
 
-  void update(double dt, GameEngine engine) {
+  void update(
+    double dt,
+    GameEngine engine, {
+    required DeckManager deck,
+    required double currentElixir,
+    required bool opponentHasPlayedCard,
+    required bool Function(int handIndex, double x, double y) playCard,
+  }) {
     if (engine.phase == MatchPhase.tiebreaker ||
         engine.phase == MatchPhase.ended) {
       return;
@@ -67,7 +89,13 @@ class AiController {
     _decisionTimer -= dt;
     if (_decisionTimer > 0.0) return;
 
-    final played = _tryTakeAction(engine);
+    final played = _tryTakeAction(
+      engine,
+      deck: deck,
+      currentElixir: currentElixir,
+      opponentHasPlayedCard: opponentHasPlayedCard,
+      playCard: playCard,
+    );
 
     final base = difficulty.reactionInterval;
     if (played) {
@@ -77,36 +105,46 @@ class AiController {
     }
   }
 
-  bool _tryTakeAction(GameEngine engine) {
-    // Luật tính cách "Chỉ thủ / Đợi bạn đi trước" (Trần Kiên, An Tĩnh)
-    final mustWaitForPlayer = character.waitsForPlayerFirst &&
-        !engine.playerHasPlayedCard &&
-        engine.aiElixir < 9.7 &&
+  bool _tryTakeAction(
+    GameEngine engine, {
+    required DeckManager deck,
+    required double currentElixir,
+    required bool opponentHasPlayedCard,
+    required bool Function(int handIndex, double x, double y) playCard,
+  }) {
+    // Luật tính cách "Chỉ thủ / Đợi đối phương đi trước" (Trần Kiên, An Tĩnh)
+    final mustWaitForOpponent = character.waitsForPlayerFirst &&
+        !opponentHasPlayedCard &&
+        currentElixir < 9.7 &&
         engine.matchTime < 35.0;
-    if (mustWaitForPlayer) {
+    if (mustWaitForOpponent) {
       return false;
     }
 
     switch (difficulty) {
       case AiDifficulty.easy:
-        return _playEasy(engine);
+        return _playEasy(engine, deck, currentElixir, playCard);
       case AiDifficulty.medium:
-        return _playMedium(engine);
+        return _playMedium(engine, deck, currentElixir, playCard);
       case AiDifficulty.hard:
-        return _playHard(engine);
+        return _playHard(engine, deck, currentElixir, playCard);
     }
   }
 
-  bool _playEasy(GameEngine engine) {
-    // Dễ bản mới: đã biết phòng thủ cơ bản + dùng thẻ tủ của nhân vật
+  bool _playEasy(
+    GameEngine engine,
+    DeckManager deck,
+    double currentElixir,
+    bool Function(int handIndex, double x, double y) playCard,
+  ) {
     final leftThreat = _computeLaneThreat(engine, 0);
     final rightThreat = _computeLaneThreat(engine, 2);
     final maxThreat = max(leftThreat, rightThreat);
 
     final affordable = <int>[];
     for (var i = 0; i < 4; i++) {
-      final c = engine.aiDeck.cardAt(i);
-      if (c.elixir <= engine.aiElixir && (!c.isSpell || c.damage > 0)) {
+      final c = deck.cardAt(i);
+      if (c.elixir <= currentElixir && (!c.isSpell || c.damage > 0)) {
         affordable.add(i);
       }
     }
@@ -114,11 +152,11 @@ class AiController {
 
     if (maxThreat <= 0.8 &&
         character.waitsForPlayerFirst &&
-        engine.aiElixir < 9.5) {
+        currentElixir < 9.5) {
       return false;
     }
 
-    if (maxThreat <= 0.8 && engine.aiElixir < 6.5 && _rng.nextDouble() < 0.30) {
+    if (maxThreat <= 0.8 && currentElixir < 6.5 && _rng.nextDouble() < 0.30) {
       return false;
     }
 
@@ -126,12 +164,12 @@ class AiController {
         ? (leftThreat >= rightThreat ? 0 : 2)
         : (_rng.nextBool() ? 0 : 2);
     final handIndex = affordable[_rng.nextInt(affordable.length)];
-    final card = engine.aiDeck.cardAt(handIndex);
+    final card = deck.cardAt(handIndex);
 
     if (card.isSpell) {
-      final cluster = _findBestEnemyCluster(engine, card.spellRadius);
+      final cluster = _findBestCluster(engine, _enemyTeam, card.spellRadius);
       if (cluster != null && cluster.count >= 2) {
-        return engine.playAiCard(handIndex, cluster.x, cluster.y);
+        return playCard(handIndex, cluster.x, cluster.y);
       }
       return false;
     }
@@ -139,27 +177,54 @@ class AiController {
     final pt = maxThreat > 0.8
         ? _pickDefensePoint(engine, lane, card)
         : _pickPushPoint(lane, card);
-    return engine.playAiCard(handIndex, pt.$1, pt.$2);
+    return playCard(handIndex, pt.$1, pt.$2);
   }
 
-  bool _playMedium(GameEngine engine) {
-    final finish = _findSpellFinisher(engine);
+  bool _playMedium(
+    GameEngine engine,
+    DeckManager deck,
+    double currentElixir,
+    bool Function(int handIndex, double x, double y) playCard,
+  ) {
+    final finish = _findSpellFinisher(engine, deck, currentElixir);
     if (finish != null) {
-      return engine.playAiCard(finish.handIndex, finish.x, finish.y);
+      return playCard(finish.handIndex, finish.x, finish.y);
     }
-    return _playSmart(engine, aggressiveness: 0.72, jitter: 10.0);
+    return _playSmart(
+      engine,
+      deck,
+      currentElixir,
+      playCard,
+      aggressiveness: 0.72,
+      jitter: 10.0,
+    );
   }
 
-  bool _playHard(GameEngine engine) {
-    final finish = _findSpellFinisher(engine);
+  bool _playHard(
+    GameEngine engine,
+    DeckManager deck,
+    double currentElixir,
+    bool Function(int handIndex, double x, double y) playCard,
+  ) {
+    final finish = _findSpellFinisher(engine, deck, currentElixir);
     if (finish != null) {
-      return engine.playAiCard(finish.handIndex, finish.x, finish.y);
+      return playCard(finish.handIndex, finish.x, finish.y);
     }
-    return _playSmart(engine, aggressiveness: 1.0, jitter: 4.5);
+    return _playSmart(
+      engine,
+      deck,
+      currentElixir,
+      playCard,
+      aggressiveness: 1.0,
+      jitter: 4.5,
+    );
   }
 
   bool _playSmart(
-    GameEngine engine, {
+    GameEngine engine,
+    DeckManager deck,
+    double currentElixir,
+    bool Function(int handIndex, double x, double y) playCard, {
     required double aggressiveness,
     required double jitter,
   }) {
@@ -182,12 +247,12 @@ class AiController {
 
     // 1. Hỗ trợ Rage đúng lúc lên cụm đồng minh đang ép sân địch
     for (var i = 0; i < 4; i++) {
-      final card = engine.aiDeck.cardAt(i);
-      if (card.spellKind == SpellKind.rage && card.elixir <= engine.aiElixir) {
-        final allyCluster = _findBestAlliedCluster(engine, card.spellRadius);
-        if (allyCluster != null &&
-            allyCluster.y >= 11.8 &&
-            allyCluster.count >= 2) {
+      final card = deck.cardAt(i);
+      if (card.spellKind == SpellKind.rage && card.elixir <= currentElixir) {
+        final allyCluster = _findBestCluster(engine, team, card.spellRadius);
+        final pushedForward = allyCluster != null &&
+            (_isPlayerTeam ? allyCluster.y <= 12.2 : allyCluster.y >= 11.8);
+        if (pushedForward && allyCluster.count >= 2) {
           options.add(_PlayOption(
             handIndex: i,
             card: card,
@@ -214,12 +279,13 @@ class AiController {
 
     if (primaryThreat > 0.75) {
       for (var i = 0; i < 4; i++) {
-        final card = engine.aiDeck.cardAt(i);
-        if (card.elixir > engine.aiElixir) continue;
+        final card = deck.cardAt(i);
+        if (card.elixir > currentElixir) continue;
 
         if (card.isSpell) {
           if (card.spellKind == SpellKind.rage) continue;
-          final cluster = _findBestEnemyCluster(engine, card.spellRadius);
+          final cluster =
+              _findBestCluster(engine, _enemyTeam, card.spellRadius);
           if (cluster == null) continue;
 
           if (card.spellKind == SpellKind.arrows &&
@@ -316,7 +382,7 @@ class AiController {
 
         // Lối đánh "Đợi đi trước rồi phản làn ngược" (An Tĩnh)
         if (style == AiPlaystyle.counterWait &&
-            engine.aiElixir >= 7.5 &&
+            currentElixir >= 7.5 &&
             (card.id == 'hog_rider' ||
                 card.id == 'battle_ram' ||
                 card.id == 'balloon')) {
@@ -342,12 +408,12 @@ class AiController {
       }
     }
 
-    // 3. Combo Freeze / Poison tấn công lên tháp địch khi lính AI đang áp sát tháp
+    // 3. Combo Freeze / Poison tấn công lên tháp địch khi lính đồng minh áp sát tháp
     final attackingTower = _findEnemyTowerUnderAlliedPressure(engine);
     if (attackingTower != null) {
       for (var i = 0; i < 4; i++) {
-        final card = engine.aiDeck.cardAt(i);
-        if (card.elixir > engine.aiElixir) continue;
+        final card = deck.cardAt(i);
+        if (card.elixir > currentElixir) continue;
         if (card.spellKind == SpellKind.freeze ||
             card.spellKind == SpellKind.poison ||
             card.spellKind == SpellKind.fireball) {
@@ -370,13 +436,15 @@ class AiController {
     final alliedTank = _findForwardAlliedTank(engine);
     if (alliedTank != null) {
       for (var i = 0; i < 4; i++) {
-        final card = engine.aiDeck.cardAt(i);
-        if (card.elixir > engine.aiElixir || card.isSpell) continue;
+        final card = deck.cardAt(i);
+        if (card.elixir > currentElixir || card.isSpell) continue;
         if (card.category == CardCategory.ranged ||
             card.category == CardCategory.flying) {
           final suppX = alliedTank.x.clamp(1.6, 16.4);
-          final suppY = (alliedTank.y - 2.3).clamp(4.0, 10.6);
-          if (engine.isValidPlacement(Team.ai, card, suppX, suppY)) {
+          final suppY = _isPlayerTeam
+              ? (alliedTank.y + 2.3).clamp(13.4, 20.0)
+              : (alliedTank.y - 2.3).clamp(4.0, 10.6);
+          if (engine.isValidPlacement(team, card, suppX, suppY)) {
             options.add(_PlayOption(
               handIndex: i,
               card: card,
@@ -401,15 +469,15 @@ class AiController {
                 : (engine.isDoubleElixir ? 4.8 : 6.0);
 
     final shouldPush = primaryThreat <= (isRushStyle ? 3.0 : 1.1) &&
-        engine.aiElixir >= pushElixirThreshold;
+        currentElixir >= pushElixirThreshold;
 
     if (shouldPush) {
       final chosenLane = _chooseStrategicPushLane(engine, style);
-      final hasRangedInHand = _handContainsRangedOrFlying(engine);
+      final hasRangedInHand = _handContainsRangedOrFlying(deck);
 
       for (var i = 0; i < 4; i++) {
-        final card = engine.aiDeck.cardAt(i);
-        if (card.elixir > engine.aiElixir || card.isSpell) continue;
+        final card = deck.cardAt(i);
+        if (card.elixir > currentElixir || card.isSpell) continue;
 
         final pushPoint = _pickPushPoint(chosenLane, card);
         var score = 50.0 + _rng.nextDouble() * jitter;
@@ -444,15 +512,13 @@ class AiController {
 
     // 6. Rỉa máu tháp bằng phép ở lối chơi Control / SpellMaster khi gần đầy Elixir
     if ((style == AiPlaystyle.control || style == AiPlaystyle.spellMaster) &&
-        engine.aiElixir >= 8.5 &&
+        currentElixir >= 8.5 &&
         primaryThreat <= 0.8) {
-      final targetTower = _lowestPlayerTower(engine);
+      final targetTower = _lowestEnemyTower(engine);
       if (targetTower != null) {
         for (var i = 0; i < 4; i++) {
-          final card = engine.aiDeck.cardAt(i);
-          if (card.isSpell &&
-              card.damage > 0 &&
-              card.elixir <= engine.aiElixir) {
+          final card = deck.cardAt(i);
+          if (card.isSpell && card.damage > 0 && card.elixir <= currentElixir) {
             options.add(_PlayOption(
               handIndex: i,
               card: card,
@@ -476,21 +542,25 @@ class AiController {
       chosen = options[1];
     }
 
-    return engine.playAiCard(chosen.handIndex, chosen.x, chosen.y);
+    return playCard(chosen.handIndex, chosen.x, chosen.y);
   }
 
-  _PlayOption? _findSpellFinisher(GameEngine engine) {
-    final playerTowers = engine.towers
-        .where((t) => t.team == Team.player && !t.isDestroyed)
+  _PlayOption? _findSpellFinisher(
+    GameEngine engine,
+    DeckManager deck,
+    double currentElixir,
+  ) {
+    final enemyTowers = engine.towers
+        .where((t) => t.team == _enemyTeam && !t.isDestroyed)
         .toList();
-    if (playerTowers.isEmpty) return null;
+    if (enemyTowers.isEmpty) return null;
 
     for (var i = 0; i < 4; i++) {
-      final card = engine.aiDeck.cardAt(i);
-      if (!card.isSpell || card.damage <= 0 || card.elixir > engine.aiElixir) {
+      final card = deck.cardAt(i);
+      if (!card.isSpell || card.damage <= 0 || card.elixir > currentElixir) {
         continue;
       }
-      for (final tower in playerTowers) {
+      for (final tower in enemyTowers) {
         if (tower.hp <= card.crownTowerSpellDamage) {
           return _PlayOption(
             handIndex: i,
@@ -507,9 +577,9 @@ class AiController {
 
   (double, double)? _findEnemyTowerUnderAlliedPressure(GameEngine engine) {
     for (final t in engine.towers) {
-      if (t.team != Team.player || t.isDestroyed) continue;
+      if (t.team != _enemyTeam || t.isDestroyed) continue;
       for (final u in engine.units) {
-        if (u.team == Team.ai && !u.isDead && u.distanceTo(t.x, t.y) <= 4.2) {
+        if (u.team == team && !u.isDead && u.distanceTo(t.x, t.y) <= 4.2) {
           return (t.x, t.y);
         }
       }
@@ -517,11 +587,11 @@ class AiController {
     return null;
   }
 
-  (double, double)? _lowestPlayerTower(GameEngine engine) {
+  (double, double)? _lowestEnemyTower(GameEngine engine) {
     double bestHp = double.infinity;
     (double, double)? bestPos;
     for (final t in engine.towers) {
-      if (t.team != Team.player || t.isDestroyed) continue;
+      if (t.team != _enemyTeam || t.isDestroyed) continue;
       if (t.hp < bestHp) {
         bestHp = t.hp;
         bestPos = (t.x, t.y);
@@ -537,9 +607,11 @@ class AiController {
   }) {
     final result = <UnitModel>[];
     for (final unit in engine.units) {
-      if (unit.team != Team.player || unit.isDead) continue;
+      if (unit.team != _enemyTeam || unit.isDead) continue;
       if (ArenaConstants.laneOfX(unit.x) != lane) continue;
-      if (dangerZoneOnly && unit.y > 15.5) continue;
+      if (dangerZoneOnly) {
+        if (_isPlayerTeam ? unit.y < 8.5 : unit.y > 15.5) continue;
+      }
       result.add(unit);
     }
     return result;
@@ -551,7 +623,10 @@ class AiController {
   double _scoreEnemyGroup(List<UnitModel> enemies) {
     var score = 0.0;
     for (final u in enemies) {
-      final urgency = u.y < ArenaConstants.riverCenterY ? 1.85 : 1.0;
+      final crossed = _isPlayerTeam
+          ? u.y > ArenaConstants.riverCenterY
+          : u.y < ArenaConstants.riverCenterY;
+      final urgency = crossed ? 1.85 : 1.0;
       final weight = u.maxHp >= 1400
           ? 3.0
           : u.maxHp >= 700
@@ -577,19 +652,24 @@ class AiController {
   UnitModel? _findForwardAlliedTank(GameEngine engine) {
     UnitModel? best;
     for (final u in engine.units) {
-      if (u.team != Team.ai || u.isDead) continue;
-      if ((u.category == CardCategory.tank || u.isHeavyFrontline) &&
-          u.y >= 6.0 &&
-          u.y <= 15.5) {
-        if (best == null || u.y > best.y) best = u;
+      if (u.team != team || u.isDead) continue;
+      if (!(u.category == CardCategory.tank || u.isHeavyFrontline)) continue;
+      if (_isPlayerTeam) {
+        if (u.y >= 8.5 && u.y <= 18.0) {
+          if (best == null || u.y < best.y) best = u;
+        }
+      } else {
+        if (u.y >= 6.0 && u.y <= 15.5) {
+          if (best == null || u.y > best.y) best = u;
+        }
       }
     }
     return best;
   }
 
-  bool _handContainsRangedOrFlying(GameEngine engine) {
+  bool _handContainsRangedOrFlying(DeckManager deck) {
     for (var i = 0; i < 4; i++) {
-      final c = engine.aiDeck.cardAt(i);
+      final c = deck.cardAt(i);
       if (c.category == CardCategory.ranged ||
           c.category == CardCategory.flying) {
         return true;
@@ -604,14 +684,14 @@ class AiController {
     } else if (_rng.nextDouble() < 0.25) {
       return _rng.nextBool() ? 0 : 2;
     }
-    final pLeft = engine.findTowerById('p_left');
-    final pRight = engine.findTowerById('p_right');
-    if (pLeft != null && pRight != null) {
-      if (!pLeft.isDestroyed && !pRight.isDestroyed) {
-        return pLeft.hp <= pRight.hp ? 0 : 2;
+    final eLeft = engine.findTowerById(_isPlayerTeam ? 'ai_left' : 'p_left');
+    final eRight = engine.findTowerById(_isPlayerTeam ? 'ai_right' : 'p_right');
+    if (eLeft != null && eRight != null) {
+      if (!eLeft.isDestroyed && !eRight.isDestroyed) {
+        return eLeft.hp <= eRight.hp ? 0 : 2;
       }
-      if (pLeft.isDestroyed && !pRight.isDestroyed) return 2;
-      if (pRight.isDestroyed && !pLeft.isDestroyed) return 0;
+      if (eLeft.isDestroyed && !eRight.isDestroyed) return 2;
+      if (eRight.isDestroyed && !eLeft.isDestroyed) return 0;
     }
     return _rng.nextBool() ? 0 : 2;
   }
@@ -624,13 +704,18 @@ class AiController {
     final enemies = _enemiesInLane(engine, lane, dangerZoneOnly: true);
     final baseLaneX =
         lane == 0 ? ArenaConstants.leftLaneX : ArenaConstants.rightLaneX;
-    if (enemies.isEmpty) return (baseLaneX, 7.6);
+    if (enemies.isEmpty) return (baseLaneX, _myY(7.6));
 
-    enemies.sort((a, b) => a.y.compareTo(b.y));
+    enemies.sort(
+      (a, b) => _isPlayerTeam ? b.y.compareTo(a.y) : a.y.compareTo(b.y),
+    );
     final front = enemies.first;
-    final offset = card.category == CardCategory.ranged ? -2.8 : -0.8;
+    final offsetMag = card.category == CardCategory.ranged ? 2.8 : 0.8;
+    final offset = _isPlayerTeam ? offsetMag : -offsetMag;
     final x = (front.x + (_rng.nextDouble() - 0.5) * 0.8).clamp(1.5, 16.5);
-    final y = (front.y + offset).clamp(5.6, 10.6);
+    final y = _isPlayerTeam
+        ? (front.y + offset).clamp(13.4, 18.4)
+        : (front.y + offset).clamp(5.6, 10.6);
     return (x, y);
   }
 
@@ -639,80 +724,60 @@ class AiController {
         lane == 0 ? ArenaConstants.leftLaneX : ArenaConstants.rightLaneX;
     final x = (baseLaneX + (_rng.nextDouble() - 0.5) * 1.4).clamp(1.5, 16.5);
 
-    double y;
+    double aiY;
     if (card.id == 'hog_rider' ||
         card.id == 'battle_ram' ||
         card.id == 'balloon' ||
         card.id == 'royal_giant' ||
         card.id == 'prince' ||
         card.id == 'dark_prince') {
-      y = 10.3;
+      aiY = 10.3;
     } else if (card.id == 'giant' ||
         card.id == 'mini_golem' ||
         card.id == 'pekka') {
-      y = 6.0;
+      aiY = 6.0;
     } else if (card.category == CardCategory.ranged) {
-      y = 7.3;
+      aiY = 7.3;
     } else {
-      y = 9.4;
+      aiY = 9.4;
     }
-    return (x, y);
+    return (x, _myY(aiY));
   }
 
-  _ClusterResult? _findBestEnemyCluster(GameEngine engine, double radius) {
+  _ClusterResult? _findBestCluster(
+    GameEngine engine,
+    Team targetTeam,
+    double radius,
+  ) {
     _ClusterResult? best;
     for (final anchor in engine.units) {
-      if (anchor.team != Team.player || anchor.isDead) continue;
+      if (anchor.team != targetTeam || anchor.isDead) continue;
 
       var sx = 0.0;
       var sy = 0.0;
       var count = 0;
       var value = 0.0;
       for (final other in engine.units) {
-        if (other.team != Team.player || other.isDead) continue;
+        if (other.team != targetTeam || other.isDead) continue;
         if (anchor.distanceTo(other.x, other.y) <= radius) {
           sx += other.x;
           sy += other.y;
           count++;
-          value += other.maxHp >= 400
-              ? 1.9
-              : other.isSwarmMember
-                  ? 0.5
-                  : 1.0;
+          value += targetTeam == team
+              ? (other.maxHp >= 700 ? 2.0 : 1.0)
+              : (other.maxHp >= 400
+                  ? 1.9
+                  : other.isSwarmMember
+                      ? 0.5
+                      : 1.0);
         }
       }
-      if (best == null ||
-          count > best.count ||
-          (count == best.count && value > best.value)) {
-        best = _ClusterResult(
-          x: sx / count,
-          y: sy / count,
-          count: count,
-          value: value,
-        );
-      }
-    }
-    return best;
-  }
-
-  _ClusterResult? _findBestAlliedCluster(GameEngine engine, double radius) {
-    _ClusterResult? best;
-    for (final anchor in engine.units) {
-      if (anchor.team != Team.ai || anchor.isDead) continue;
-      var sx = 0.0;
-      var sy = 0.0;
-      var count = 0;
-      var value = 0.0;
-      for (final other in engine.units) {
-        if (other.team != Team.ai || other.isDead) continue;
-        if (anchor.distanceTo(other.x, other.y) <= radius) {
-          sx += other.x;
-          sy += other.y;
-          count++;
-          value += other.maxHp >= 700 ? 2.0 : 1.0;
-        }
-      }
-      if (best == null || value > best.value) {
+      final isBetter = best == null ||
+          (targetTeam == team
+              ? value > best.value
+              : (count > best.count ||
+                  (count == best.count && value > best.value)));
+      if (isBetter) {
         best = _ClusterResult(
           x: sx / count,
           y: sy / count,

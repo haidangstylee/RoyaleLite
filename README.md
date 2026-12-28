@@ -10,7 +10,9 @@ Game chiến thuật thẻ bài 2D offline phong cách Clash Royale, viết bằ
 - **8 Emoji / Emote tương tác trong trận** (Cười, Tuyệt!, Tức!, Khóc, Wow!, GG!, Cháy!, Gáy!) kèm bóng thoại nổi & phản hồi cảm xúc từ AI.
 - **31+14 = 45 hiệu ứng âm thanh offline (.wav)** cho thẻ bài, chiêu thức riêng từng lính, emote, sập tháp & thắng/thua (âm bắn trụ dịu nhỏ nền) + **3 bản nhạc nền BGM `44.1 kHz`** (Sảnh chờ / Giao tranh / x2 Elixir) có thanh trượt âm lượng riêng.
 - **Hiệu ứng sân đấu & Game Feel**: cây cối, cờ phướn bay theo gió, vết cháy/băng/độc lưu trên cỏ, hạt tia lửa/băng/đá sập/pháo hoa ăn mừng, rút thẻ nảy mượt & ảnh lính `128×128` sắc nét Retina.
-- **Lưu offline (`shared_preferences`)**: 3 ô bộ bài độc lập (Giant / Hog Cycle / P.E.K.K.A), độ khó AI, cài đặt âm lượng, bảng thành tích & **lịch sử 10 trận gần nhất** (xem rõ 8 lá bài đối thủ đã dùng).
+- **Chế độ `1v1` & `2v2` offline**: chọn **1v1** hoặc **2v2** (Bạn + 1 Đồng đội AI có thanh Elixir riêng đấu 2 AI đối thủ, máu tháp +45%, Elixir cân bằng `0.85×`/người).
+- **Thời gian triệu hồi & ra chiêu tỉ lệ thuận với Elixir**: thẻ bài càng tốn dầu sẽ có vòng chờ xuất hiện và độ trễ ra đòn/phép đầu tiên càng lâu (`2E` nhanh nhất → `7E` P.E.K.K.A chậm nhất), hiển thị trực quan bằng vòng đếm tiến độ vàng trên sân.
+- **Lưu offline (`shared_preferences`)**: 3 ô bộ bài độc lập (Giant / Hog Cycle / P.E.K.K.A), chế độ & độ khó AI, cài đặt âm lượng, bảng thành tích & **lịch sử 10 trận gần nhất** (xem rõ 8 lá bài của đối thủ 1/2 & đồng đội).
 - **10 Nhân vật AI có tên & lối đánh riêng** (Trần Kiên chỉ thủ đợi đi trước, Lê Bạo chỉ công, Minh Khôn kiểm soát, Bà Lửa phép lan, Hoàng Băng đóng băng, Hùng Titan đập nặng, Vy Bầy Đàn, Kha Sấm Sét, An Tĩnh phản làn, Vua Đấu Trường) với **độ khó tăng ~3–4×** (`Dễ` / `Trung bình` / `Khó`) và cơ chế **khóa chặt mục tiêu** (đang đánh lính/trụ nào sẽ giữ đến khi hạ gục, không quay đầu khi địch đi tới từ phía sau).
 - **Emoji trong trận**: bóng thoại nổi nhỏ gọn không che sân, nút mở bảng emote ở khay dưới phóng to **gấp 2× diện tích** dễ bấm.
 - **Độ rung kết thúc trận**: tự động ngắt tối đa sau **3 giây** kể từ khi trận đấu khép lại.

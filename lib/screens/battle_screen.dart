@@ -20,15 +20,21 @@ import '../widgets/settings_dialog.dart';
 import 'result_screen.dart';
 
 class BattleScreen extends StatefulWidget {
+  final GameMode mode;
   final AiDifficulty difficulty;
   final List<String> playerDeckIds;
+  final String? preferredAllyId;
   final String? preferredOpponentId;
+  final String? preferredOpponent2Id;
 
   const BattleScreen({
     super.key,
+    this.mode = GameMode.oneVsOne,
     required this.difficulty,
     required this.playerDeckIds,
+    this.preferredAllyId,
     this.preferredOpponentId,
+    this.preferredOpponent2Id,
   });
 
   @override
@@ -52,9 +58,12 @@ class _BattleScreenState extends State<BattleScreen>
     WidgetsBinding.instance.addObserver(this);
 
     _engine = GameEngine(
+      mode: widget.mode,
       difficulty: widget.difficulty,
       playerDeckIds: widget.playerDeckIds,
+      preferredAllyId: widget.preferredAllyId,
       preferredOpponentId: widget.preferredOpponentId,
+      preferredOpponent2Id: widget.preferredOpponent2Id,
       onHaptic: _handleHaptic,
       onSfx: (kind, vol) => SoundManager.instance.play(kind, volume: vol),
       onCardDeploySfx: (card, isPlayer) =>
@@ -509,6 +518,7 @@ class _BattleScreenState extends State<BattleScreen>
                   ),
                 if (snap.phase == MatchPhase.ended && snap.result != null)
                   ResultOverlay(
+                    mode: snap.mode,
                     result: snap.result!,
                     reason: snap.resultReason,
                     playerCrowns: snap.playerCrowns,
@@ -518,6 +528,14 @@ class _BattleScreenState extends State<BattleScreen>
                     opponentBadge: snap.opponentBadge,
                     opponentStyle: snap.opponentStyle,
                     aiDeckIds: snap.aiDeckIds,
+                    opponent2Name: snap.opponent2Name,
+                    opponent2Badge: snap.opponent2Badge,
+                    opponent2Style: snap.opponent2Style,
+                    ai2DeckIds: snap.ai2DeckIds,
+                    allyName: snap.allyName,
+                    allyBadge: snap.allyBadge,
+                    allyStyle: snap.allyStyle,
+                    allyDeckIds: snap.allyDeckIds,
                     onRematch: () {
                       _lastTick = null;
                       _lastBgmPhase = MatchPhase.regular;

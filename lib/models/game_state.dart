@@ -2,6 +2,16 @@ import 'emote_model.dart';
 
 enum AiDifficulty { easy, medium, hard }
 
+enum GameMode { oneVsOne, twoVsTwo }
+
+extension GameModeX on GameMode {
+  String get label => this == GameMode.twoVsTwo ? '2v2' : '1v1';
+
+  String get description => this == GameMode.twoVsTwo
+      ? 'Bạn + 1 Đồng đội AI đấu 2 AI đối thủ (tháp +45% HP)'
+      : 'Solo 1v1 đối đầu 1 trong 10 nhân vật AI';
+}
+
 extension AiDifficultyX on AiDifficulty {
   String get label {
     switch (this) {
@@ -55,7 +65,9 @@ enum MatchPhase { regular, doubleElixir, overtime, tiebreaker, ended }
 enum MatchResult { playerWin, aiWin, draw }
 
 class HudSnapshot {
+  final GameMode mode;
   final double playerElixir;
+  final double allyElixir;
   final double remainingSeconds;
   final MatchPhase phase;
   final bool isDoubleElixir;
@@ -75,9 +87,19 @@ class HudSnapshot {
   final String opponentBadge;
   final String opponentStyle;
   final List<String> aiDeckIds;
+  final String opponent2Name;
+  final String opponent2Badge;
+  final String opponent2Style;
+  final List<String> ai2DeckIds;
+  final String allyName;
+  final String allyBadge;
+  final String allyStyle;
+  final List<String> allyDeckIds;
 
   const HudSnapshot({
+    this.mode = GameMode.oneVsOne,
     required this.playerElixir,
+    this.allyElixir = 0.0,
     required this.remainingSeconds,
     required this.phase,
     required this.isDoubleElixir,
@@ -97,5 +119,13 @@ class HudSnapshot {
     this.opponentBadge = '⚔',
     this.opponentStyle = '',
     this.aiDeckIds = const [],
+    this.opponent2Name = '',
+    this.opponent2Badge = '',
+    this.opponent2Style = '',
+    this.ai2DeckIds = const [],
+    this.allyName = '',
+    this.allyBadge = '',
+    this.allyStyle = '',
+    this.allyDeckIds = const [],
   });
 }

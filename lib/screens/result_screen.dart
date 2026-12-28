@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import '../models/card_catalog.dart';
 import '../models/game_state.dart';
 
-class ResultOverlay extends StatelessWidget {
+class ResultOverlay extends StatefulWidget {
+  final GameMode mode;
   final MatchResult result;
   final String reason;
   final int playerCrowns;
@@ -13,11 +14,20 @@ class ResultOverlay extends StatelessWidget {
   final String opponentBadge;
   final String opponentStyle;
   final List<String> aiDeckIds;
+  final String opponent2Name;
+  final String opponent2Badge;
+  final String opponent2Style;
+  final List<String> ai2DeckIds;
+  final String allyName;
+  final String allyBadge;
+  final String allyStyle;
+  final List<String> allyDeckIds;
   final VoidCallback onRematch;
   final VoidCallback onExitHome;
 
   const ResultOverlay({
     super.key,
+    this.mode = GameMode.oneVsOne,
     required this.result,
     required this.reason,
     required this.playerCrowns,
@@ -27,26 +37,57 @@ class ResultOverlay extends StatelessWidget {
     this.opponentBadge = '⚔',
     this.opponentStyle = '',
     this.aiDeckIds = const [],
+    this.opponent2Name = '',
+    this.opponent2Badge = '',
+    this.opponent2Style = '',
+    this.ai2DeckIds = const [],
+    this.allyName = '',
+    this.allyBadge = '',
+    this.allyStyle = '',
+    this.allyDeckIds = const [],
     required this.onRematch,
     required this.onExitHome,
   });
 
   @override
+  State<ResultOverlay> createState() => _ResultOverlayState();
+}
+
+class _ResultOverlayState extends State<ResultOverlay> {
+  int _deckTab = 0; // 0: Địch 1, 1: Địch 2, 2: Đồng đội
+
+  @override
   Widget build(BuildContext context) {
-    final (title, accent) = switch (result) {
+    final isTwoVsTwo = widget.mode == GameMode.twoVsTwo;
+    final (title, accent) = switch (widget.result) {
       MatchResult.playerWin => ('CHIẾN THẮNG!', const Color(0xFFFACC15)),
       MatchResult.aiWin => ('THẤT BẠI!', const Color(0xFFF87171)),
       MatchResult.draw => ('HÒA NHAU!', const Color(0xFF93C5FD)),
     };
 
+    final deckList = !isTwoVsTwo
+        ? widget.aiDeckIds
+        : _deckTab == 1
+            ? widget.ai2DeckIds
+            : _deckTab == 2
+                ? widget.allyDeckIds
+                : widget.aiDeckIds;
+    final deckTitle = !isTwoVsTwo
+        ? 'BÀI ĐỐI THỦ (${deckList.length} LÁ)'
+        : _deckTab == 1
+            ? 'ĐỊCH 2: ${widget.opponent2Badge} ${widget.opponent2Name}'
+            : _deckTab == 2
+                ? 'ĐỒNG ĐỘI: ${widget.allyBadge} ${widget.allyName}'
+                : 'ĐỊCH 1: ${widget.opponentBadge} ${widget.opponentName}';
+
     return Container(
       color: Colors.black.withAlpha(180),
       alignment: Alignment.center,
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 332, maxHeight: 580),
+        constraints: const BoxConstraints(maxWidth: 336, maxHeight: 600),
         child: Container(
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             gradient: const LinearGradient(
               begin: Alignment.topCenter,
@@ -63,18 +104,44 @@ class ResultOverlay extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    color: accent,
-                    fontSize: 23,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 1.0,
-                  ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (isTwoVsTwo) ...[
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        margin: const EdgeInsets.only(right: 6),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFACC15),
+                          borderRadius: BorderRadius.circular(7),
+                        ),
+                        child: const Text(
+                          '2v2',
+                          style: TextStyle(
+                            color: Color(0xFF0F172A),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                    ],
+                    Text(
+                      title,
+                      style: TextStyle(
+                        color: accent,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.9,
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  reason,
+                  widget.reason,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     color: Color(0xFFCBD5E1),
@@ -93,25 +160,28 @@ class ResultOverlay extends StatelessWidget {
                     border: Border.all(color: const Color(0xFF475569)),
                   ),
                   child: Text(
-                    opponentStyle.isEmpty
-                        ? '$opponentBadge $opponentName • ${difficulty.label}'
-                        : '$opponentBadge $opponentName • $opponentStyle • ${difficulty.label}',
-                    maxLines: 1,
+                    isTwoVsTwo
+                        ? 'Bạn + ${widget.allyBadge} ${widget.allyName}  VS  ${widget.opponentBadge} ${widget.opponentName} + ${widget.opponent2Badge} ${widget.opponent2Name}'
+                        : widget.opponentStyle.isEmpty
+                            ? '${widget.opponentBadge} ${widget.opponentName} • ${widget.difficulty.label}'
+                            : '${widget.opponentBadge} ${widget.opponentName} • ${widget.opponentStyle} • ${widget.difficulty.label}',
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
                     style: const TextStyle(
                       color: Color(0xFFFDE68A),
-                      fontSize: 11,
+                      fontSize: 10.5,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 11),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     _ResultCrownBox(
-                      label: 'BẠN',
-                      crowns: playerCrowns,
+                      label: isTwoVsTwo ? 'ĐỘI XANH' : 'BẠN',
+                      crowns: widget.playerCrowns,
                       color: const Color(0xFF2563EB),
                     ),
                     const Padding(
@@ -125,14 +195,16 @@ class ResultOverlay extends StatelessWidget {
                       ),
                     ),
                     _ResultCrownBox(
-                      label: '$opponentBadge $opponentName',
-                      crowns: aiCrowns,
+                      label: isTwoVsTwo
+                          ? 'ĐỘI ĐỎ'
+                          : '${widget.opponentBadge} ${widget.opponentName}',
+                      crowns: widget.aiCrowns,
                       color: const Color(0xFFDC2626),
                     ),
                   ],
                 ),
-                if (aiDeckIds.isNotEmpty) ...[
-                  const SizedBox(height: 12),
+                if (widget.aiDeckIds.isNotEmpty) ...[
+                  const SizedBox(height: 11),
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(8),
@@ -140,26 +212,65 @@ class ResultOverlay extends StatelessWidget {
                       color: const Color(0xFF0F172A).withAlpha(190),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: const Color(0xFFEF4444).withAlpha(140),
+                        color: (_deckTab == 2 && isTwoVsTwo)
+                            ? const Color(0xFF38BDF8).withAlpha(155)
+                            : const Color(0xFFEF4444).withAlpha(140),
                       ),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        if (isTwoVsTwo) ...[
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _DeckTabButton(
+                                  label: 'Địch 1',
+                                  selected: _deckTab == 0,
+                                  color: const Color(0xFFEF4444),
+                                  onTap: () => setState(() => _deckTab = 0),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: _DeckTabButton(
+                                  label: 'Địch 2',
+                                  selected: _deckTab == 1,
+                                  color: const Color(0xFFF97316),
+                                  onTap: () => setState(() => _deckTab = 1),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: _DeckTabButton(
+                                  label: 'Đồng đội',
+                                  selected: _deckTab == 2,
+                                  color: const Color(0xFF38BDF8),
+                                  onTap: () => setState(() => _deckTab = 2),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                        ],
                         Text(
-                          'BÀI ĐỐI THỦ (${aiDeckIds.length} LÁ)',
-                          style: const TextStyle(
-                            color: Color(0xFFFCA5A5),
+                          deckTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: (_deckTab == 2 && isTwoVsTwo)
+                                ? const Color(0xFF7DD3FC)
+                                : const Color(0xFFFCA5A5),
                             fontSize: 10,
                             fontWeight: FontWeight.w900,
-                            letterSpacing: 0.7,
+                            letterSpacing: 0.6,
                           ),
                         ),
                         const SizedBox(height: 6),
                         GridView.builder(
                           shrinkWrap: true,
                           physics: const NeverScrollableScrollPhysics(),
-                          itemCount: aiDeckIds.length,
+                          itemCount: deckList.length,
                           gridDelegate:
                               const SliverGridDelegateWithFixedCrossAxisCount(
                             crossAxisCount: 4,
@@ -168,7 +279,7 @@ class ResultOverlay extends StatelessWidget {
                             childAspectRatio: 1.0,
                           ),
                           itemBuilder: (context, idx) {
-                            final card = CardCatalog.byId(aiDeckIds[idx]);
+                            final card = CardCatalog.byId(deckList[idx]);
                             return Container(
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(7),
@@ -259,15 +370,17 @@ class ResultOverlay extends StatelessWidget {
                     ),
                   ),
                 ],
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton.icon(
-                    onPressed: onRematch,
+                    onPressed: widget.onRematch,
                     icon: const Icon(Icons.refresh_rounded),
-                    label: const Text(
-                      'Đấu lại (bộ bài AI mới)',
-                      style: TextStyle(fontWeight: FontWeight.w900),
+                    label: Text(
+                      isTwoVsTwo
+                          ? 'Đấu lại 2v2 (bộ bài mới)'
+                          : 'Đấu lại (bộ bài AI mới)',
+                      style: const TextStyle(fontWeight: FontWeight.w900),
                     ),
                     style: FilledButton.styleFrom(
                       backgroundColor: const Color(0xFFF59E0B),
@@ -280,7 +393,7 @@ class ResultOverlay extends StatelessWidget {
                 SizedBox(
                   width: double.infinity,
                   child: OutlinedButton.icon(
-                    onPressed: onExitHome,
+                    onPressed: widget.onExitHome,
                     icon: const Icon(Icons.home_rounded),
                     label: const Text('Về màn hình chính'),
                     style: OutlinedButton.styleFrom(
@@ -292,6 +405,46 @@ class ResultOverlay extends StatelessWidget {
                 ),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DeckTabButton extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final Color color;
+  final VoidCallback onTap;
+
+  const _DeckTabButton({
+    required this.label,
+    required this.selected,
+    required this.color,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 3.5),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected ? color : const Color(0xFF1E293B),
+          borderRadius: BorderRadius.circular(7),
+          border: Border.all(
+            color: selected ? Colors.white : const Color(0xFF475569),
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: selected ? const Color(0xFF0F172A) : const Color(0xFFCBD5E1),
+            fontSize: 9.5,
+            fontWeight: FontWeight.w900,
           ),
         ),
       ),
