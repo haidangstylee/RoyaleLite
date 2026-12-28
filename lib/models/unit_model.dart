@@ -39,6 +39,22 @@ class UnitModel {
   final int deathSpawnCount;
   final Color primaryColor;
   final Color secondaryColor;
+  final bool isBuilding;
+  final double lifetime;
+  final double minRange;
+  final bool hiddenWhenIdle;
+  final bool rampDamage;
+  final double reflectDamage;
+  final bool suicideSplash;
+  final double deathRageDuration;
+  final double deathElixirBonus;
+  final double periodicSpawnInterval;
+  final String? periodicSpawnUnitCode;
+  final int periodicSpawnCount;
+  final double periodicElixirGain;
+  final double spawnDamage;
+  final double spawnSplashRadius;
+  final double freezeOnHitDuration;
 
   /// Trạng thái động trong vòng lặp 60fps
   final double totalDeployDuration;
@@ -54,6 +70,13 @@ class UnitModel {
   double walkPhase;
   double walkDistanceCharged;
   bool isCharged;
+  bool isHidden;
+  double beamChargeTime;
+  double periodicTimer;
+  bool spawnImpactDone;
+  double beamTargetX;
+  double beamTargetY;
+  bool hasActiveBeam;
   double knockbackVx;
   double knockbackVy;
   double facingAngle;
@@ -94,6 +117,22 @@ class UnitModel {
     this.deathSpawnCount = 0,
     required this.primaryColor,
     required this.secondaryColor,
+    this.isBuilding = false,
+    this.lifetime = 0.0,
+    this.minRange = 0.0,
+    this.hiddenWhenIdle = false,
+    this.rampDamage = false,
+    this.reflectDamage = 0.0,
+    this.suicideSplash = false,
+    this.deathRageDuration = 0.0,
+    this.deathElixirBonus = 0.0,
+    this.periodicSpawnInterval = 0.0,
+    this.periodicSpawnUnitCode,
+    this.periodicSpawnCount = 0,
+    this.periodicElixirGain = 0.0,
+    this.spawnDamage = 0.0,
+    this.spawnSplashRadius = 0.0,
+    this.freezeOnHitDuration = 0.0,
     required this.deployTimer,
     double initialAttackCooldown = 0.25,
     required this.facingAngle,
@@ -111,6 +150,13 @@ class UnitModel {
         walkPhase = 0.0,
         walkDistanceCharged = 0.0,
         isCharged = false,
+        isHidden = hiddenWhenIdle,
+        beamChargeTime = 0.0,
+        periodicTimer = periodicSpawnInterval * 0.55,
+        spawnImpactDone = spawnDamage <= 0.0,
+        beamTargetX = x,
+        beamTargetY = y,
+        hasActiveBeam = false,
         knockbackVx = 0.0,
         knockbackVy = 0.0,
         isDead = false;
@@ -183,6 +229,8 @@ class UnitModel {
     }
     isCharged = false;
     walkDistanceCharged = 0.0;
+    beamChargeTime = 0.0;
+    hasActiveBeam = false;
     if (attackCooldown < 0.35) {
       attackCooldown = 0.35;
     }
@@ -212,7 +260,7 @@ class UnitModel {
   }
 
   void applyKnockback(double fromX, double fromY, double strength) {
-    if (isDead || strength <= 0.0) return;
+    if (isDead || isBuilding || strength <= 0.0) return;
     final resist = maxHp >= 1800
         ? 0.22
         : maxHp >= 900

@@ -268,6 +268,25 @@ class AiController {
               y: aimed.$2,
               score: 114.0 + cluster.count * 5.2,
             ));
+          } else if (card.spellKind == SpellKind.log && cluster.count >= 2) {
+            options.add(_PlayOption(
+              handIndex: i,
+              card: card,
+              x: aimed.$1,
+              y: _isPlayerTeam
+                  ? min(18.5, aimed.$2 + 2.0)
+                  : max(5.5, aimed.$2 - 2.0),
+              score: 112.0 + cluster.count * 5.0,
+            ));
+          } else if (card.spellKind == SpellKind.tornado &&
+              cluster.count >= 3) {
+            options.add(_PlayOption(
+              handIndex: i,
+              card: card,
+              x: aimed.$1,
+              y: aimed.$2,
+              score: 106.0 + cluster.value * 5.0,
+            ));
           } else if (card.spellKind == SpellKind.zap &&
               (cluster.count >= 4 || hasChargeThreat)) {
             options.add(_PlayOption(
@@ -368,6 +387,37 @@ class AiController {
           } else {
             score -= 48.0;
           }
+        }
+
+        if (card.isBuilding) {
+          if (card.id == 'elixir_collector') {
+            score = -25.0; // Không đặt máy bơm dầu ra đỡ đòn
+          } else if (hasTankThreat &&
+              (card.id == 'inferno_tower' ||
+                  card.id == 'cannon' ||
+                  card.id == 'tesla' ||
+                  card.id == 'goblin_cage')) {
+            score += 56.0;
+          } else if (hasSwarmThreat &&
+              (card.id == 'bomb_tower' ||
+                  card.id == 'furnace' ||
+                  card.id == 'tombstone')) {
+            score += 50.0;
+          } else if (card.id == 'mortar' || card.id == 'xbow') {
+            score += 10.0;
+          } else {
+            score += 28.0;
+          }
+          // Đặt tháp phòng thủ ở trung tâm hút cả 2 làn Tank
+          final centerPt = (9.0 + (_rng.nextDouble() - 0.5) * 1.4, _myY(8.1));
+          options.add(_PlayOption(
+            handIndex: i,
+            card: card,
+            x: centerPt.$1,
+            y: centerPt.$2,
+            score: score + _rng.nextDouble() * jitter,
+          ));
+          continue;
         }
 
         if (card.isBuildingHunter && card.id != 'ice_golem') {
@@ -879,7 +929,13 @@ class AiController {
     final x = (baseLaneX + (_rng.nextDouble() - 0.5) * 1.2).clamp(1.5, 16.5);
 
     double aiY;
-    if (card.id == 'hog_rider' ||
+    if (card.id == 'mortar' || card.id == 'xbow') {
+      aiY = 10.4;
+    } else if (card.id == 'elixir_collector') {
+      aiY = 3.9;
+    } else if (card.isBuilding) {
+      aiY = 7.6;
+    } else if (card.id == 'hog_rider' ||
         card.id == 'battle_ram' ||
         card.id == 'balloon' ||
         card.id == 'royal_giant' ||

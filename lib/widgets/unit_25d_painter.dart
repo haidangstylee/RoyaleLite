@@ -174,6 +174,7 @@ class Unit25dPainter {
       matchTime,
       isCharged: u.isCharged,
       hasShield: u.hasShield,
+      isHidden: u.isHidden,
       uid: u.uid,
     );
 
@@ -222,6 +223,7 @@ class Unit25dPainter {
       matchTime,
       isCharged: isCharged,
       hasShield: hasShield,
+      isHidden: false,
       uid: uid,
     );
     canvas.restore();
@@ -237,9 +239,70 @@ class Unit25dPainter {
     double matchTime, {
     required bool isCharged,
     required bool hasShield,
+    required bool isHidden,
     required int uid,
   }) {
     switch (unitCode) {
+      case 'cannon':
+        return _drawCannonBld(canvas, s, swing, hit);
+      case 'tesla':
+        return _drawTeslaBld(canvas, s, isHidden, hit, matchTime);
+      case 'inferno_tower':
+        return _drawInfernoTowerBld(canvas, s, hit, matchTime);
+      case 'bomb_tower':
+        return _drawBombTowerBld(canvas, s, swing, hit, matchTime);
+      case 'mortar':
+        return _drawMortarBld(canvas, s, swing, hit);
+      case 'xbow':
+        return _drawXbowBld(canvas, s, swing, hit);
+      case 'tombstone':
+        return _drawTombstoneBld(canvas, s, hit);
+      case 'goblin_hut':
+        return _drawGoblinHutBld(canvas, s, hit);
+      case 'barbarian_hut':
+        return _drawBarbarianHutBld(canvas, s, hit);
+      case 'furnace':
+        return _drawFurnaceBld(canvas, s, hit, matchTime);
+      case 'elixir_collector':
+        return _drawElixirCollectorBld(canvas, s, hit, matchTime);
+      case 'goblin_cage':
+        return _drawGoblinCageBld(canvas, s, hit);
+      case 'giant_skeleton':
+        return _drawGiantSkeleton(canvas, s, stride, swing, hit);
+      case 'electro_giant':
+        return _drawElectroGiant(canvas, s, stride, swing, hit, matchTime);
+      case 'golem':
+        return _drawGolem(canvas, s, stride, swing, hit, matchTime);
+      case 'ram_rider':
+        return _drawRamRider(canvas, s, stride, swing, hit);
+      case 'bandit':
+        return _drawBandit(canvas, s, stride, swing, hit);
+      case 'lumberjack':
+        return _drawLumberjack(canvas, s, stride, swing, hit);
+      case 'royal_ghost':
+        return _drawRoyalGhost(canvas, s, stride, swing, hit);
+      case 'mega_knight':
+        return _drawMegaKnight(canvas, s, stride, swing, hit);
+      case 'goblin_brawler':
+        return _drawGoblinBrawler(canvas, s, stride, swing, hit);
+      case 'firecracker':
+        return _drawFirecracker(canvas, s, stride, swing, hit);
+      case 'hunter':
+        return _drawHunter(canvas, s, stride, swing, hit);
+      case 'executioner':
+        return _drawExecutioner(canvas, s, stride, swing, hit);
+      case 'sparky':
+        return _drawSparky(canvas, s, swing, hit, matchTime);
+      case 'fire_spirit':
+        return _drawFireSpirit(canvas, s, stride, hit, matchTime);
+      case 'ice_spirit':
+        return _drawIceSpirit(canvas, s, stride, hit, matchTime);
+      case 'guard':
+        return _drawGuard(canvas, s, stride, swing, hit, hasShield);
+      case 'lava_hound':
+        return _drawLavaHound(canvas, s, hit, matchTime, uid);
+      case 'inferno_dragon':
+        return _drawInfernoDragon(canvas, s, hit, matchTime, uid);
       case 'giant':
         return _drawGiant(canvas, s, stride, swing, hit);
       case 'hog_rider':
@@ -1693,6 +1756,307 @@ class Unit25dPainter {
     _fill.color = Colors.white.withAlpha(88);
     canvas.drawOval(Rect.fromCenter(center: Offset(sway - s * 0.28, -s * 1.66), width: s * 0.34, height: s * 0.22), _fill);
     return s * 2.18;
+  }
+
+  // ===================== 12 BUILDINGS / DEFENSIVE TOWERS =====================
+
+  double _drawCannonBld(Canvas canvas, double s, double swing, bool hit) {
+    _outlinedOval(canvas, Rect.fromCenter(center: Offset(0, -s * 0.26), width: s * 1.44, height: s * 0.72), _c(_wood, hit));
+    final recoil = swing * s * 0.20;
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(s * 0.20 - recoil, -s * 0.68), width: s * 1.18, height: s * 0.56), Radius.circular(s * 0.22)), _c(_steelDark, hit));
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(s * 0.72 - recoil, -s * 0.68), width: s * 0.20, height: s * 0.60), Radius.circular(s * 0.08)), _c(_gold, hit));
+    _outlinedCircle(canvas, Offset(-s * 0.26, -s * 0.44), s * 0.28, _c(_woodLight, hit));
+    _outlinedCircle(canvas, Offset(s * 0.22, -s * 0.44), s * 0.28, _c(_woodLight, hit));
+    return s * 1.06;
+  }
+
+  double _drawTeslaBld(Canvas canvas, double s, bool isHidden, bool hit, double matchTime) {
+    _outlinedOval(canvas, Rect.fromCenter(center: Offset(0, -s * 0.16), width: s * 1.38, height: s * 0.68), _c(_steelDark, hit));
+    if (isHidden) {
+      // Nắp thép đóng kín dưới đất khi không có địch trong tầm
+      _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.22), width: s * 0.96, height: s * 0.40), Radius.circular(s * 0.10)), _c(_steel, hit));
+      return s * 0.62;
+    }
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.80), width: s * 0.58, height: s * 1.06), Radius.circular(s * 0.14)), _c(_steel, hit));
+    final glow = Color.lerp(const Color(0xFF38BDF8), Colors.white, 0.35 + 0.35 * sin(matchTime * 12.0))!;
+    _outlinedCircle(canvas, Offset(0, -s * 1.38), s * 0.34, _c(glow, hit), strokeColor: const Color(0xFF0284C7));
+    return s * 1.76;
+  }
+
+  double _drawInfernoTowerBld(Canvas canvas, double s, bool hit, double matchTime) {
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.72), width: s * 0.96, height: s * 1.24), Radius.circular(s * 0.20)), _c(const Color(0xFF451A03), hit));
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.34), width: s * 1.22, height: s * 0.42), Radius.circular(s * 0.12)), _c(const Color(0xFF9A3412), hit));
+    final eyeR = s * (0.30 + 0.05 * sin(matchTime * 10.0));
+    _outlinedCircle(canvas, Offset(0, -s * 1.44), eyeR * 1.25, _c(const Color(0xFFEA580C), hit));
+    _fill.color = const Color(0xFFFEF08A);
+    canvas.drawCircle(Offset(0, -s * 1.44), eyeR * 0.65, _fill);
+    return s * 1.88;
+  }
+
+  double _drawBombTowerBld(Canvas canvas, double s, double swing, bool hit, double matchTime) {
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.56), width: s * 1.22, height: s * 0.98), Radius.circular(s * 0.20)), _c(_steelDark, hit));
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.96), width: s * 1.32, height: s * 0.26), Radius.circular(s * 0.08)), _c(_steel, hit));
+    _outlinedCircle(canvas, Offset(0, -s * 1.30), s * 0.32, _c(_bone, hit), strokeW: 1.0);
+    _outlinedCircle(canvas, Offset(s * 0.38, -s * 1.28 - swing * s * 0.18), s * 0.24, _c(const Color(0xFF1E293B), hit));
+    _fill.color = sin(matchTime * 18.0) > 0 ? const Color(0xFFFDE047) : const Color(0xFFF97316);
+    canvas.drawCircle(Offset(s * 0.44, -s * 1.54 - swing * s * 0.18), s * 0.10, _fill);
+    return s * 1.68;
+  }
+
+  double _drawMortarBld(Canvas canvas, double s, double swing, bool hit) {
+    _outlinedOval(canvas, Rect.fromCenter(center: Offset(0, -s * 0.22), width: s * 1.50, height: s * 0.72), _c(_wood, hit));
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(s * 0.08, -s * 0.74 - swing * s * 0.12), width: s * 0.88, height: s * 0.88), Radius.circular(s * 0.24)), _c(const Color(0xFF1E293B), hit));
+    _outlinedOval(canvas, Rect.fromCenter(center: Offset(s * 0.08, -s * 1.12 - swing * s * 0.12), width: s * 0.82, height: s * 0.34), _c(_steelDark, hit));
+    return s * 1.38;
+  }
+
+  double _drawXbowBld(Canvas canvas, double s, double swing, bool hit) {
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.36), width: s * 1.32, height: s * 0.56), Radius.circular(s * 0.16)), _c(_wood, hit));
+    _stroke..color = _c(const Color(0xFF7E22CE), hit)..strokeWidth = max(2.6, s * 0.18)..strokeCap = StrokeCap.round;
+    canvas.drawArc(Rect.fromCenter(center: Offset(s * 0.22, -s * 0.86), width: s * 0.65, height: s * 1.24), -pi * 0.45, pi * 0.9, false, _stroke);
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(s * 0.12 - swing * s * 0.10, -s * 0.86), width: s * 1.22, height: s * 0.28), Radius.circular(s * 0.10)), _c(_gold, hit));
+    return s * 1.54;
+  }
+
+  double _drawTombstoneBld(Canvas canvas, double s, bool hit) {
+    _outlinedOval(canvas, Rect.fromCenter(center: Offset(0, -s * 0.14), width: s * 1.36, height: s * 0.62), _c(const Color(0xFF334155), hit));
+    final stone = Path()..moveTo(-s * 0.50, -s * 0.18)..lineTo(-s * 0.50, -s * 0.96)..quadraticBezierTo(0, -s * 1.48, s * 0.50, -s * 0.96)..lineTo(s * 0.50, -s * 0.18)..close();
+    _outlinedPath(canvas, stone, _c(const Color(0xFF94A3B8), hit));
+    _fill.color = _c(_ink, hit);
+    canvas.drawRect(Rect.fromCenter(center: Offset(0, -s * 0.68), width: s * 0.16, height: s * 0.48), _fill);
+    canvas.drawRect(Rect.fromCenter(center: Offset(0, -s * 0.78), width: s * 0.42, height: s * 0.14), _fill);
+    return s * 1.40;
+  }
+
+  double _drawGoblinHutBld(Canvas canvas, double s, bool hit) {
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.54), width: s * 1.30, height: s * 0.92), Radius.circular(s * 0.18)), _c(_woodLight, hit));
+    final roof = Path()..moveTo(-s * 0.80, -s * 0.86)..lineTo(0, -s * 1.48)..lineTo(s * 0.80, -s * 0.86)..close();
+    _outlinedPath(canvas, roof, _c(const Color(0xFF15803D), hit));
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.30), width: s * 0.46, height: s * 0.46), Radius.circular(s * 0.14)), _c(_ink, hit));
+    return s * 1.54;
+  }
+
+  double _drawBarbarianHutBld(Canvas canvas, double s, bool hit) {
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.60), width: s * 1.46, height: s * 1.04), Radius.circular(s * 0.18)), _c(_leather, hit));
+    final roof = Path()..moveTo(-s * 0.88, -s * 0.96)..lineTo(0, -s * 1.58)..lineTo(s * 0.88, -s * 0.96)..close();
+    _outlinedPath(canvas, roof, _c(const Color(0xFFD97706), hit));
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.32), width: s * 0.52, height: s * 0.50), Radius.circular(s * 0.14)), _c(_ink, hit));
+    return s * 1.64;
+  }
+
+  double _drawFurnaceBld(Canvas canvas, double s, bool hit, double matchTime) {
+    _outlinedOval(canvas, Rect.fromCenter(center: Offset(0, -s * 0.66), width: s * 1.38, height: s * 1.18), _c(const Color(0xFF57534E), hit));
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 1.24), width: s * 0.52, height: s * 0.40), Radius.circular(s * 0.10)), _c(const Color(0xFF292524), hit));
+    final fl = s * (0.34 + 0.06 * sin(matchTime * 11.0));
+    _outlinedCircle(canvas, Offset(0, -s * 0.46), fl, _c(const Color(0xFFF97316), hit));
+    _fill.color = const Color(0xFFFEF08A);
+    canvas.drawCircle(Offset(0, -s * 0.42), fl * 0.54, _fill);
+    return s * 1.50;
+  }
+
+  double _drawElixirCollectorBld(Canvas canvas, double s, bool hit, double matchTime) {
+    final fillH = s * (0.48 + 0.24 * (0.5 + 0.5 * sin(matchTime * 3.0)));
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.30), width: s * 1.32, height: s * 0.52), Radius.circular(s * 0.14)), _c(_wood, hit));
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.90), width: s * 0.78, height: s * 1.02), Radius.circular(s * 0.28)), _c(const Color(0xFFE0F2FE), hit));
+    _fill.color = _c(const Color(0xFFD946EF), hit);
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(-s * 0.32, -s * 0.46 - fillH, s * 0.64, fillH), Radius.circular(s * 0.16)), _fill);
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 1.44), width: s * 0.88, height: s * 0.24), Radius.circular(s * 0.08)), _c(_gold, hit));
+    return s * 1.62;
+  }
+
+  double _drawGoblinCageBld(Canvas canvas, double s, bool hit) {
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.64), width: s * 1.24, height: s * 1.06), Radius.circular(s * 0.18)), _c(const Color(0xFF15803D), hit));
+    _stroke..color = _c(_steel, hit)..strokeWidth = max(2.0, s * 0.12);
+    for (var i = -2; i <= 2; i++) {
+      canvas.drawLine(Offset(i * s * 0.22, -s * 1.12), Offset(i * s * 0.22, -s * 0.16), _stroke);
+    }
+    _drawEyes(canvas, 0, -s * 0.64, s, color: const Color(0xFFFEF08A), sep: 0.18, r: 0.09);
+    return s * 1.24;
+  }
+
+  // ===================== 18 NEW TROOPS =====================
+
+  double _drawGiantSkeleton(Canvas canvas, double s, double stride, double swing, bool hit) {
+    _drawLegs(canvas, s, stride * 0.9, _boneDark, spread: 0.26, legW: 0.26, legH: 0.42, hit: hit);
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.80), width: s * 1.04, height: s * 0.86), Radius.circular(s * 0.28)), _c(_bone, hit));
+    _outlinedCircle(canvas, Offset(0, -s * 1.48), s * 0.44, _c(_bone, hit));
+    _drawEyes(canvas, s * 0.08, -s * 1.50, s, sep: 0.16, r: 0.11);
+    _outlinedCircle(canvas, Offset(s * 0.60, -s * 0.88 + swing * s * 0.18), s * 0.34, _c(const Color(0xFF1E293B), hit));
+    return s * 1.98;
+  }
+
+  double _drawElectroGiant(Canvas canvas, double s, double stride, double swing, bool hit, double matchTime) {
+    final zap = Color.lerp(const Color(0xFF38BDF8), const Color(0xFFFDE047), 0.5 + 0.5 * sin(matchTime * 12.0))!;
+    _stroke..color = zap.withAlpha(190)..strokeWidth = 2.0;
+    canvas.drawCircle(Offset(0, -s * 0.88), s * 0.92, _stroke);
+    _drawLegs(canvas, s, stride * 0.85, const Color(0xFF0369A1), spread: 0.28, legW: 0.32, legH: 0.42, hit: hit);
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.86), width: s * 1.24, height: s * 0.96), Radius.circular(s * 0.32)), _c(const Color(0xFF0284C7), hit));
+    _outlinedCircle(canvas, Offset(s * 0.64 + swing * s * 0.28, -s * 0.80), s * 0.28, _c(_gold, hit));
+    _outlinedCircle(canvas, Offset(0, -s * 1.52), s * 0.42, _c(_skin, hit));
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(s * 0.08, -s * 1.54), width: s * 0.58, height: s * 0.20), Radius.circular(s * 0.08)), _c(zap, hit));
+    return s * 2.00;
+  }
+
+  double _drawGolem(Canvas canvas, double s, double stride, double swing, bool hit, double matchTime) {
+    final p = _drawMiniGolem(canvas, s * 1.06, stride * 0.85, swing, hit, matchTime);
+    _fill.color = const Color(0xFFE879F9);
+    canvas.drawCircle(Offset(-s * 0.36, -s * 1.52), s * 0.16, _fill);
+    canvas.drawCircle(Offset(s * 0.36, -s * 1.50), s * 0.16, _fill);
+    return p;
+  }
+
+  double _drawRamRider(Canvas canvas, double s, double stride, double swing, bool hit) {
+    _drawLegs(canvas, s, stride * 1.25, const Color(0xFF451A03), spread: 0.36, legW: 0.18, legH: 0.38, hit: hit);
+    _outlinedOval(canvas, Rect.fromCenter(center: Offset(0, -s * 0.56), width: s * 1.46, height: s * 0.72), _c(const Color(0xFF78350F), hit));
+    _outlinedCircle(canvas, Offset(s * 0.62, -s * 0.66), s * 0.26, _c(const Color(0xFFFDE68A), hit));
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(-s * 0.04, -s * 1.08), width: s * 0.64, height: s * 0.58), Radius.circular(s * 0.20)), _c(const Color(0xFF0284C7), hit));
+    _outlinedCircle(canvas, Offset(0, -s * 1.50), s * 0.32, _c(const Color(0xFF8D5524), hit));
+    _stroke..color = _c(const Color(0xFF7DD3FC), hit)..strokeWidth = 2.0;
+    canvas.drawCircle(Offset(s * 0.52 + swing * s * 0.22, -s * 1.32), s * 0.24, _stroke);
+    return s * 1.90;
+  }
+
+  double _drawBandit(Canvas canvas, double s, double stride, double swing, bool hit) {
+    _drawLegs(canvas, s, stride * 1.35, const Color(0xFF064E3B), spread: 0.22, legW: 0.20, legH: 0.36, hit: hit);
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.74), width: s * 0.72, height: s * 0.64), Radius.circular(s * 0.20)), _c(const Color(0xFF047857), hit));
+    _outlinedCircle(canvas, Offset(0, -s * 1.32), s * 0.36, _c(_skin, hit));
+    _fill.color = _c(_ink, hit);
+    canvas.drawRect(Rect.fromCenter(center: Offset(s * 0.08, -s * 1.32), width: s * 0.58, height: s * 0.16), _fill);
+    _drawSword(canvas, Offset(s * 0.44 + swing * s * 0.28, -s * 0.78), 0.45 + swing * 1.2, s * 0.92, s * 0.18, _gold, _wood, hit: hit);
+    return s * 1.76;
+  }
+
+  double _drawLumberjack(Canvas canvas, double s, double stride, double swing, bool hit) {
+    _drawLegs(canvas, s, stride * 1.30, const Color(0xFF1E293B), spread: 0.22, legW: 0.22, legH: 0.36, hit: hit);
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.74), width: s * 0.80, height: s * 0.66), Radius.circular(s * 0.22)), _c(const Color(0xFFDC2626), hit));
+    _outlinedCircle(canvas, Offset(-s * 0.42, -s * 0.74), s * 0.20, _c(const Color(0xFFD946EF), hit));
+    _outlinedCircle(canvas, Offset(0, -s * 1.34), s * 0.36, _c(_skin, hit));
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 1.66), width: s * 0.68, height: s * 0.24), Radius.circular(s * 0.08)), _c(const Color(0xFF1E293B), hit));
+    _drawSword(canvas, Offset(s * 0.46, -s * 0.76), 0.32 + swing * 1.5, s * 0.98, s * 0.20, _steel, _wood, hit: hit);
+    return s * 1.84;
+  }
+
+  double _drawRoyalGhost(Canvas canvas, double s, double stride, double swing, bool hit) {
+    _outlinedOval(canvas, Rect.fromCenter(center: Offset(0, -s * 0.66), width: s * 0.94, height: s * 1.04), _c(const Color(0xFF67E8F9).withAlpha(220), hit), strokeColor: const Color(0xFF0E7490));
+    _outlinedCircle(canvas, Offset(0, -s * 1.32 - stride.abs() * s * 0.06), s * 0.36, _c(const Color(0xFFCFFAFE), hit), strokeColor: const Color(0xFF0E7490));
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 1.66), width: s * 0.56, height: s * 0.22), Radius.circular(s * 0.06)), _c(_gold, hit));
+    _drawSword(canvas, Offset(s * 0.48, -s * 0.78), 0.35 + swing * 1.4, s * 1.04, s * 0.20, const Color(0xFF22D3EE), _gold, hit: hit);
+    return s * 1.84;
+  }
+
+  double _drawMegaKnight(Canvas canvas, double s, double stride, double swing, bool hit) {
+    _drawLegs(canvas, s, stride * 0.95, const Color(0xFF0F172A), spread: 0.28, legW: 0.32, legH: 0.42, hit: hit);
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.86), width: s * 1.24, height: s * 0.96), Radius.circular(s * 0.30)), _c(const Color(0xFF1E293B), hit));
+    _outlinedCircle(canvas, Offset(-s * 0.68, -s * 0.80 - swing * s * 0.20), s * 0.36, _c(_steelDark, hit));
+    _outlinedCircle(canvas, Offset(s * 0.68 + swing * s * 0.28, -s * 0.80), s * 0.38, _c(_steel, hit));
+    _outlinedCircle(canvas, Offset(0, -s * 1.52), s * 0.42, _c(const Color(0xFF0F172A), hit));
+    _fill.color = _c(_gold, hit);
+    canvas.drawRect(Rect.fromCenter(center: Offset(s * 0.08, -s * 1.52), width: s * 0.54, height: s * 0.14), _fill);
+    return s * 2.00;
+  }
+
+  double _drawGoblinBrawler(Canvas canvas, double s, double stride, double swing, bool hit) {
+    _drawLegs(canvas, s, stride * 1.2, _goblinDark, spread: 0.24, legW: 0.24, legH: 0.38, hit: hit);
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.74), width: s * 0.88, height: s * 0.70), Radius.circular(s * 0.22)), _c(_goblinGreen, hit));
+    _outlinedCircle(canvas, Offset(s * 0.52 + swing * s * 0.32, -s * 0.78), s * 0.26, _c(_goblinGreen, hit));
+    _outlinedCircle(canvas, Offset(0, -s * 1.34), s * 0.38, _c(_goblinGreen, hit));
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 1.66), width: s * 0.48, height: s * 0.24), Radius.circular(s * 0.06)), _c(_gold, hit));
+    _drawEyes(canvas, s * 0.08, -s * 1.34, s, color: const Color(0xFFFEF08A), sep: 0.14, r: 0.08);
+    return s * 1.84;
+  }
+
+  double _drawFirecracker(Canvas canvas, double s, double stride, double swing, bool hit) {
+    _drawLegs(canvas, s, stride * 1.2, const Color(0xFF881337), spread: 0.20, legW: 0.20, legH: 0.36, hit: hit);
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.72), width: s * 0.70, height: s * 0.62), Radius.circular(s * 0.20)), _c(const Color(0xFFE11D48), hit));
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(s * 0.52 - swing * s * 0.16, -s * 0.76), width: s * 0.84, height: s * 0.28), Radius.circular(s * 0.10)), _c(_gold, hit));
+    _outlinedCircle(canvas, Offset(0, -s * 1.32), s * 0.36, _c(_skin, hit));
+    _outlinedOval(canvas, Rect.fromCenter(center: Offset(0, -s * 1.60), width: s * 0.76, height: s * 0.30), _c(const Color(0xFFF43F5E), hit));
+    _drawEyes(canvas, s * 0.08, -s * 1.32, s, sep: 0.12, r: 0.06);
+    return s * 1.82;
+  }
+
+  double _drawHunter(Canvas canvas, double s, double stride, double swing, bool hit) {
+    _drawLegs(canvas, s, stride, const Color(0xFF451A03), spread: 0.22, legW: 0.22, legH: 0.38, hit: hit);
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.74), width: s * 0.80, height: s * 0.68), Radius.circular(s * 0.22)), _c(_leather, hit));
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(s * 0.50 - swing * s * 0.18, -s * 0.76), width: s * 0.90, height: s * 0.26), Radius.circular(s * 0.08)), _c(_steelDark, hit));
+    _outlinedCircle(canvas, Offset(0, -s * 1.36), s * 0.36, _c(_skin, hit));
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 1.66), width: s * 0.76, height: s * 0.28), Radius.circular(s * 0.08)), _c(const Color(0xFF92400E), hit));
+    _drawEyes(canvas, s * 0.08, -s * 1.36, s, sep: 0.13, r: 0.06);
+    return s * 1.86;
+  }
+
+  double _drawExecutioner(Canvas canvas, double s, double stride, double swing, bool hit) {
+    _drawLegs(canvas, s, stride, const Color(0xFF1E1B4B), spread: 0.24, legW: 0.24, legH: 0.38, hit: hit);
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.76), width: s * 0.92, height: s * 0.74), Radius.circular(s * 0.24)), _c(const Color(0xFF3B0764), hit));
+    _outlinedCircle(canvas, Offset(0, -s * 1.38), s * 0.38, _c(const Color(0xFF1E1B4B), hit));
+    _drawEyes(canvas, s * 0.08, -s * 1.38, s, color: Colors.white, sep: 0.13, r: 0.065);
+    _outlinedCircle(canvas, Offset(s * 0.56 + swing * s * 0.35, -s * 0.80), s * 0.30, _c(_steel, hit));
+    return s * 1.84;
+  }
+
+  double _drawSparky(Canvas canvas, double s, double swing, bool hit, double matchTime) {
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.36), width: s * 1.48, height: s * 0.56), Radius.circular(s * 0.16)), _c(_wood, hit));
+    _outlinedCircle(canvas, Offset(-s * 0.42, -s * 0.26), s * 0.24, _c(_steelDark, hit));
+    _outlinedCircle(canvas, Offset(s * 0.42, -s * 0.26), s * 0.24, _c(_steelDark, hit));
+    final charge = Color.lerp(const Color(0xFF0891B2), const Color(0xFFFEF08A), 0.5 + 0.5 * sin(matchTime * 11.0))!;
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(s * 0.12 - swing * s * 0.16, -s * 0.84), width: s * 1.18, height: s * 0.62), Radius.circular(s * 0.18)), _c(_goldDark, hit));
+    _outlinedCircle(canvas, Offset(s * 0.72 - swing * s * 0.16, -s * 0.84), s * 0.28, _c(charge, hit));
+    return s * 1.24;
+  }
+
+  double _drawFireSpirit(Canvas canvas, double s, double stride, bool hit, double matchTime) {
+    final flicker = sin(matchTime * 16.0) * s * 0.08;
+    _outlinedCircle(canvas, Offset(0, -s * 0.56 - stride.abs() * s * 0.12), s * 0.54, _c(const Color(0xFFF97316), hit), strokeColor: const Color(0xFFDC2626));
+    _fill.color = const Color(0xFFFEF08A);
+    canvas.drawCircle(Offset(0, -s * 0.48 + flicker), s * 0.34, _fill);
+    _drawEyes(canvas, s * 0.06, -s * 0.58, s, sep: 0.16, r: 0.09);
+    return s * 1.22;
+  }
+
+  double _drawIceSpirit(Canvas canvas, double s, double stride, bool hit, double matchTime) {
+    final glint = Color.lerp(const Color(0xFF7DD3FC), Colors.white, 0.4 + 0.4 * sin(matchTime * 12.0))!;
+    _outlinedCircle(canvas, Offset(0, -s * 0.56 - stride.abs() * s * 0.12), s * 0.54, _c(glint, hit), strokeColor: const Color(0xFF0284C7));
+    _drawEyes(canvas, s * 0.06, -s * 0.58, s, color: const Color(0xFF0369A1), sep: 0.16, r: 0.09);
+    return s * 1.22;
+  }
+
+  double _drawGuard(Canvas canvas, double s, double stride, double swing, bool hit, bool hasShield) {
+    _drawLegs(canvas, s, stride * 1.2, _boneDark, spread: 0.18, legW: 0.14, legH: 0.38, hit: hit);
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.70), width: s * 0.56, height: s * 0.48), Radius.circular(s * 0.14)), _c(_bone, hit));
+    _outlinedCircle(canvas, Offset(0, -s * 1.26), s * 0.40, _c(_bone, hit));
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 1.56), width: s * 0.62, height: s * 0.24), Radius.circular(s * 0.08)), _c(_gold, hit));
+    _drawEyes(canvas, s * 0.08, -s * 1.24, s, sep: 0.15, r: 0.09);
+    _stroke..color = _c(_woodLight, hit)..strokeWidth = max(1.8, s * 0.12);
+    canvas.drawLine(Offset(s * 0.22, -s * 0.72), Offset(s * 1.26 + swing * s * 0.26, -s * 0.76), _stroke);
+    if (hasShield) {
+      _outlinedCircle(canvas, Offset(-s * 0.32, -s * 0.74), s * 0.30, _c(_steel, hit), strokeW: 1.6);
+    }
+    return s * 1.72;
+  }
+
+  double _drawLavaHound(Canvas canvas, double s, bool hit, double matchTime, int uid) {
+    final flap = sin(matchTime * 9.0 + uid) * s * 0.34;
+    for (final side in const [-1.0, 1.0]) {
+      final w = Path()..moveTo(side * s * 0.3, -s * 0.90)..lineTo(side * s * 1.38, -s * 1.38 + flap)..lineTo(side * s * 0.92, -s * 0.60 + flap * 0.6)..close();
+      _outlinedPath(canvas, w, _c(const Color(0xFF451A03), hit));
+    }
+    _outlinedOval(canvas, Rect.fromCenter(center: Offset(0, -s * 0.78), width: s * 1.28, height: s * 1.04), _c(const Color(0xFF7C2D12), hit));
+    _fill.color = const Color(0xFFF97316);
+    canvas.drawCircle(Offset(s * 0.18, -s * 0.86), s * 0.22, _fill);
+    _drawEyes(canvas, s * 0.22, -s * 1.02, s, color: const Color(0xFFFEF08A), sep: 0.18, r: 0.10);
+    return s * 1.48;
+  }
+
+  double _drawInfernoDragon(Canvas canvas, double s, bool hit, double matchTime, int uid) {
+    final flap = sin(matchTime * 11.5 + uid) * s * 0.34;
+    for (final side in const [-1.0, 1.0]) {
+      final w = Path()..moveTo(side * s * 0.2, -s * 0.84)..lineTo(side * s * 1.18, -s * 1.32 + flap)..lineTo(side * s * 0.65, -s * 0.56)..close();
+      _outlinedPath(canvas, w, _c(const Color(0xFF451A03), hit));
+    }
+    _outlinedOval(canvas, Rect.fromCenter(center: Offset(0, -s * 0.64), width: s * 0.96, height: s * 0.80), _c(const Color(0xFF9A3412), hit));
+    _outlinedCircle(canvas, Offset(s * 0.08, -s * 1.20), s * 0.42, _c(const Color(0xFFEA580C), hit));
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(s * 0.12, -s * 1.20), width: s * 0.54, height: s * 0.20), Radius.circular(s * 0.08)), _c(const Color(0xFFFEF08A), hit));
+    return s * 1.66;
   }
 
   // ===================== NON-CIRCULAR STATUS EFFECTS =====================

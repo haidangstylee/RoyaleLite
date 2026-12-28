@@ -47,7 +47,7 @@ class SpellEffectModel {
   bool get isDone => elapsed >= duration;
 }
 
-enum ZoneKind { rage, poison }
+enum ZoneKind { rage, poison, tornado }
 
 /// Vùng phép duy trì theo thời gian (Rage tăng tốc đồng minh, Poison rút máu địch)
 class ActiveSpellZone {

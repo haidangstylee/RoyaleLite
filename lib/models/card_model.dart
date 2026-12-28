@@ -2,13 +2,13 @@ import 'dart:ui';
 
 enum Team { player, ai }
 
-enum CardCategory { tank, melee, ranged, swarm, flying, spell }
+enum CardCategory { tank, melee, ranged, swarm, flying, spell, building }
 
 enum TargetPreference { groundOnly, groundAndAir, buildingsOnly }
 
 enum MovementLayer { ground, flying }
 
-enum SpellKind { none, arrows, fireball, zap, freeze, rage, poison }
+enum SpellKind { none, arrows, fireball, zap, freeze, rage, poison, log, tornado }
 
 /// Thông số đơn vị con (hỗ trợ Goblin Gang hỗn hợp, Battle Ram thả quân khi vỡ,
 /// Prince đột kích x2, Dark Prince có khiên, Ice Wizard/Ice Golem làm chậm...)
@@ -38,6 +38,22 @@ class SubUnitSpec {
   final String? deathSpawnCardId;
   final int deathSpawnCount;
   final Color accentColor;
+  final bool isBuilding;
+  final double lifetime;
+  final double minRange;
+  final bool hiddenWhenIdle;
+  final bool rampDamage;
+  final double reflectDamage;
+  final bool suicideSplash;
+  final double deathRageDuration;
+  final double deathElixirBonus;
+  final double periodicSpawnInterval;
+  final String? periodicSpawnUnitCode;
+  final int periodicSpawnCount;
+  final double periodicElixirGain;
+  final double spawnDamage;
+  final double spawnSplashRadius;
+  final double freezeOnHitDuration;
 
   const SubUnitSpec({
     required this.unitCode,
@@ -65,6 +81,22 @@ class SubUnitSpec {
     this.deathSpawnCardId,
     this.deathSpawnCount = 0,
     this.accentColor = const Color(0xFFFFFFFF),
+    this.isBuilding = false,
+    this.lifetime = 0.0,
+    this.minRange = 0.0,
+    this.hiddenWhenIdle = false,
+    this.rampDamage = false,
+    this.reflectDamage = 0.0,
+    this.suicideSplash = false,
+    this.deathRageDuration = 0.0,
+    this.deathElixirBonus = 0.0,
+    this.periodicSpawnInterval = 0.0,
+    this.periodicSpawnUnitCode,
+    this.periodicSpawnCount = 0,
+    this.periodicElixirGain = 0.0,
+    this.spawnDamage = 0.0,
+    this.spawnSplashRadius = 0.0,
+    this.freezeOnHitDuration = 0.0,
   });
 
   bool get isRanged => range > 1.8 && projectileSpeed > 0.0;
@@ -113,6 +145,8 @@ class CardModel {
   final double chargeMultiplier;
   final double slowOnHitDuration;
   final double deployTime;
+  final double lifetime;
+  final double pullDuration;
 
   final Color primaryColor;
   final Color secondaryColor;
@@ -154,12 +188,15 @@ class CardModel {
     this.chargeMultiplier = 1.0,
     this.slowOnHitDuration = 0.0,
     this.deployTime = 0.85,
+    this.lifetime = 0.0,
+    this.pullDuration = 0.0,
     required this.primaryColor,
     required this.secondaryColor,
     required this.glyph,
   });
 
   bool get isSpell => category == CardCategory.spell;
+  bool get isBuilding => category == CardCategory.building;
   bool get isFlying => movementLayer == MovementLayer.flying;
   bool get isBuildingHunter =>
       targetPreference == TargetPreference.buildingsOnly;
@@ -205,6 +242,8 @@ class CardModel {
         return const Color(0xFF38BDF8);
       case CardCategory.spell:
         return const Color(0xFFFB7185);
+      case CardCategory.building:
+        return const Color(0xFF14B8A6);
     }
   }
 

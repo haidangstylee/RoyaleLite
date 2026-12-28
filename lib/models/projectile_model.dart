@@ -12,11 +12,15 @@ enum ProjectileKind {
   bomb,
   dart,
   cannonBall,
+  mortarShell,
+  xbowBolt,
   spellArrows,
   spellFireball,
   spellFreeze,
   spellRage,
   spellPoison,
+  spellLog,
+  spellTornado,
 }
 
 class ProjectileModel {

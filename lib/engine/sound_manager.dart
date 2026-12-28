@@ -379,6 +379,9 @@ class SoundManager {
         break;
       case CardCategory.spell:
         break;
+      case CardCategory.building:
+        play(SfxKind.deployTank, volume: vol * 0.92);
+        break;
     }
   }
 

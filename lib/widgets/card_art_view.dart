@@ -97,6 +97,16 @@ class _CardArtPainter extends CustomPainter {
       _unitPainter.drawPreview(canvas, unitCode: 'bat', cx: cx, footY: size.height * 0.76, scale: s * 1.12, matchTime: 0.35, uid: 3);
       return;
     }
+    if (card.id == 'guards') {
+      final s = baseDim * 0.25;
+      _drawGroundShadow(canvas, cx - baseDim * 0.23, size.height * 0.77, baseDim * 0.26);
+      _drawGroundShadow(canvas, cx + baseDim * 0.23, size.height * 0.77, baseDim * 0.26);
+      _drawGroundShadow(canvas, cx, size.height * 0.86, baseDim * 0.28);
+      _unitPainter.drawPreview(canvas, unitCode: 'guard', cx: cx - baseDim * 0.22, footY: size.height * 0.76, scale: s * 0.94, hasShield: true);
+      _unitPainter.drawPreview(canvas, unitCode: 'guard', cx: cx + baseDim * 0.22, footY: size.height * 0.76, scale: s * 0.94, hasShield: true, facingLeft: true);
+      _unitPainter.drawPreview(canvas, unitCode: 'guard', cx: cx, footY: size.height * 0.86, scale: s * 1.12, hasShield: true);
+      return;
+    }
     if (card.id == 'minions') {
       final s = baseDim * 0.23;
       _unitPainter.drawPreview(canvas, unitCode: 'minion', cx: cx - baseDim * 0.24, footY: size.height * 0.62, scale: s * 0.9, matchTime: 0.2, uid: 1);
@@ -113,11 +123,13 @@ class _CardArtPainter extends CustomPainter {
         unitCode == 'hog_rider';
     final isTall = unitCode == 'pekka' || unitCode == 'balloon';
     final isAir = card.isFlying;
-    final scale = isWide
-        ? baseDim * 0.29
-        : isTall
-            ? baseDim * 0.30
-            : baseDim * 0.33;
+    final scale = card.isBuilding
+        ? baseDim * 0.34
+        : isWide
+            ? baseDim * 0.29
+            : isTall
+                ? baseDim * 0.30
+                : baseDim * 0.33;
     final footY = isAir ? size.height * 0.84 : size.height * 0.86;
     final drawCx = (unitCode == 'royal_giant' || unitCode == 'dart_goblin')
         ? cx - baseDim * 0.05
@@ -319,6 +331,42 @@ class _CardArtPainter extends CustomPainter {
         );
         _drawCardPotion(canvas, Offset(cx, cy + r * 0.08), r * 0.96,
             const Color(0xFFD946EF));
+        break;
+
+      case SpellKind.log:
+        _fill.color = const Color(0xFF78350F);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromCenter(center: Offset(cx, cy), width: r * 2.1, height: r * 0.92),
+            Radius.circular(r * 0.28),
+          ),
+          _fill,
+        );
+        _stroke
+          ..color = const Color(0xFFFDE68A)
+          ..strokeWidth = max(1.6, r * 0.12);
+        canvas.drawLine(Offset(cx - r * 0.72, cy - r * 0.24), Offset(cx + r * 0.72, cy - r * 0.24), _stroke);
+        _stroke
+          ..color = const Color(0xFF0F172A)
+          ..strokeWidth = max(1.4, r * 0.10);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromCenter(center: Offset(cx, cy), width: r * 2.1, height: r * 0.92),
+            Radius.circular(r * 0.28),
+          ),
+          _stroke,
+        );
+        break;
+
+      case SpellKind.tornado:
+        _stroke
+          ..color = const Color(0xFFCFFAFE)
+          ..strokeWidth = max(2.2, r * 0.16)
+          ..strokeCap = StrokeCap.round;
+        for (var i = 0; i < 3; i++) {
+          final rr = r * (0.38 + i * 0.36);
+          canvas.drawArc(Rect.fromCircle(center: Offset(cx, cy), radius: rr), i * 1.4, pi * 1.3, false, _stroke);
+        }
         break;
 
       case SpellKind.poison:

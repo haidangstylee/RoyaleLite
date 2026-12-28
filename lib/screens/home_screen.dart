@@ -969,7 +969,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'BỘ CHIẾN ĐẤU ${_activeSlot + 1} (8/32 LÁ)',
+                      'BỘ CHIẾN ĐẤU ${_activeSlot + 1} (8/${CardCatalog.allCards.length} LÁ)',
                       style: const TextStyle(
                         color: Color(0xFFFDE68A),
                         fontSize: 12,
@@ -1121,7 +1121,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   Icon(Icons.edit_rounded, color: Colors.white, size: 22),
                   SizedBox(width: 8),
                   Text(
-                    'MỞ KHO 32 LÁ BÀI',
+                    'MỞ KHO ${CardCatalog.allCards.length} LÁ BÀI',
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: 16,

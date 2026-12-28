@@ -585,6 +585,24 @@ class ArenaPainter extends CustomPainter {
             ..lineTo(rx + 4, ry + 3);
           canvas.drawPath(chev, _strokePaint);
         }
+      } else if (z.kind == ZoneKind.tornado) {
+        _fillPaint.color =
+            const Color(0xFF06B6D4).withAlpha((fade * 58).round());
+        canvas.drawCircle(center, r, _fillPaint);
+        _strokePaint
+          ..color = const Color(0xFFCFFAFE).withAlpha((fade * 220).round())
+          ..strokeWidth = 2.8
+          ..strokeCap = StrokeCap.round;
+        for (var i = 0; i < 3; i++) {
+          final ringR = r * (0.34 + i * 0.28);
+          canvas.drawArc(
+            Rect.fromCircle(center: center, radius: ringR),
+            engine.matchTime * (5.2 - i * 0.8) + i * 1.6,
+            pi * 1.25,
+            false,
+            _strokePaint,
+          );
+        }
       } else {
         _fillPaint.color =
             const Color(0xFF059669).withAlpha((fade * 74).round());
@@ -939,7 +957,33 @@ class ArenaPainter extends CustomPainter {
         engine.matchTime,
       );
 
-      // Thanh máu LUÔN hiển thị để phân biệt rõ 2 phe (xanh / đỏ)
+      // Tia lửa tăng dần trực tiếp của Inferno Tower / Inferno Dragon
+      if (u.hasActiveBeam && u.rampDamage && !u.isDead && !u.isFrozen && !u.isStunned) {
+        final tierColor = u.beamChargeTime >= 2.4
+            ? const Color(0xFFFEF08A)
+            : u.beamChargeTime >= 1.0
+                ? const Color(0xFFF97316)
+                : const Color(0xFFFB923C);
+        final beamW = u.beamChargeTime >= 2.4
+            ? 5.6
+            : u.beamChargeTime >= 1.0
+                ? 3.8
+                : 2.2;
+        final src = Offset(cx, groundCy - r * 1.15);
+        final dst = Offset(u.beamTargetX * sx, u.beamTargetY * sy);
+        _strokePaint
+          ..color = tierColor.withAlpha(185)
+          ..strokeWidth = beamW + 2.4
+          ..strokeCap = StrokeCap.round;
+        canvas.drawLine(src, dst, _strokePaint);
+        _strokePaint
+          ..color = Colors.white.withAlpha(235)
+          ..strokeWidth = beamW * 0.55;
+        canvas.drawLine(src, dst, _strokePaint);
+      }
+
+      // Thanh máu LUÔN hiển thị để phân biệt rõ 2 phe (xanh / đỏ), ẩn khi Tesla đang lặn
+      if (u.isHidden) continue;
       final barWidth = u.isSwarmMember
           ? 16.5
           : (u.maxHp >= 1400 ? 34.0 : 25.0);
@@ -1141,6 +1185,46 @@ class ArenaPainter extends CustomPainter {
             const Color(0xFFD946EF),
             p.progress * pi * 4.2,
           );
+        } else if (p.kind == ProjectileKind.spellLog) {
+          // Khúc gỗ lăn gai dọc đường thẳng
+          _fillPaint.color = Colors.black.withAlpha(90);
+          canvas.drawRRect(
+            RRect.fromRectAndRadius(
+              Rect.fromCenter(center: Offset(px, py + 5), width: sr * 2.0, height: unitScale * 0.86),
+              const Radius.circular(6),
+            ),
+            _fillPaint,
+          );
+          _fillPaint.color = const Color(0xFF78350F);
+          canvas.drawRRect(
+            RRect.fromRectAndRadius(
+              Rect.fromCenter(center: Offset(px, py), width: sr * 2.0, height: unitScale * 0.90),
+              const Radius.circular(6),
+            ),
+            _fillPaint,
+          );
+          _strokePaint
+            ..color = const Color(0xFFFDE68A)
+            ..strokeWidth = 2.0;
+          canvas.drawLine(
+            Offset(px - sr * 0.72, py - unitScale * 0.25),
+            Offset(px + sr * 0.72, py - unitScale * 0.25),
+            _strokePaint,
+          );
+        } else if (p.kind == ProjectileKind.spellTornado) {
+          _fillPaint.color = const Color(0xFF06B6D4).withAlpha(42);
+          canvas.drawCircle(targetOff, sr, _fillPaint);
+          _strokePaint
+            ..color = const Color(0xFFCFFAFE)
+            ..strokeWidth = 2.8
+            ..strokeCap = StrokeCap.round;
+          canvas.drawArc(
+            Rect.fromCircle(center: targetOff, radius: sr),
+            -pi / 2,
+            2 * pi * p.progress,
+            false,
+            _strokePaint,
+          );
         } else if (p.kind == ProjectileKind.spellPoison) {
           _fillPaint.color = const Color(0xFF10B981).withAlpha(38);
           canvas.drawCircle(targetOff, sr, _fillPaint);
@@ -1208,6 +1292,7 @@ class ArenaPainter extends CustomPainter {
           canvas.drawCircle(Offset(px, py), unitScale * 0.13, _fillPaint);
           break;
         case ProjectileKind.cannonBall:
+        case ProjectileKind.mortarShell:
           // Đuôi khói đại bác Royal Giant
           _fillPaint.color = const Color(0xFFCBD5E1).withAlpha(110);
           canvas.drawCircle(
@@ -1228,6 +1313,17 @@ class ArenaPainter extends CustomPainter {
             Offset(px + 2, py - 2),
             unitScale * 0.14,
             _fillPaint,
+          );
+          break;
+        case ProjectileKind.xbowBolt:
+          _strokePaint
+            ..color = const Color(0xFFE879F9)
+            ..strokeWidth = 2.6
+            ..strokeCap = StrokeCap.round;
+          canvas.drawLine(
+            Offset(px - dx * 8, py - dy * 8),
+            Offset(px + dx * 6, py + dy * 6),
+            _strokePaint,
           );
           break;
         case ProjectileKind.bomb:

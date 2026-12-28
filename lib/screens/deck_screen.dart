@@ -92,7 +92,7 @@ class _DeckScreenState extends State<DeckScreen> {
         foregroundColor: Colors.white,
         elevation: 0,
         title: Text(
-          '${widget.slotLabel} (${_selectedIds.length}/8 • 32 lá)',
+          '${widget.slotLabel} (${_selectedIds.length}/8 • ${CardCatalog.allCards.length} lá)',
           style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w900),
         ),
         actions: [
@@ -153,7 +153,7 @@ class _DeckScreenState extends State<DeckScreen> {
                   onPressed: _randomizeDeck,
                   icon: const Icon(Icons.shuffle_rounded, size: 18),
                   label: const Text(
-                    'Chọn ngẫu nhiên 8 lá (từ 32 lá)',
+                    'Chọn ngẫu nhiên 8 lá (từ ${CardCatalog.allCards.length} lá)',
                     style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
                   ),
                   style: OutlinedButton.styleFrom(
@@ -204,6 +204,12 @@ class _DeckScreenState extends State<DeckScreen> {
                     label: 'Phép',
                     selected: _filter == CardCategory.spell,
                     onTap: () => setState(() => _filter = CardCategory.spell),
+                  ),
+                  _FilterChipBtn(
+                    label: 'Công trình',
+                    selected: _filter == CardCategory.building,
+                    onTap: () =>
+                        setState(() => _filter = CardCategory.building),
                   ),
                 ],
               ),
