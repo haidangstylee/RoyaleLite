@@ -1,5 +1,3 @@
-import 'dart:ui' as ui;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -49,7 +47,6 @@ class _BattleScreenState extends State<BattleScreen>
   Duration? _lastTick;
   final GlobalKey _arenaKey = GlobalKey();
   final GlobalKey _stackKey = GlobalKey();
-  Map<String, ui.Image> _cardImages = const {};
   bool _showEmotePicker = false;
   bool _showSettings = false;
   double _spectatorSpeed = 1.0;
@@ -84,62 +81,10 @@ class _BattleScreenState extends State<BattleScreen>
       ),
     );
 
-    _preloadCardPortraits();
     SoundManager.instance.setBgmDucked(false);
     SoundManager.instance.playBgm(BgmTrack.battle);
     SoundManager.instance.play(SfxKind.battleStart, volume: 0.78);
     _ticker = createTicker(_onTick)..start();
-  }
-
-  /// Giải mã & cắt tròn sẵn ảnh lính (128×128 sắc nét Retina @2x trên iPhone 6s)
-  Future<void> _preloadCardPortraits() async {
-    final loaded = <String, ui.Image>{};
-    for (final card in CardCatalog.allCards) {
-      if (card.isSpell) continue;
-      try {
-        final data = await rootBundle.load(card.imageAsset);
-        final codec = await ui.instantiateImageCodec(
-          data.buffer.asUint8List(),
-          targetWidth: 128,
-          targetHeight: 128,
-        );
-        final frame = await codec.getNextFrame();
-        final raw = frame.image;
-        final circular = await _clipCircleImage(raw, 128);
-        raw.dispose();
-        codec.dispose();
-        loaded[card.id] = circular;
-      } catch (_) {
-        // Giữ fallback vector nếu không đọc được ảnh
-      }
-    }
-    if (!mounted) {
-      for (final img in loaded.values) {
-        img.dispose();
-      }
-      return;
-    }
-    setState(() {
-      _cardImages = loaded;
-    });
-  }
-
-  Future<ui.Image> _clipCircleImage(ui.Image src, int size) async {
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder);
-    final dim = size.toDouble();
-    final rect = Rect.fromLTWH(0, 0, dim, dim);
-    canvas.clipPath(Path()..addOval(rect));
-    canvas.drawImageRect(
-      src,
-      Rect.fromLTWH(0, 0, src.width.toDouble(), src.height.toDouble()),
-      rect,
-      Paint()..filterQuality = FilterQuality.medium,
-    );
-    final picture = recorder.endRecording();
-    final image = await picture.toImage(size, size);
-    picture.dispose();
-    return image;
   }
 
   void _handleHaptic(HapticKind kind) {
@@ -319,9 +264,6 @@ class _BattleScreenState extends State<BattleScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _ticker.dispose();
-    for (final img in _cardImages.values) {
-      img.dispose();
-    }
     _engine.dispose();
     SoundManager.instance.setBgmDucked(false);
     super.dispose();
@@ -385,10 +327,7 @@ class _BattleScreenState extends State<BattleScreen>
                             onPanEnd: _handleArenaPanEnd,
                             child: CustomPaint(
                               size: Size.infinite,
-                              painter: ArenaPainter(
-                                engine: _engine,
-                                cardImages: _cardImages,
-                              ),
+                              painter: ArenaPainter(engine: _engine),
                               isComplex: true,
                               willChange: true,
                             ),

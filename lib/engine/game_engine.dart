@@ -24,9 +24,9 @@ enum HapticKind { dropCard, towerDown, spellHit, phaseAlert }
 
 class GameEngine extends ChangeNotifier {
   static const int _maxFloatingTexts = 44;
-  static const int _maxEffects = 100;
-  static const int _maxDecals = 30;
-  static const int _maxParticles = 260;
+  static const int _maxEffects = 130;
+  static const int _maxDecals = 34;
+  static const int _maxParticles = 340;
   static const double _playerEmoteCooldownSec = 2.5;
   static const double _aiEmoteCooldownSec = 4.5;
 
@@ -1342,6 +1342,64 @@ class GameEngine extends ChangeNotifier {
               .clamp(0.55, ArenaConstants.height - 0.55);
           u.walkPhase += dt * (effSpeed * 5.2);
 
+          // Bụi bước chân lính nặng, tia lửa đột kích, hào quang cuồng nộ & hạt nguyên tố
+          if (u.isCharged && _rng.nextDouble() < dt * 15.0) {
+            _spawnBurst(
+              u.x - cos(u.facingAngle) * u.radius * 0.65,
+              u.y - sin(u.facingAngle) * u.radius * 0.65,
+              count: 1,
+              color: const Color(0xFFFDE047),
+              speed: 1.8,
+              shape: ParticleShape.spark,
+              size: 2.8,
+            );
+          } else if (u.isRaged && _rng.nextDouble() < dt * 11.0) {
+            _spawnBurst(
+              u.x,
+              u.y,
+              count: 1,
+              color: const Color(0xFFE879F9),
+              speed: 1.6,
+              shape: ParticleShape.circle,
+              size: 2.6,
+            );
+          } else if (!u.isFlying &&
+              u.maxHp >= 650 &&
+              _rng.nextDouble() < dt * 6.0) {
+            _spawnBurst(
+              u.x,
+              u.y + u.radius * 0.2,
+              count: 1,
+              color: const Color(0xFFE7E5E4),
+              speed: 0.9,
+              shape: ParticleShape.circle,
+              size: 2.6,
+            );
+          } else if ((u.unitCode == 'ice_wizard' ||
+                  u.unitCode == 'ice_golem') &&
+              _rng.nextDouble() < dt * 5.0) {
+            _spawnBurst(
+              u.x,
+              u.y,
+              count: 1,
+              color: const Color(0xFFBAE6FD),
+              speed: 1.1,
+              shape: ParticleShape.shard,
+              size: 2.2,
+            );
+          } else if ((u.unitCode == 'wizard' || u.unitCode == 'baby_dragon') &&
+              _rng.nextDouble() < dt * 4.5) {
+            _spawnBurst(
+              u.x,
+              u.y,
+              count: 1,
+              color: const Color(0xFFFB923C),
+              speed: 1.2,
+              shape: ParticleShape.circle,
+              size: 2.2,
+            );
+          }
+
           // Tích lũy quãng đường để kích hoạt đột kích x2 (Prince / Dark Prince / Battle Ram)
           if (u.chargeDistance > 0.0 && !u.isCharged) {
             u.walkDistanceCharged += step;
@@ -1712,13 +1770,34 @@ class GameEngine extends ChangeNotifier {
         kind: EffectKind.slashArc,
         x: (u.x + tx) * 0.5,
         y: (u.y + ty) * 0.5,
-        radius: 1.05,
+        radius: 1.15,
         color: wasCharged
             ? const Color(0xFFFDE047)
             : const Color(0xFFF8FAFC),
-        duration: 0.22,
+        duration: 0.24,
         angle: attackAngle,
       ));
+      _spawnBurst(
+        tx,
+        ty,
+        count: wasCharged ? 10 : 5,
+        color: wasCharged
+            ? const Color(0xFFFDE047)
+            : const Color(0xFFE0F2FE),
+        speed: 3.4,
+        shape: ParticleShape.spark,
+        size: 2.6,
+      );
+    } else if (u.unitCode == 'goblin_stab' || u.unitCode == 'skeleton') {
+      _spawnBurst(
+        tx,
+        ty,
+        count: 3,
+        color: const Color(0xFFFEF08A),
+        speed: 2.6,
+        shape: ParticleShape.spark,
+        size: 2.0,
+      );
     }
 
     if (unitTarget != null) {
@@ -2038,11 +2117,20 @@ class GameEngine extends ChangeNotifier {
       _spawnBurst(
         p.targetX,
         p.targetY,
-        count: 12,
+        count: 18,
         color: const Color(0xFFE0F2FE),
-        speed: 4.2,
+        speed: 4.8,
         shape: ParticleShape.spark,
-        size: 3.0,
+        size: 3.4,
+      );
+      _spawnBurst(
+        p.targetX,
+        p.targetY,
+        count: 10,
+        color: const Color(0xFFBAE6FD),
+        speed: 3.2,
+        shape: ParticleShape.circle,
+        size: 2.8,
       );
     }
     onHaptic?.call(HapticKind.spellHit);
