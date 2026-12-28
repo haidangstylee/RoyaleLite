@@ -108,6 +108,7 @@ class HudSnapshot {
   final String nextCardId;
   final List<String> allyHandCardIds;
   final String allyNextCardId;
+  final int? allyIntentHandIndex;
   final List<String> aiHandCardIds;
   final String aiNextCardId;
   final int? selectedHandIndex;
@@ -146,6 +147,7 @@ class HudSnapshot {
     required this.nextCardId,
     this.allyHandCardIds = const [],
     this.allyNextCardId = '',
+    this.allyIntentHandIndex,
     this.aiHandCardIds = const [],
     this.aiNextCardId = '',
     required this.selectedHandIndex,

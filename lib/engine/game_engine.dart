@@ -28,7 +28,7 @@ class GameEngine extends ChangeNotifier {
   static const int _maxDecals = 34;
   static const int _maxParticles = 340;
   static const double _playerEmoteCooldownSec = 2.5;
-  static const double _aiEmoteCooldownSec = 4.5;
+  static const double _aiEmoteCooldownSec = 1.5; // Gấp 3 lần tần suất thả emoji đối thủ (4.5s → 1.5s)
 
   final GameMode mode;
   final AiDifficulty difficulty;
@@ -113,6 +113,15 @@ class GameEngine extends ChangeNotifier {
   ActiveEmote? aiEmote;
   double playerEmoteCooldown = 0.0;
   double _aiEmoteCooldown = 0.0;
+  double _aiRandomEmoteTimer = 4.5;
+  double _aiReplyTimer = 0.0;
+  EmoteKind? _aiPendingReplyEmote;
+
+  // Xem trước ý định chọn thẻ của đồng đội AI trong chế độ 2v2
+  int? allyIntentHandIndex;
+  double _allyIntentTimer = 0.0;
+  double _allyIntentX = 0.0;
+  double _allyIntentY = 0.0;
 
   String? _bannerText;
   double _bannerTimer = 0.0;
@@ -277,6 +286,11 @@ class GameEngine extends ChangeNotifier {
     aiEmote = null;
     playerEmoteCooldown = 0.0;
     _aiEmoteCooldown = 0.0;
+    _aiRandomEmoteTimer = 4.5 + _rng.nextDouble() * 3.0;
+    _aiReplyTimer = 0.0;
+    _aiPendingReplyEmote = null;
+    allyIntentHandIndex = null;
+    _allyIntentTimer = 0.0;
     _hudSyncTimer = 0.0;
 
     _showBanner(
@@ -288,9 +302,7 @@ class GameEngine extends ChangeNotifier {
       1.85,
     );
 
-    if (_rng.nextDouble() < 0.65) {
-      _triggerAiEmote(aiCharacter.greetingEmote, force: true);
-    }
+    _triggerAiEmote(aiCharacter.greetingEmote, force: true);
 
     _emitHudNow();
     notifyListeners();
@@ -320,6 +332,11 @@ class GameEngine extends ChangeNotifier {
     playerEmoteCooldown = _playerEmoteCooldownSec;
     onEmoteSfx?.call(kind, true);
     onHaptic?.call(HapticKind.dropCard);
+    // Đối thủ phản hồi emoji thường xuyên hơn (75% cơ hội)
+    if (!isAiVsAi && _rng.nextDouble() < 0.75) {
+      _aiReplyTimer = 0.55 + _rng.nextDouble() * 0.45;
+      _aiPendingReplyEmote = _pickContextualAiEmote(kind);
+    }
     _emitHudNow();
     return true;
   }
@@ -344,12 +361,15 @@ class GameEngine extends ChangeNotifier {
 
   void selectHandIndex(int? index) {
     if (phase == MatchPhase.ended || phase == MatchPhase.tiebreaker) return;
-    if (index == selectedHandIndex) {
+    if (index == null) {
       selectedHandIndex = null;
       previewX = null;
       previewY = null;
-    } else {
+    } else if (selectedHandIndex != index) {
+      // Chỉ chọn thẻ bài lên, không bấm lại để hủy chọn
       selectedHandIndex = index;
+      previewX = null;
+      previewY = null;
     }
     _emitHudNow();
     notifyListeners();
@@ -940,22 +960,70 @@ class GameEngine extends ChangeNotifier {
         );
       }
       if (_hasBlueAi) {
-        _allyAi?.update(
-          dt,
-          this,
-          deck: allyDeck!,
-          currentElixir: allyElixir,
-          opponentHasPlayedCard: aiTeamHasPlayedCard,
-          playCard: (idx, x, y) => _playSeatCard(
-            team: Team.player,
+        if (isTwoVsTwo) {
+          if (allyIntentHandIndex != null) {
+            _allyIntentTimer -= dt;
+            final intentIdx = allyIntentHandIndex!;
+            final intentCard = allyDeck!.cardAt(intentIdx);
+            if (allyElixir < intentCard.elixir) {
+              allyIntentHandIndex = null;
+              _emitHudNow();
+            } else if (_allyIntentTimer <= 0.0 &&
+                _blueTeamDeployCooldown <= 0.0) {
+              _playSeatCard(
+                team: Team.player,
+                deck: allyDeck!,
+                handIndex: intentIdx,
+                x: _allyIntentX,
+                y: _allyIntentY,
+                isAlly: true,
+                seatIndex: 0,
+              );
+              allyIntentHandIndex = null;
+              _emitHudNow();
+            }
+          } else {
+            _allyAi?.update(
+              dt,
+              this,
+              deck: allyDeck!,
+              currentElixir: allyElixir,
+              opponentHasPlayedCard: aiTeamHasPlayedCard,
+              playCard: (idx, x, y) {
+                final card = allyDeck!.cardAt(idx);
+                if (allyElixir < card.elixir ||
+                    _blueTeamDeployCooldown > 0.0 ||
+                    !isValidPlacement(Team.player, card, x, y)) {
+                  return false;
+                }
+                // Giữ thẻ bài nhô lên ~0.95s để người chơi biết đồng đội định đánh gì
+                allyIntentHandIndex = idx;
+                _allyIntentX = x;
+                _allyIntentY = y;
+                _allyIntentTimer = 0.95;
+                _emitHudNow();
+                return true;
+              },
+            );
+          }
+        } else {
+          _allyAi?.update(
+            dt,
+            this,
             deck: allyDeck!,
-            handIndex: idx,
-            x: x,
-            y: y,
-            isAlly: true,
-            seatIndex: 0,
-          ),
-        );
+            currentElixir: allyElixir,
+            opponentHasPlayedCard: aiTeamHasPlayedCard,
+            playCard: (idx, x, y) => _playSeatCard(
+              team: Team.player,
+              deck: allyDeck!,
+              handIndex: idx,
+              x: x,
+              y: y,
+              isAlly: true,
+              seatIndex: 0,
+            ),
+          );
+        }
       }
     }
 
@@ -987,6 +1055,23 @@ class GameEngine extends ChangeNotifier {
     }
     if (_aiEmoteCooldown > 0.0) {
       _aiEmoteCooldown = max(0.0, _aiEmoteCooldown - dt);
+    }
+    if (phase != MatchPhase.ended && !isPaused) {
+      if (_aiPendingReplyEmote != null) {
+        _aiReplyTimer -= dt;
+        if (_aiReplyTimer <= 0.0) {
+          final kind = _aiPendingReplyEmote!;
+          _aiPendingReplyEmote = null;
+          _triggerAiEmote(kind);
+        }
+      }
+      _aiRandomEmoteTimer -= dt;
+      if (_aiRandomEmoteTimer <= 0.0) {
+        _aiRandomEmoteTimer = 4.5 + _rng.nextDouble() * 4.0;
+        if (_aiEmoteCooldown <= 0.0) {
+          _triggerAiEmote(_pickContextualAiEmote(null));
+        }
+      }
     }
     if (playerEmote != null) {
       final left = playerEmote!.remainingSeconds - dt;
@@ -2737,6 +2822,43 @@ class GameEngine extends ChangeNotifier {
     return best;
   }
 
+  EmoteKind _pickContextualAiEmote(EmoteKind? playerSent) {
+    if (playerSent == EmoteKind.angry || playerSent == EmoteKind.cry) {
+      return _rng.nextBool() ? EmoteKind.laugh : aiCharacter.victoryEmote;
+    }
+    if (playerSent == EmoteKind.gg || playerSent == EmoteKind.thumbsUp) {
+      return _rng.nextBool() ? playerSent! : aiCharacter.greetingEmote;
+    }
+    if (playerSent == EmoteKind.crown || playerSent == EmoteKind.fire) {
+      return _rng.nextBool() ? EmoteKind.wow : EmoteKind.fire;
+    }
+    if (aiCrowns > playerCrowns) {
+      const leading = [
+        EmoteKind.laugh,
+        EmoteKind.crown,
+        EmoteKind.fire,
+        EmoteKind.wow,
+      ];
+      return _rng.nextDouble() < 0.45
+          ? aiCharacter.victoryEmote
+          : leading[_rng.nextInt(leading.length)];
+    }
+    if (playerCrowns > aiCrowns) {
+      const trailing = [EmoteKind.angry, EmoteKind.cry, EmoteKind.wow];
+      return _rng.nextDouble() < 0.45
+          ? aiCharacter.angryEmote
+          : trailing[_rng.nextInt(trailing.length)];
+    }
+    const neutral = [
+      EmoteKind.fire,
+      EmoteKind.laugh,
+      EmoteKind.thumbsUp,
+      EmoteKind.wow,
+      EmoteKind.gg,
+    ];
+    return neutral[_rng.nextInt(neutral.length)];
+  }
+
   HudSnapshot _buildSnapshot() {
     return HudSnapshot(
       playerElixir: playerElixir,
@@ -2751,6 +2873,7 @@ class GameEngine extends ChangeNotifier {
       nextCardId: playerDeck.nextCardId,
       allyHandCardIds: _hasBlueAi ? allyDeck!.handIds : const [],
       allyNextCardId: _hasBlueAi ? allyDeck!.nextCardId : '',
+      allyIntentHandIndex: isTwoVsTwo ? allyIntentHandIndex : null,
       aiElixir: isAiVsAi ? aiElixir : 0.0,
       aiHandCardIds: isAiVsAi ? aiDeck.handIds : const [],
       aiNextCardId: isAiVsAi ? aiDeck.nextCardId : '',

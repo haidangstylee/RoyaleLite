@@ -344,6 +344,7 @@ class _BattleScreenState extends State<BattleScreen>
                         elixir: snap.allyElixir,
                         handCardIds: snap.allyHandCardIds,
                         nextCardId: snap.allyNextCardId,
+                        selectedHandIndex: snap.allyIntentHandIndex,
                         accent: const Color(0xFF38BDF8),
                         isTop: false,
                       ),
@@ -679,6 +680,7 @@ class _AiHandStrip extends StatelessWidget {
   final double elixir;
   final List<String> handCardIds;
   final String nextCardId;
+  final int? selectedHandIndex;
   final Color accent;
   final bool isTop;
 
@@ -687,6 +689,7 @@ class _AiHandStrip extends StatelessWidget {
     required this.elixir,
     required this.handCardIds,
     required this.nextCardId,
+    this.selectedHandIndex,
     required this.accent,
     required this.isTop,
   });
@@ -771,15 +774,40 @@ class _AiHandStrip extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 6),
-          ...handCardIds.map((id) {
-            final card = CardCatalog.byId(id);
+          ...List.generate(handCardIds.length, (i) {
+            final card = CardCatalog.byId(handCardIds[i]);
             final affordable = elixir >= card.elixir;
+            final isIntent = selectedHandIndex == i;
             return Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 2),
-                child: Opacity(
-                  opacity: affordable ? 1.0 : 0.45,
-                  child: _MiniLiveCard(card: card),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 140),
+                  curve: Curves.easeOutBack,
+                  transform: Matrix4.translationValues(
+                    0.0,
+                    isIntent ? -11.0 : 0.0,
+                    0.0,
+                  ),
+                  decoration: isIntent
+                      ? BoxDecoration(
+                          borderRadius: BorderRadius.circular(7.5),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFFFDE047).withAlpha(190),
+                              blurRadius: 8,
+                              spreadRadius: 0.5,
+                            ),
+                          ],
+                        )
+                      : null,
+                  child: Opacity(
+                    opacity: isIntent ? 1.0 : (affordable ? 1.0 : 0.45),
+                    child: _MiniLiveCard(
+                      card: card,
+                      isHighlighted: isIntent,
+                    ),
+                  ),
                 ),
               ),
             );
@@ -941,8 +969,13 @@ class _SpectatorBottomTray extends StatelessWidget {
 class _MiniLiveCard extends StatelessWidget {
   final CardModel card;
   final bool isNext;
+  final bool isHighlighted;
 
-  const _MiniLiveCard({required this.card, this.isNext = false});
+  const _MiniLiveCard({
+    required this.card,
+    this.isNext = false,
+    this.isHighlighted = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -950,17 +983,23 @@ class _MiniLiveCard extends StatelessWidget {
       padding: EdgeInsets.only(bottom: isNext ? 2.0 : 2.8),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(6.5),
-        color: isNext
-            ? const Color(0xFF0F172A)
-            : (Color.lerp(card.frameColor, Colors.black, 0.5) ??
-                const Color(0xFF0F172A)),
+        color: isHighlighted
+            ? const Color(0xFF92400E)
+            : isNext
+                ? const Color(0xFF0F172A)
+                : (Color.lerp(card.frameColor, Colors.black, 0.5) ??
+                    const Color(0xFF0F172A)),
       ),
       child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(5.5),
           border: Border.all(
-            color: isNext ? const Color(0xFF94A3B8) : card.frameColor,
-            width: isNext ? 1.0 : 1.3,
+            color: isHighlighted
+                ? const Color(0xFFFDE047)
+                : isNext
+                    ? const Color(0xFF94A3B8)
+                    : card.frameColor,
+            width: isHighlighted ? 2.0 : (isNext ? 1.0 : 1.3),
           ),
         ),
         child: ClipRRect(
