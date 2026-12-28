@@ -8,6 +8,7 @@ import '../models/card_catalog.dart';
 import '../models/card_model.dart';
 import '../models/tower_skin.dart';
 import '../widgets/card_art_view.dart';
+import '../widgets/card_slot_widget.dart';
 import '../widgets/tower_skin_picker.dart';
 
 class DeckScreen extends StatefulWidget {
