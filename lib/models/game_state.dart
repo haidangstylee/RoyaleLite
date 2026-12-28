@@ -17,33 +17,35 @@ extension AiDifficultyX on AiDifficulty {
   String get description {
     switch (this) {
       case AiDifficulty.easy:
-        return 'Elixir chậm hơn 20%, thả ngẫu nhiên 2 làn';
+        return 'Phản ứng vừa phải (0.9x Elixir), phòng thủ cơ bản';
       case AiDifficulty.medium:
-        return 'Elixir ngang bằng, ưu tiên phòng thủ làn bị đánh';
+        return 'Tăng tốc mạnh (1.15x Elixir), khắc chế & phản công nhanh';
       case AiDifficulty.hard:
-        return 'Khắc chế thông minh, biết ghép combo Tank + tầm xa';
+        return 'Siêu khó x3–x4 (1.32x Elixir), phản ứng 0.24s & combo chuẩn';
     }
   }
 
+  /// Độ khó tăng mạnh gấp ~3–4 lần so với bản đầu
   double get elixirRateMultiplier {
     switch (this) {
       case AiDifficulty.easy:
-        return 0.80;
+        return 0.90;
       case AiDifficulty.medium:
-        return 1.00;
+        return 1.15;
       case AiDifficulty.hard:
-        return 1.00;
+        return 1.32;
     }
   }
 
+  /// Tốc độ phản ứng AI (giây)
   double get reactionInterval {
     switch (this) {
       case AiDifficulty.easy:
-        return 2.60;
+        return 1.45;
       case AiDifficulty.medium:
-        return 1.35;
+        return 0.60;
       case AiDifficulty.hard:
-        return 0.68;
+        return 0.24;
     }
   }
 }
@@ -69,6 +71,10 @@ class HudSnapshot {
   final ActiveEmote? playerEmote;
   final ActiveEmote? aiEmote;
   final double emoteCooldown;
+  final String opponentName;
+  final String opponentBadge;
+  final String opponentStyle;
+  final List<String> aiDeckIds;
 
   const HudSnapshot({
     required this.playerElixir,
@@ -87,5 +93,9 @@ class HudSnapshot {
     this.playerEmote,
     this.aiEmote,
     this.emoteCooldown = 0.0,
+    this.opponentName = 'AI',
+    this.opponentBadge = '⚔',
+    this.opponentStyle = '',
+    this.aiDeckIds = const [],
   });
 }

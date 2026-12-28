@@ -27,6 +27,7 @@ class TowerModel {
   double freezeTimer;
   double slowTimer;
   double rageTimer;
+  int? targetUid;
   bool isDestroyed;
 
   TowerModel({

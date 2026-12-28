@@ -22,11 +22,13 @@ import 'result_screen.dart';
 class BattleScreen extends StatefulWidget {
   final AiDifficulty difficulty;
   final List<String> playerDeckIds;
+  final String? preferredOpponentId;
 
   const BattleScreen({
     super.key,
     required this.difficulty,
     required this.playerDeckIds,
+    this.preferredOpponentId,
   });
 
   @override
@@ -52,6 +54,7 @@ class _BattleScreenState extends State<BattleScreen>
     _engine = GameEngine(
       difficulty: widget.difficulty,
       playerDeckIds: widget.playerDeckIds,
+      preferredOpponentId: widget.preferredOpponentId,
       onHaptic: _handleHaptic,
       onSfx: (kind, vol) => SoundManager.instance.play(kind, volume: vol),
       onCardDeploySfx: (card, isPlayer) =>
@@ -60,8 +63,11 @@ class _BattleScreenState extends State<BattleScreen>
           .playAttackForUnit(unit, isPlayer: isPlayer, isCharged: isCharged),
       onEmoteSfx: (kind, isPlayer) =>
           SoundManager.instance.playEmote(kind, isPlayer: isPlayer),
-      onMatchFinished: (result, playerCrowns) =>
-          StorageService.instance.recordMatch(result, playerCrowns),
+      onMatchFinished: (entry) => StorageService.instance.recordMatch(
+        entry.result,
+        entry.playerCrowns,
+        historyEntry: entry,
+      ),
     );
 
     _preloadCardPortraits();
@@ -357,24 +363,41 @@ class _BattleScreenState extends State<BattleScreen>
                                   );
                                 },
                                 child: Container(
-                                  width: 34,
-                                  height: 24,
+                                  // Gấp 2× diện tích nút cũ (34×24 = 816 → 48×34 = 1632)
+                                  width: 48,
+                                  height: 34,
                                   alignment: Alignment.center,
                                   decoration: BoxDecoration(
-                                    color: _showEmotePicker
-                                        ? const Color(0xFFF59E0B)
-                                        : const Color(0xFF1E293B),
-                                    borderRadius: BorderRadius.circular(10),
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                      colors: _showEmotePicker
+                                          ? const [
+                                              Color(0xFFFDE047),
+                                              Color(0xFFF59E0B),
+                                            ]
+                                          : const [
+                                              Color(0xFF334155),
+                                              Color(0xFF1E293B),
+                                            ],
+                                    ),
+                                    borderRadius: BorderRadius.circular(11),
                                     border: Border.all(
                                       color: _showEmotePicker
                                           ? Colors.white
                                           : const Color(0xFFFACC15),
-                                      width: 1.4,
+                                      width: 1.6,
                                     ),
+                                    boxShadow: const [
+                                      BoxShadow(
+                                        color: Colors.black54,
+                                        offset: Offset(0, 2),
+                                      ),
+                                    ],
                                   ),
                                   child: Icon(
                                     Icons.sentiment_satisfied_alt_rounded,
-                                    size: 16,
+                                    size: 24,
                                     color: _showEmotePicker
                                         ? const Color(0xFF0F172A)
                                         : const Color(0xFFFACC15),
@@ -406,7 +429,7 @@ class _BattleScreenState extends State<BattleScreen>
                   ),
                 if (snap.playerEmote != null)
                   Positioned(
-                    bottom: 136,
+                    bottom: 146,
                     right: 14,
                     child: EmoteSpeechBubble(
                       emote: snap.playerEmote!,
@@ -415,7 +438,7 @@ class _BattleScreenState extends State<BattleScreen>
                   ),
                 if (_showEmotePicker && !snap.isPaused && snap.phase != MatchPhase.ended)
                   Positioned(
-                    bottom: 124,
+                    bottom: 136,
                     left: 10,
                     child: EmotePickerPopup(
                       cooldownSeconds: snap.emoteCooldown,
@@ -491,6 +514,10 @@ class _BattleScreenState extends State<BattleScreen>
                     playerCrowns: snap.playerCrowns,
                     aiCrowns: snap.aiCrowns,
                     difficulty: widget.difficulty,
+                    opponentName: snap.opponentName,
+                    opponentBadge: snap.opponentBadge,
+                    opponentStyle: snap.opponentStyle,
+                    aiDeckIds: snap.aiDeckIds,
                     onRematch: () {
                       _lastTick = null;
                       _lastBgmPhase = MatchPhase.regular;

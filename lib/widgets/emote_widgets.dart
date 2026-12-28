@@ -116,7 +116,7 @@ class EmotePickerPopup extends StatelessWidget {
   }
 }
 
-/// Bóng thoại Emoji phóng lớn gấp >2 lần diện tích để nổi bật rõ rệt trên màn 4.7".
+/// Bóng thoại Emoji nhỏ gọn trở lại như cũ để không che sân đấu 4.7".
 class EmoteSpeechBubble extends StatelessWidget {
   final ActiveEmote emote;
   final bool isPlayer;
@@ -131,9 +131,9 @@ class EmoteSpeechBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = emote.progress;
     final scale = p < 0.12
-        ? (0.45 + (p / 0.12) * 0.68)
+        ? (0.5 + (p / 0.12) * 0.62)
         : p < 0.22
-            ? (1.13 - ((p - 0.12) / 0.10) * 0.13)
+            ? (1.12 - ((p - 0.12) / 0.10) * 0.12)
             : p > 0.85
                 ? (1.0 - (p - 0.85) / 0.15)
                 : 1.0;
@@ -145,25 +145,25 @@ class EmoteSpeechBubble extends StatelessWidget {
         child: Transform.scale(
           scale: scale.clamp(0.0, 1.2),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [Colors.white, Color(0xFFF1F5F9)],
               ),
-              borderRadius: BorderRadius.circular(26),
+              borderRadius: BorderRadius.circular(18),
               border: Border.all(
                 color: isPlayer
                     ? const Color(0xFF2563EB)
                     : const Color(0xFFDC2626),
-                width: 3.2,
+                width: 2.2,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withAlpha(135),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
+                  color: Colors.black.withAlpha(110),
+                  blurRadius: 6,
+                  offset: const Offset(0, 2),
                 ),
               ],
             ),
@@ -173,7 +173,7 @@ class EmoteSpeechBubble extends StatelessWidget {
                 Text(
                   emote.kind.emoji,
                   style: TextStyle(
-                    fontSize: emote.kind == EmoteKind.gg ? 24 : 36,
+                    fontSize: emote.kind == EmoteKind.gg ? 15 : 22,
                     fontWeight: FontWeight.w900,
                     color: emote.kind == EmoteKind.gg
                         ? const Color(0xFFD97706)
@@ -181,12 +181,12 @@ class EmoteSpeechBubble extends StatelessWidget {
                     height: 1.0,
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 5),
                 Text(
                   emote.kind.label,
                   style: const TextStyle(
                     color: Color(0xFF0F172A),
-                    fontSize: 16,
+                    fontSize: 12,
                     fontWeight: FontWeight.w900,
                   ),
                 ),

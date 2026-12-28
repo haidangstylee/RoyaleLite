@@ -4,11 +4,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
 import '../ai/ai_controller.dart';
+import '../models/ai_character.dart';
 import '../models/card_catalog.dart';
 import '../models/card_model.dart';
 import '../models/emote_model.dart';
 import '../models/floating_text_model.dart';
 import '../models/game_state.dart';
+import '../models/match_history_model.dart';
 import '../models/projectile_model.dart';
 import '../models/spell_effect_model.dart';
 import '../models/tower_model.dart';
@@ -30,18 +32,23 @@ class GameEngine extends ChangeNotifier {
 
   final AiDifficulty difficulty;
   final List<String> playerDeckIds;
+  final String? preferredOpponentId;
   final void Function(HapticKind kind)? onHaptic;
   final void Function(SfxKind kind, double volume)? onSfx;
   final void Function(CardModel card, bool isPlayer)? onCardDeploySfx;
   final void Function(UnitModel unit, bool isPlayer, bool isCharged)?
       onUnitAttackSfx;
   final void Function(EmoteKind kind, bool isPlayer)? onEmoteSfx;
-  final void Function(MatchResult result, int playerCrowns)? onMatchFinished;
+  final void Function(MatchHistoryEntry entry)? onMatchFinished;
 
   final Random _rng = Random();
   late final DeckManager playerDeck;
   late DeckManager aiDeck;
+  late AiCharacter aiCharacter;
+  late List<String> currentAiDeckIds;
   late final AiController _ai;
+  bool playerHasPlayedCard = false;
+  double _postMatchTimer = 0.0;
 
   final List<TowerModel> towers = [];
   final List<UnitModel> units = [];
@@ -87,6 +94,7 @@ class GameEngine extends ChangeNotifier {
   GameEngine({
     required this.difficulty,
     required this.playerDeckIds,
+    this.preferredOpponentId,
     this.onHaptic,
     this.onSfx,
     this.onCardDeploySfx,
@@ -94,22 +102,30 @@ class GameEngine extends ChangeNotifier {
     this.onEmoteSfx,
     this.onMatchFinished,
   }) {
+    aiCharacter = _pickAiCharacter();
+    currentAiDeckIds = _pickAiDeckIds();
     playerDeck = DeckManager(playerDeckIds, _rng);
-    aiDeck = DeckManager(_pickAiDeckIds(), _rng);
-    _ai = AiController(difficulty: difficulty, rng: _rng);
+    aiDeck = DeckManager(currentAiDeckIds, _rng);
+    _ai = AiController(
+      difficulty: difficulty,
+      character: aiCharacter,
+      rng: _rng,
+    );
     hud = ValueNotifier<HudSnapshot>(_buildSnapshot());
     _initMatchState();
+  }
+
+  AiCharacter _pickAiCharacter() {
+    if (preferredOpponentId != null) {
+      return AiCharacterCatalog.byId(preferredOpponentId!);
+    }
+    return AiCharacterCatalog.pickRandom(_rng);
   }
 
   bool get isDoubleElixir =>
       phase == MatchPhase.doubleElixir || phase == MatchPhase.overtime;
 
-  List<String> _pickAiDeckIds() {
-    if (difficulty == AiDifficulty.hard) {
-      return CardCatalog.generateBalancedRandomDeckIds(_rng);
-    }
-    return CardCatalog.generateRandomDeckIds(_rng);
-  }
+  List<String> _pickAiDeckIds() => aiCharacter.buildDeck(_rng);
 
   void _initMatchState() {
     towers
@@ -124,9 +140,13 @@ class GameEngine extends ChangeNotifier {
     floatingTexts.clear();
     _fireworkTimer = 0.0;
 
+    aiCharacter = _pickAiCharacter();
+    currentAiDeckIds = _pickAiDeckIds();
     playerDeck.reset(playerDeckIds, _rng);
-    aiDeck.reset(_pickAiDeckIds(), _rng);
-    _ai.reset();
+    aiDeck.reset(currentAiDeckIds, _rng);
+    _ai.reset(aiCharacter);
+    playerHasPlayedCard = false;
+    _postMatchTimer = 0.0;
 
     playerElixir = ArenaConstants.startingElixir;
     aiElixir = ArenaConstants.startingElixir;
@@ -150,13 +170,10 @@ class GameEngine extends ChangeNotifier {
     _aiEmoteCooldown = 0.0;
     _hudSyncTimer = 0.0;
 
-    _showBanner('BẮT ĐẦU!', 1.25);
+    _showBanner('VS ${aiCharacter.badge} ${aiCharacter.name}', 1.55);
 
-    if (_rng.nextDouble() < 0.45) {
-      _triggerAiEmote(
-        _rng.nextBool() ? EmoteKind.thumbsUp : EmoteKind.gg,
-        force: true,
-      );
+    if (_rng.nextDouble() < 0.65) {
+      _triggerAiEmote(aiCharacter.greetingEmote, force: true);
     }
 
     _emitHudNow();
@@ -283,6 +300,7 @@ class GameEngine extends ChangeNotifier {
     previewX = null;
     previewY = null;
 
+    playerHasPlayedCard = true;
     _executeCard(Team.player, card, x, y);
     onHaptic?.call(HapticKind.dropCard);
     _emitHudNow();
@@ -548,13 +566,21 @@ class GameEngine extends ChangeNotifier {
 
     if (phase == MatchPhase.ended) {
       matchTime += dt;
+      _postMatchTimer += dt;
+      // Giới hạn độ rung tối đa 3 giây sau khi kết thúc trận đấu
+      if (_postMatchTimer >= 3.0) {
+        screenShakeTimer = 0.0;
+        screenShakeIntensity = 0.0;
+      } else if (screenShakeTimer > 0.0) {
+        screenShakeTimer = max(0.0, screenShakeTimer - dt);
+      }
       _updateDecals(dt);
       _updateParticles(dt);
       _updateEffects(dt);
-      if (result == MatchResult.playerWin) {
+      if (result == MatchResult.playerWin && _postMatchTimer <= 4.5) {
         _fireworkTimer -= dt;
         if (_fireworkTimer <= 0.0) {
-          _fireworkTimer = 0.55;
+          _fireworkTimer = 0.60;
           _spawnFireworksBurst(
             3.0 + _rng.nextDouble() * (ArenaConstants.width - 6.0),
             4.5 + _rng.nextDouble() * 10.0,
@@ -829,7 +855,24 @@ class GameEngine extends ChangeNotifier {
         tower.attackCooldown -= dt * tower.effectiveAttackSpeedMultiplier;
       }
 
-      final target = _findNearestEnemyUnitForTower(tower);
+      // Khóa mục tiêu cho trụ: tiếp tục bắn cùng 1 lính cho đến khi hết máu hoặc ra khỏi tầm
+      UnitModel? target;
+      if (tower.targetUid != null) {
+        final locked = _findUnitByUid(tower.targetUid!);
+        if (locked != null &&
+            !locked.isDead &&
+            tower.distanceTo(locked.x, locked.y) <=
+                tower.range + locked.radius) {
+          target = locked;
+        } else {
+          tower.targetUid = null;
+        }
+      }
+      if (target == null) {
+        target = _findNearestEnemyUnitForTower(tower);
+        tower.targetUid = target?.uid;
+      }
+
       if (target != null) {
         tower.turretAngle = atan2(target.y - tower.y, target.x - tower.x);
         if (tower.attackCooldown <= 0.0) {
@@ -1029,6 +1072,18 @@ class GameEngine extends ChangeNotifier {
     UnitModel u,
   ) {
     if (u.isBuildingHunter) {
+      if (u.targetTowerId != null) {
+        final lockedTower = findTowerById(u.targetTowerId!);
+        if (lockedTower != null && !lockedTower.isDestroyed) {
+          return (
+            lockedTower.x,
+            lockedTower.y,
+            lockedTower.radius,
+            null,
+            lockedTower,
+          );
+        }
+      }
       final tower = _findNearestEnemyTower(u);
       if (tower == null) return null;
       u.targetUid = null;
@@ -1036,16 +1091,38 @@ class GameEngine extends ChangeNotifier {
       return (tower.x, tower.y, tower.radius, null, tower);
     }
 
+    // 1. Giữ chặt mục tiêu lính đang đánh cho đến khi mục tiêu hết máu (không quay đầu vì kẻ mới từ sau!)
     if (u.targetUid != null) {
       final locked = _findUnitByUid(u.targetUid!);
       if (locked != null &&
           !locked.isDead &&
           _canTargetUnit(u, locked) &&
-          u.distanceTo(locked.x, locked.y) <= max(u.range + 2.0, 6.2)) {
+          u.distanceTo(locked.x, locked.y) <= max(u.range + 4.8, 9.5)) {
         return (locked.x, locked.y, locked.radius, locked, null);
+      }
+      u.targetUid = null;
+    }
+
+    // 2. Nếu đang đứng đánh trụ -> GIỮ CHẶT trụ đó cho đến khi sập, kể cả có lính địch tới từ đằng sau!
+    if (u.targetTowerId != null) {
+      final lockedTower = findTowerById(u.targetTowerId!);
+      if (lockedTower != null && !lockedTower.isDestroyed) {
+        final d = u.distanceTo(lockedTower.x, lockedTower.y);
+        if (d <= u.range + lockedTower.radius + 0.65) {
+          return (
+            lockedTower.x,
+            lockedTower.y,
+            lockedTower.radius,
+            null,
+            lockedTower,
+          );
+        }
+      } else {
+        u.targetTowerId = null;
       }
     }
 
+    // 3. Chưa khóa mục tiêu nào -> tìm lính địch trong tầm aggro
     final aggroRange = max(u.range + 1.1, 5.6);
     UnitModel? bestUnit;
     var bestUnitDist = double.infinity;
@@ -1644,9 +1721,7 @@ class GameEngine extends ChangeNotifier {
         return;
       } else {
         playerCrowns = min(3, playerCrowns + 1);
-        _triggerAiEmote(
-          _rng.nextBool() ? EmoteKind.angry : EmoteKind.cry,
-        );
+        _triggerAiEmote(aiCharacter.angryEmote);
       }
     } else {
       if (t.type == TowerType.king) {
@@ -1655,11 +1730,7 @@ class GameEngine extends ChangeNotifier {
         return;
       } else {
         aiCrowns = min(3, aiCrowns + 1);
-        _triggerAiEmote(
-          difficulty == AiDifficulty.hard
-              ? (_rng.nextBool() ? EmoteKind.laugh : EmoteKind.crown)
-              : (_rng.nextBool() ? EmoteKind.fire : EmoteKind.wow),
-        );
+        _triggerAiEmote(aiCharacter.victoryEmote);
       }
     }
 
@@ -1859,6 +1930,10 @@ class GameEngine extends ChangeNotifier {
     selectedHandIndex = null;
     previewX = null;
     previewY = null;
+    _postMatchTimer = 0.0;
+    if (screenShakeTimer > 3.0) {
+      screenShakeTimer = 3.0;
+    }
     _bannerText = matchResult == MatchResult.playerWin
         ? 'CHIẾN THẮNG!'
         : matchResult == MatchResult.aiWin
@@ -1875,10 +1950,23 @@ class GameEngine extends ChangeNotifier {
     _triggerAiEmote(
       matchResult == MatchResult.playerWin
           ? EmoteKind.gg
-          : (difficulty == AiDifficulty.hard ? EmoteKind.crown : EmoteKind.gg),
+          : aiCharacter.victoryEmote,
       force: true,
     );
-    onMatchFinished?.call(matchResult, playerCrowns);
+    onMatchFinished?.call(MatchHistoryEntry(
+      timestampMs: DateTime.now().millisecondsSinceEpoch,
+      result: matchResult,
+      playerCrowns: playerCrowns,
+      aiCrowns: aiCrowns,
+      opponentId: aiCharacter.id,
+      opponentName: aiCharacter.name,
+      opponentBadge: aiCharacter.badge,
+      opponentStyle: aiCharacter.styleLabel,
+      difficulty: difficulty,
+      playerDeckIds: List<String>.from(playerDeckIds),
+      aiDeckIds: List<String>.from(currentAiDeckIds),
+      reason: reason,
+    ));
     _emitHudNow();
   }
 
@@ -1966,6 +2054,10 @@ class GameEngine extends ChangeNotifier {
       playerEmote: playerEmote,
       aiEmote: aiEmote,
       emoteCooldown: playerEmoteCooldown,
+      opponentName: aiCharacter.name,
+      opponentBadge: aiCharacter.badge,
+      opponentStyle: aiCharacter.styleLabel,
+      aiDeckIds: List<String>.unmodifiable(currentAiDeckIds),
     );
   }
 

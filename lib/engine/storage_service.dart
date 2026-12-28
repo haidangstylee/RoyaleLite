@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/card_catalog.dart';
 import '../models/game_state.dart';
+import '../models/match_history_model.dart';
 
 class PlayerStats {
   final int wins;
@@ -34,6 +35,7 @@ class StorageService {
   static final StorageService instance = StorageService._();
 
   static const int deckSlotCount = 3;
+  static const int maxHistoryCount = 10;
 
   static const List<List<String>> _defaultDecks = [
     [
@@ -87,6 +89,8 @@ class StorageService {
 
   final ValueNotifier<PlayerStats> stats =
       ValueNotifier<PlayerStats>(const PlayerStats());
+  final ValueNotifier<List<MatchHistoryEntry>> history =
+      ValueNotifier<List<MatchHistoryEntry>>(const []);
 
   Future<void> init() async {
     try {
@@ -124,6 +128,18 @@ class StorageService {
       currentStreak: p.getInt('stats_streak') ?? 0,
       bestStreak: p.getInt('stats_best_streak') ?? 0,
     );
+
+    final rawHist = p.getStringList('match_history_v1') ?? const [];
+    final parsed = <MatchHistoryEntry>[];
+    for (final s in rawHist) {
+      final entry = MatchHistoryEntry.fromJsonString(s);
+      if (entry != null &&
+          entry.aiDeckIds.every(_isValidCardId) &&
+          entry.playerDeckIds.every(_isValidCardId)) {
+        parsed.add(entry);
+      }
+    }
+    history.value = parsed.take(maxHistoryCount).toList(growable: false);
   }
 
   bool _isValidCardId(String id) {
@@ -179,7 +195,11 @@ class StorageService {
     } catch (_) {}
   }
 
-  Future<void> recordMatch(MatchResult result, int playerCrowns) async {
+  Future<void> recordMatch(
+    MatchResult result,
+    int playerCrowns, {
+    MatchHistoryEntry? historyEntry,
+  }) async {
     final cur = stats.value;
     final nextWins = cur.wins + (result == MatchResult.playerWin ? 1 : 0);
     final nextLosses = cur.losses + (result == MatchResult.aiWin ? 1 : 0);
@@ -198,6 +218,15 @@ class StorageService {
       bestStreak: nextBest,
     );
 
+    List<MatchHistoryEntry>? updatedHistory;
+    if (historyEntry != null) {
+      updatedHistory = [
+        historyEntry,
+        ...history.value,
+      ].take(maxHistoryCount).toList(growable: false);
+      history.value = updatedHistory;
+    }
+
     try {
       await _prefs?.setInt('stats_wins', nextWins);
       await _prefs?.setInt('stats_losses', nextLosses);
@@ -205,6 +234,12 @@ class StorageService {
       await _prefs?.setInt('stats_crowns', nextCrowns);
       await _prefs?.setInt('stats_streak', nextStreak);
       await _prefs?.setInt('stats_best_streak', nextBest);
+      if (updatedHistory != null) {
+        await _prefs?.setStringList(
+          'match_history_v1',
+          updatedHistory.map((e) => e.toJsonString()).toList(growable: false),
+        );
+      }
     } catch (_) {}
   }
 
