@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../engine/sound_manager.dart';
+import '../engine/storage_service.dart';
 import '../models/card_catalog.dart';
 import '../models/game_state.dart';
 import '../widgets/settings_dialog.dart';
+import '../widgets/stats_dialog.dart';
 import 'battle_screen.dart';
 import 'deck_screen.dart';
 
@@ -16,24 +18,43 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  AiDifficulty _difficulty = AiDifficulty.medium;
-  List<String> _deckIds = List<String>.from(CardCatalog.defaultPlayerDeckIds);
+  late AiDifficulty _difficulty;
+  late int _activeSlot;
+  late List<String> _deckIds;
   bool _showSettings = false;
+  bool _showStats = false;
 
   @override
   void initState() {
     super.initState();
+    _difficulty = StorageService.instance.difficulty;
+    _activeSlot = StorageService.instance.activeSlot;
+    _deckIds = StorageService.instance.activeDeck;
     SoundManager.instance.playBgm(BgmTrack.menu);
+  }
+
+  void _selectDeckSlot(int slot) {
+    HapticFeedback.selectionClick();
+    SoundManager.instance.play(SfxKind.uiSelect, volume: 0.62);
+    StorageService.instance.setActiveSlot(slot);
+    setState(() {
+      _activeSlot = slot;
+      _deckIds = StorageService.instance.deckAt(slot);
+    });
   }
 
   Future<void> _openDeckScreen() async {
     SoundManager.instance.play(SfxKind.uiSelect, volume: 0.7);
     final updated = await Navigator.of(context).push<List<String>>(
       MaterialPageRoute(
-        builder: (_) => DeckScreen(initialDeckIds: _deckIds),
+        builder: (_) => DeckScreen(
+          initialDeckIds: _deckIds,
+          slotLabel: 'Bộ ${_activeSlot + 1}',
+        ),
       ),
     );
     if (updated != null && updated.length == CardCatalog.deckSize) {
+      await StorageService.instance.saveDeck(_activeSlot, updated);
       setState(() => _deckIds = updated);
     }
   }
@@ -77,43 +98,104 @@ class _HomeScreenState extends State<HomeScreen> {
                     const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                 child: Column(
                   children: [
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: GestureDetector(
-                        onTap: () {
-                          SoundManager.instance
-                              .play(SfxKind.uiSelect, volume: 0.65);
-                          setState(() => _showSettings = true);
-                        },
-                        child: Container(
-                          width: 38,
-                          height: 38,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            gradient: const LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [Color(0xFF334155), Color(0xFF1E293B)],
-                            ),
-                            borderRadius: BorderRadius.circular(11),
-                            border: Border.all(
-                              color: const Color(0xFFFACC15),
-                              width: 1.6,
-                            ),
-                            boxShadow: const [
-                              BoxShadow(
-                                color: Color(0xFF090D16),
-                                offset: Offset(0, 3),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        // Nút Thành tích / Thống kê góc trên trái
+                        ValueListenableBuilder<PlayerStats>(
+                          valueListenable: StorageService.instance.stats,
+                          builder: (context, st, _) {
+                            return GestureDetector(
+                              onTap: () {
+                                SoundManager.instance
+                                    .play(SfxKind.uiSelect, volume: 0.65);
+                                setState(() => _showStats = true);
+                              },
+                              child: Container(
+                                height: 38,
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 10),
+                                decoration: BoxDecoration(
+                                  gradient: const LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: [
+                                      Color(0xFF334155),
+                                      Color(0xFF1E293B),
+                                    ],
+                                  ),
+                                  borderRadius: BorderRadius.circular(11),
+                                  border: Border.all(
+                                    color: const Color(0xFFFACC15),
+                                    width: 1.6,
+                                  ),
+                                  boxShadow: const [
+                                    BoxShadow(
+                                      color: Color(0xFF090D16),
+                                      offset: Offset(0, 3),
+                                    ),
+                                  ],
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.emoji_events_rounded,
+                                      color: Color(0xFFFDE047),
+                                      size: 18,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      '${st.wins}W • ${st.totalCrowns}👑',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ],
-                          ),
-                          child: const Icon(
-                            Icons.settings_rounded,
-                            color: Color(0xFFFACC15),
-                            size: 20,
+                            );
+                          },
+                        ),
+                        // Nút Cài đặt âm thanh góc trên phải
+                        GestureDetector(
+                          onTap: () {
+                            SoundManager.instance
+                                .play(SfxKind.uiSelect, volume: 0.65);
+                            setState(() => _showSettings = true);
+                          },
+                          child: Container(
+                            width: 38,
+                            height: 38,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [Color(0xFF334155), Color(0xFF1E293B)],
+                              ),
+                              borderRadius: BorderRadius.circular(11),
+                              border: Border.all(
+                                color: const Color(0xFFFACC15),
+                                width: 1.6,
+                              ),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Color(0xFF090D16),
+                                  offset: Offset(0, 3),
+                                ),
+                              ],
+                            ),
+                            child: const Icon(
+                              Icons.settings_rounded,
+                              color: Color(0xFFFACC15),
+                              size: 20,
+                            ),
                           ),
                         ),
-                      ),
+                      ],
                     ),
 
                 // Biểu trưng Vương miện Hoàng gia phong cách đấu trường
@@ -218,6 +300,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   HapticFeedback.selectionClick();
                                   SoundManager.instance
                                       .play(SfxKind.uiSelect, volume: 0.65);
+                                  StorageService.instance.saveDifficulty(diff);
                                   setState(() => _difficulty = diff);
                                 },
                                 child: AnimatedContainer(
@@ -315,11 +398,53 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Column(
                     children: [
                       Row(
+                        children: List.generate(
+                          StorageService.deckSlotCount,
+                          (slot) {
+                            final active = slot == _activeSlot;
+                            return Expanded(
+                              child: GestureDetector(
+                                onTap: () => _selectDeckSlot(slot),
+                                child: Container(
+                                  margin:
+                                      const EdgeInsets.symmetric(horizontal: 2),
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 4),
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: active
+                                        ? const Color(0xFFF59E0B)
+                                        : const Color(0xFF2B190E),
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(
+                                      color: active
+                                          ? const Color(0xFFFEF08A)
+                                          : const Color(0xFF78350F),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    'Bộ ${slot + 1}',
+                                    style: TextStyle(
+                                      color: active
+                                          ? const Color(0xFF451A03)
+                                          : const Color(0xFFFDE68A),
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text(
-                            'BỘ BÀI CHIẾN ĐẤU (8/32)',
-                            style: TextStyle(
+                          Text(
+                            'BỘ ${_activeSlot + 1} • 8/32 LÁ',
+                            style: const TextStyle(
                               color: Color(0xFFFDE68A),
                               fontSize: 11,
                               fontWeight: FontWeight.w900,
@@ -471,6 +596,8 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       if (_showSettings)
         SettingsDialog(onClose: () => setState(() => _showSettings = false)),
+      if (_showStats)
+        StatsDialog(onClose: () => setState(() => _showStats = false)),
       ],
       ),
     );

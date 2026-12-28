@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../engine/arena_constants.dart';
 import '../engine/game_engine.dart';
 import '../engine/sound_manager.dart';
+import '../engine/storage_service.dart';
 import '../models/card_catalog.dart';
 import '../models/game_state.dart';
 import '../widgets/arena_painter.dart';
@@ -59,6 +60,8 @@ class _BattleScreenState extends State<BattleScreen>
           .playAttackForUnit(unit, isPlayer: isPlayer, isCharged: isCharged),
       onEmoteSfx: (kind, isPlayer) =>
           SoundManager.instance.playEmote(kind, isPlayer: isPlayer),
+      onMatchFinished: (result, playerCrowns) =>
+          StorageService.instance.recordMatch(result, playerCrowns),
     );
 
     _preloadCardPortraits();
@@ -68,8 +71,7 @@ class _BattleScreenState extends State<BattleScreen>
     _ticker = createTicker(_onTick)..start();
   }
 
-  /// Giải mã & cắt tròn sẵn 13 ảnh lính (96×96, ~480 KB GPU RAM) 1 lần duy nhất
-  /// để ArenaPainter vẽ 1 quad/lính ở 60fps không tốn clipPath mỗi khung hình.
+  /// Giải mã & cắt tròn sẵn ảnh lính (128×128 sắc nét Retina @2x trên iPhone 6s)
   Future<void> _preloadCardPortraits() async {
     final loaded = <String, ui.Image>{};
     for (final card in CardCatalog.allCards) {
@@ -78,12 +80,12 @@ class _BattleScreenState extends State<BattleScreen>
         final data = await rootBundle.load(card.imageAsset);
         final codec = await ui.instantiateImageCodec(
           data.buffer.asUint8List(),
-          targetWidth: 96,
-          targetHeight: 96,
+          targetWidth: 128,
+          targetHeight: 128,
         );
         final frame = await codec.getNextFrame();
         final raw = frame.image;
-        final circular = await _clipCircleImage(raw, 96);
+        final circular = await _clipCircleImage(raw, 128);
         raw.dispose();
         codec.dispose();
         loaded[card.id] = circular;
@@ -307,21 +309,34 @@ class _BattleScreenState extends State<BattleScreen>
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 2.5,
                                       ),
-                                      child: CardSlotWidget(
-                                        card: card,
-                                        currentElixir: snap.playerElixir,
-                                        isSelected:
-                                            snap.selectedHandIndex == i,
-                                        isLocked:
-                                            snap.phase == MatchPhase.tiebreaker,
-                                        onTap: () {
-                                          HapticFeedback.selectionClick();
-                                          SoundManager.instance.play(
-                                            SfxKind.uiSelect,
-                                            volume: 0.55,
-                                          );
-                                          _engine.selectHandIndex(i);
-                                        },
+                                      child: AnimatedSwitcher(
+                                        duration:
+                                            const Duration(milliseconds: 190),
+                                        transitionBuilder: (child, anim) =>
+                                            ScaleTransition(
+                                          scale: CurvedAnimation(
+                                            parent: anim,
+                                            curve: Curves.easeOutBack,
+                                          ),
+                                          child: child,
+                                        ),
+                                        child: CardSlotWidget(
+                                          key: ValueKey('${i}_${card.id}'),
+                                          card: card,
+                                          currentElixir: snap.playerElixir,
+                                          isSelected:
+                                              snap.selectedHandIndex == i,
+                                          isLocked: snap.phase ==
+                                              MatchPhase.tiebreaker,
+                                          onTap: () {
+                                            HapticFeedback.selectionClick();
+                                            SoundManager.instance.play(
+                                              SfxKind.uiSelect,
+                                              volume: 0.55,
+                                            );
+                                            _engine.selectHandIndex(i);
+                                          },
+                                        ),
                                       ),
                                     ),
                                   );

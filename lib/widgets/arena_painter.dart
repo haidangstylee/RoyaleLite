@@ -10,6 +10,7 @@ import '../models/projectile_model.dart';
 import '../models/spell_effect_model.dart';
 import '../models/tower_model.dart';
 import '../models/unit_model.dart';
+import '../models/vfx_model.dart';
 
 class ArenaPainter extends CustomPainter {
   final GameEngine engine;
@@ -41,6 +42,7 @@ class ArenaPainter extends CustomPainter {
 
     _drawField(canvas, size, sx, sy);
     _drawRiverAndBridges(canvas, size, sx, sy);
+    _drawDecals(canvas, sx, sy, unitScale);
     _drawActiveZones(canvas, sx, sy, unitScale);
     _drawPlacementOverlay(canvas, size, sx, sy, unitScale);
     _drawTowers(canvas, sx, sy, unitScale);
@@ -48,6 +50,8 @@ class ArenaPainter extends CustomPainter {
     _drawUnits(canvas, sx, sy, unitScale, flyingPass: true);
     _drawProjectiles(canvas, sx, sy, unitScale);
     _drawEffects(canvas, sx, sy, unitScale);
+    _drawParticles(canvas, sx, sy);
+    _drawArenaProps(canvas, size, sx, sy, unitScale);
     _drawFloatingTexts(canvas, sx, sy, unitScale);
 
     canvas.restore();
@@ -224,6 +228,140 @@ class ArenaPainter extends CustomPainter {
       canvas.drawCircle(Offset(rect.left + 2.2, rect.bottom - 3.0), 1.8, _fillPaint);
       canvas.drawCircle(Offset(rect.right - 2.2, rect.bottom - 3.0), 1.8, _fillPaint);
     }
+  }
+
+  void _drawDecals(
+    Canvas canvas,
+    double sx,
+    double sy,
+    double unitScale,
+  ) {
+    for (final d in engine.decals) {
+      final alpha = ((1.0 - d.progress) * 145).round().clamp(0, 200);
+      final center = Offset(d.x * sx, d.y * sy);
+      final r = d.radius * unitScale;
+      switch (d.kind) {
+        case DecalKind.scorch:
+          _fillPaint.color = const Color(0xFF1C1917).withAlpha(alpha);
+          canvas.drawCircle(center, r, _fillPaint);
+          _fillPaint.color =
+              const Color(0xFF451A03).withAlpha((alpha * 0.7).round());
+          canvas.drawCircle(center, r * 0.65, _fillPaint);
+          break;
+        case DecalKind.frost:
+          _fillPaint.color = const Color(0xFFBAE6FD).withAlpha(alpha);
+          canvas.drawCircle(center, r, _fillPaint);
+          break;
+        case DecalKind.poisonStain:
+          _fillPaint.color =
+              const Color(0xFF9D174D).withAlpha((alpha * 0.75).round());
+          canvas.drawCircle(center, r, _fillPaint);
+          break;
+        case DecalKind.rubble:
+          _fillPaint.color = const Color(0xFF334155).withAlpha(115);
+          canvas.drawCircle(center, r, _fillPaint);
+          break;
+      }
+    }
+  }
+
+  void _drawParticles(Canvas canvas, double sx, double sy) {
+    for (final p in engine.particles) {
+      final inv = (1.0 - p.progress).clamp(0.0, 1.0);
+      final alpha = (inv * 255).round();
+      final pos = Offset(p.x * sx, p.y * sy);
+      final sz = p.size * (0.45 + 0.55 * inv);
+      _fillPaint.color = p.color.withAlpha(alpha);
+      switch (p.shape) {
+        case ParticleShape.circle:
+          canvas.drawCircle(pos, sz * 0.6, _fillPaint);
+          break;
+        case ParticleShape.square:
+          canvas.drawRect(
+            Rect.fromCenter(center: pos, width: sz * 1.15, height: sz * 0.85),
+            _fillPaint,
+          );
+          break;
+        case ParticleShape.spark:
+          _strokePaint
+            ..color = p.color.withAlpha(alpha)
+            ..strokeWidth = max(1.2, sz * 0.45);
+          canvas.drawLine(
+            pos,
+            Offset(pos.dx - p.vx * 1.2, pos.dy - p.vy * 1.2),
+            _strokePaint,
+          );
+          break;
+        case ParticleShape.shard:
+          final path = Path()
+            ..moveTo(pos.dx, pos.dy - sz)
+            ..lineTo(pos.dx + sz * 0.75, pos.dy)
+            ..lineTo(pos.dx, pos.dy + sz)
+            ..lineTo(pos.dx - sz * 0.75, pos.dy)
+            ..close();
+          canvas.drawPath(path, _fillPaint);
+          break;
+      }
+    }
+  }
+
+  void _drawArenaProps(
+    Canvas canvas,
+    Size size,
+    double sx,
+    double sy,
+    double unitScale,
+  ) {
+    // Cây xanh trang trí dọc 2 biên tường thành (không che khuất lối đi)
+    const leftTreeYs = [1.2, 8.2, 15.8, 22.8];
+    for (final ty in leftTreeYs) {
+      _drawTree(canvas, 0.52 * sx, ty * sy, unitScale * 0.58);
+      _drawTree(canvas, (ArenaConstants.width - 0.52) * sx, ty * sy,
+          unitScale * 0.58);
+    }
+
+    // Cờ phướn bay theo gió ở 4 góc thành (đỏ AI phía trên, xanh Bạn phía dưới)
+    final wave = sin(engine.matchTime * 3.8) * 3.0;
+    _drawPennant(
+        canvas, 10, 12, const Color(0xFFEF4444), wave, faceRight: true);
+    _drawPennant(canvas, size.width - 10, 12, const Color(0xFFEF4444), wave,
+        faceRight: false);
+    _drawPennant(canvas, 10, size.height - 14, const Color(0xFF3B82F6), wave,
+        faceRight: true);
+    _drawPennant(canvas, size.width - 10, size.height - 14,
+        const Color(0xFF3B82F6), wave,
+        faceRight: false);
+  }
+
+  void _drawTree(Canvas canvas, double cx, double cy, double r) {
+    _fillPaint.color = Colors.black.withAlpha(55);
+    canvas.drawCircle(Offset(cx + 1.5, cy + 2.5), r * 1.05, _fillPaint);
+    _fillPaint.color = const Color(0xFF2D6A2E);
+    canvas.drawCircle(Offset(cx, cy), r, _fillPaint);
+    _fillPaint.color = const Color(0xFF4CA844);
+    canvas.drawCircle(Offset(cx - r * 0.16, cy - r * 0.18), r * 0.68, _fillPaint);
+  }
+
+  void _drawPennant(
+    Canvas canvas,
+    double x,
+    double y,
+    Color color,
+    double wave, {
+    required bool faceRight,
+  }) {
+    final dir = faceRight ? 1.0 : -1.0;
+    final flag = Path()
+      ..moveTo(x, y - 4)
+      ..lineTo(x + dir * 13, y + wave * 0.4)
+      ..lineTo(x, y + 4)
+      ..close();
+    _fillPaint.color = color;
+    canvas.drawPath(flag, _fillPaint);
+    _strokePaint
+      ..color = const Color(0xFFFACC15)
+      ..strokeWidth = 1.6;
+    canvas.drawLine(Offset(x, y - 5), Offset(x, y + 8), _strokePaint);
   }
 
   void _drawActiveZones(

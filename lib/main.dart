@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'engine/sound_manager.dart';
+import 'engine/storage_service.dart';
 import 'screens/home_screen.dart';
 
 Future<void> main() async {
@@ -20,7 +21,8 @@ Future<void> main() async {
     ),
   );
 
-  // Khởi tạo AudioPool nền không chặn khung hình đầu tiên trên iPhone 6s
+  // Đọc dữ liệu offline (3 bộ bài, độ khó, âm lượng, thành tích) trước khung hình đầu
+  await StorageService.instance.init();
   SoundManager.instance.init();
 
   runApp(const RoyaleLiteApp());

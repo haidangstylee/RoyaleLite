@@ -18,19 +18,26 @@ class ElixirBarWidget extends StatelessWidget {
     final intVal = clamped.floor();
     final ratio = clamped / ArenaConstants.maxElixir;
 
+    final isFull = clamped >= ArenaConstants.maxElixir - 0.05;
+
     return Container(
       height: 24,
       decoration: BoxDecoration(
         color: const Color(0xFF1A1026),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: isDoubleElixir
+          color: isFull || isDoubleElixir
               ? const Color(0xFFFDE047)
               : const Color(0xFFA855F7),
-          width: 1.8,
+          width: isFull ? 2.4 : 1.8,
         ),
-        boxShadow: const [
-          BoxShadow(color: Colors.black54, offset: Offset(0, 2)),
+        boxShadow: [
+          const BoxShadow(color: Colors.black54, offset: Offset(0, 2)),
+          if (isFull)
+            BoxShadow(
+              color: const Color(0xFFFDE047).withAlpha(140),
+              blurRadius: 8,
+            ),
         ],
       ),
       child: Stack(

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import '../models/card_model.dart';
 import '../models/emote_model.dart';
 import '../models/unit_model.dart';
+import 'storage_service.dart';
 
 enum BgmTrack { none, menu, battle, intense }
 
@@ -149,6 +150,11 @@ class SoundManager {
     if (_initialized) return;
     _initialized = true;
 
+    bgmVolume.value = StorageService.instance.bgmVolume;
+    sfxVolume.value = StorageService.instance.sfxVolume;
+    bgmEnabled.value = StorageService.instance.bgmEnabled;
+    enabled.value = StorageService.instance.sfxEnabled;
+
     try {
       await AudioPlayer.global.setAudioContext(
         AudioContext(
@@ -249,6 +255,7 @@ class SoundManager {
         _bgmPlayer?.stop();
       } catch (_) {}
     }
+    _persistAudio();
   }
 
   void setBgmVolume(double v) {
@@ -261,6 +268,7 @@ class SoundManager {
       }
     }
     _applyBgmVolume();
+    _persistAudio();
   }
 
   void _applyBgmVolume() {
@@ -275,6 +283,7 @@ class SoundManager {
     if (clamped > 0.001 && !enabled.value) {
       enabled.value = true;
     }
+    _persistAudio();
   }
 
   void toggleEnabled() {
@@ -282,6 +291,16 @@ class SoundManager {
     if (enabled.value) {
       play(SfxKind.uiSelect, volume: 0.72);
     }
+    _persistAudio();
+  }
+
+  void _persistAudio() {
+    StorageService.instance.saveAudio(
+      bgmVol: bgmVolume.value,
+      sfxVol: sfxVolume.value,
+      bgmOn: bgmEnabled.value,
+      sfxOn: enabled.value,
+    );
   }
 
   void play(SfxKind kind, {double volume = 0.85}) {

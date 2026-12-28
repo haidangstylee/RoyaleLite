@@ -10,8 +10,13 @@ import '../widgets/card_slot_widget.dart';
 
 class DeckScreen extends StatefulWidget {
   final List<String> initialDeckIds;
+  final String slotLabel;
 
-  const DeckScreen({super.key, required this.initialDeckIds});
+  const DeckScreen({
+    super.key,
+    required this.initialDeckIds,
+    this.slotLabel = 'Bộ bài',
+  });
 
   @override
   State<DeckScreen> createState() => _DeckScreenState();
@@ -83,7 +88,7 @@ class _DeckScreenState extends State<DeckScreen> {
         foregroundColor: Colors.white,
         elevation: 0,
         title: Text(
-          'Kho bài (${_selectedIds.length}/8 • 32 lá)',
+          '${widget.slotLabel} (${_selectedIds.length}/8 • 32 lá)',
           style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w900),
         ),
         actions: [

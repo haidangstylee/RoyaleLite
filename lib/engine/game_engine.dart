@@ -13,6 +13,7 @@ import '../models/projectile_model.dart';
 import '../models/spell_effect_model.dart';
 import '../models/tower_model.dart';
 import '../models/unit_model.dart';
+import '../models/vfx_model.dart';
 import 'arena_constants.dart';
 import 'deck_manager.dart';
 import 'sound_manager.dart';
@@ -22,6 +23,8 @@ enum HapticKind { dropCard, towerDown, spellHit, phaseAlert }
 class GameEngine extends ChangeNotifier {
   static const int _maxFloatingTexts = 36;
   static const int _maxEffects = 48;
+  static const int _maxDecals = 24;
+  static const int _maxParticles = 140;
   static const double _playerEmoteCooldownSec = 2.5;
   static const double _aiEmoteCooldownSec = 4.5;
 
@@ -33,6 +36,7 @@ class GameEngine extends ChangeNotifier {
   final void Function(UnitModel unit, bool isPlayer, bool isCharged)?
       onUnitAttackSfx;
   final void Function(EmoteKind kind, bool isPlayer)? onEmoteSfx;
+  final void Function(MatchResult result, int playerCrowns)? onMatchFinished;
 
   final Random _rng = Random();
   late final DeckManager playerDeck;
@@ -44,7 +48,10 @@ class GameEngine extends ChangeNotifier {
   final List<ProjectileModel> projectiles = [];
   final List<SpellEffectModel> effects = [];
   final List<ActiveSpellZone> activeZones = [];
+  final List<GroundDecal> decals = [];
+  final List<VfxParticle> particles = [];
   final List<FloatingTextModel> floatingTexts = [];
+  double _fireworkTimer = 0.0;
 
   double playerElixir = ArenaConstants.startingElixir;
   double aiElixir = ArenaConstants.startingElixir;
@@ -85,6 +92,7 @@ class GameEngine extends ChangeNotifier {
     this.onCardDeploySfx,
     this.onUnitAttackSfx,
     this.onEmoteSfx,
+    this.onMatchFinished,
   }) {
     playerDeck = DeckManager(playerDeckIds, _rng);
     aiDeck = DeckManager(_pickAiDeckIds(), _rng);
@@ -111,7 +119,10 @@ class GameEngine extends ChangeNotifier {
     projectiles.clear();
     effects.clear();
     activeZones.clear();
+    decals.clear();
+    particles.clear();
     floatingTexts.clear();
+    _fireworkTimer = 0.0;
 
     playerDeck.reset(playerDeckIds, _rng);
     aiDeck.reset(_pickAiDeckIds(), _rng);
@@ -535,7 +546,26 @@ class GameEngine extends ChangeNotifier {
     final dt = rawDt.clamp(0.0, 0.05);
     _updateEmotes(dt);
 
-    if (isPaused || phase == MatchPhase.ended) return;
+    if (phase == MatchPhase.ended) {
+      matchTime += dt;
+      _updateDecals(dt);
+      _updateParticles(dt);
+      _updateEffects(dt);
+      if (result == MatchResult.playerWin) {
+        _fireworkTimer -= dt;
+        if (_fireworkTimer <= 0.0) {
+          _fireworkTimer = 0.55;
+          _spawnFireworksBurst(
+            3.0 + _rng.nextDouble() * (ArenaConstants.width - 6.0),
+            4.5 + _rng.nextDouble() * 10.0,
+          );
+        }
+      }
+      notifyListeners();
+      return;
+    }
+
+    if (isPaused) return;
 
     matchTime += dt;
 
@@ -570,6 +600,8 @@ class GameEngine extends ChangeNotifier {
     _updateProjectiles(dt);
     _processDeaths();
     _updateEffects(dt);
+    _updateDecals(dt);
+    _updateParticles(dt);
     _updateFloatingTexts(dt);
 
     _hudSyncTimer += dt;
@@ -656,6 +688,15 @@ class GameEngine extends ChangeNotifier {
             }
           }
         }
+      }
+      if (z.kind == ZoneKind.poison) {
+        _addDecal(GroundDecal(
+          kind: DecalKind.poisonStain,
+          x: z.x,
+          y: z.y,
+          radius: z.radius,
+          duration: 3.5,
+        ));
       }
     }
     activeZones.removeWhere((z) => z.isDone);
@@ -913,6 +954,23 @@ class GameEngine extends ChangeNotifier {
                 radius: u.radius * 2.1,
                 color: const Color(0xFFFDE047),
                 duration: 0.32,
+              ));
+              _spawnBurst(
+                u.x,
+                u.y,
+                count: 8,
+                color: const Color(0xFFFDE047),
+                speed: 3.2,
+                shape: ParticleShape.spark,
+                size: 3.2,
+              );
+              _addFloatingText(FloatingTextModel(
+                text: 'x2!',
+                x: u.x,
+                y: u.y - u.radius - 0.5,
+                color: const Color(0xFFFDE047),
+                fontSize: 11.5,
+                duration: 0.55,
               ));
             }
           }
@@ -1281,6 +1339,22 @@ class GameEngine extends ChangeNotifier {
         color: const Color(0xFF7DD3FC),
         duration: 0.55,
       ));
+      _addDecal(GroundDecal(
+        kind: DecalKind.frost,
+        x: p.targetX,
+        y: p.targetY,
+        radius: p.splashRadius * 0.92,
+        duration: 5.5,
+      ));
+      _spawnBurst(
+        p.targetX,
+        p.targetY,
+        count: 16,
+        color: const Color(0xFFBAE6FD),
+        speed: 4.4,
+        shape: ParticleShape.shard,
+        size: 4.2,
+      );
       for (final u in units) {
         if (u.team == p.team || u.isDead) continue;
         if (u.distanceTo(p.targetX, p.targetY) <= p.splashRadius + u.radius * 0.6) {
@@ -1326,6 +1400,50 @@ class GameEngine extends ChangeNotifier {
         isZap ? SfxKind.spellZap : SfxKind.spellFireball,
         p.team == Team.player ? 0.92 : 0.65,
       );
+      if (isZap) {
+        _addDecal(GroundDecal(
+          kind: DecalKind.scorch,
+          x: p.targetX,
+          y: p.targetY,
+          radius: p.splashRadius * 0.62,
+          duration: 4.2,
+        ));
+        _spawnBurst(
+          p.targetX,
+          p.targetY,
+          count: 14,
+          color: const Color(0xFF7DD3FC),
+          speed: 5.4,
+          shape: ParticleShape.spark,
+          size: 3.6,
+        );
+      } else {
+        _addDecal(GroundDecal(
+          kind: DecalKind.scorch,
+          x: p.targetX,
+          y: p.targetY,
+          radius: p.splashRadius * 0.88,
+          duration: 7.5,
+        ));
+        _spawnBurst(
+          p.targetX,
+          p.targetY,
+          count: 18,
+          color: const Color(0xFFF97316),
+          speed: 5.2,
+          shape: ParticleShape.circle,
+          size: 4.4,
+        );
+        _spawnBurst(
+          p.targetX,
+          p.targetY,
+          count: 10,
+          color: const Color(0xFFFDE047),
+          speed: 6.2,
+          shape: ParticleShape.spark,
+          size: 3.4,
+        );
+      }
     }
     onHaptic?.call(HapticKind.spellHit);
 
@@ -1421,6 +1539,23 @@ class GameEngine extends ChangeNotifier {
         color: const Color(0xFFE2E8F0),
         duration: 0.35,
       ));
+      _spawnBurst(
+        u.x,
+        u.y,
+        count: 10,
+        color: const Color(0xFFE2E8F0),
+        speed: 4.0,
+        shape: ParticleShape.shard,
+        size: 3.8,
+      );
+      _addFloatingText(FloatingTextModel(
+        text: 'VỠ KHIÊN!',
+        x: u.x,
+        y: u.y - u.radius - 0.55,
+        color: const Color(0xFFE2E8F0),
+        fontSize: 10.5,
+        duration: 0.65,
+      ));
     }
     if (showNumber) {
       _addFloatingText(FloatingTextModel(
@@ -1466,6 +1601,24 @@ class GameEngine extends ChangeNotifier {
       color: const Color(0xFFF59E0B),
       duration: 0.85,
     ));
+    _addDecal(GroundDecal(
+      kind: DecalKind.rubble,
+      x: t.x,
+      y: t.y,
+      radius: t.radius * 1.45,
+      duration: 180.0,
+    ));
+    _spawnBurst(
+      t.x,
+      t.y,
+      count: 22,
+      color: const Color(0xFFCBD5E1),
+      speed: 5.8,
+      shape: ParticleShape.square,
+      size: 4.8,
+      gravity: 4.0,
+    );
+    _spawnFireworksBurst(t.x, t.y);
     _triggerShake(0.38, 7.5);
     onHaptic?.call(HapticKind.towerDown);
     onSfx?.call(SfxKind.towerDown, 0.95);
@@ -1608,6 +1761,89 @@ class GameEngine extends ChangeNotifier {
     effects.removeWhere((e) => e.isDone);
   }
 
+  void _updateDecals(double dt) {
+    for (final d in decals) {
+      d.elapsed += dt;
+    }
+    decals.removeWhere((d) => d.isDone);
+  }
+
+  void _updateParticles(double dt) {
+    for (final p in particles) {
+      p.elapsed += dt;
+      p.vy += p.gravity * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      final damp = pow(p.drag, dt * 60.0).toDouble();
+      p.vx *= damp;
+      p.vy *= damp;
+    }
+    particles.removeWhere((p) => p.isDone);
+  }
+
+  void _addDecal(GroundDecal decal) {
+    if (decals.length >= _maxDecals) {
+      decals.removeAt(0);
+    }
+    decals.add(decal);
+  }
+
+  void _spawnBurst(
+    double x,
+    double y, {
+    required int count,
+    required Color color,
+    required double speed,
+    required ParticleShape shape,
+    required double size,
+    double gravity = 0.0,
+  }) {
+    for (var i = 0; i < count; i++) {
+      if (particles.length >= _maxParticles) particles.removeAt(0);
+      final angle = _rng.nextDouble() * 2 * pi;
+      final spd = speed * (0.45 + _rng.nextDouble() * 0.75);
+      particles.add(VfxParticle(
+        shape: shape,
+        x: x,
+        y: y,
+        vx: cos(angle) * spd,
+        vy: sin(angle) * spd,
+        size: size * (0.75 + _rng.nextDouble() * 0.5),
+        color: color,
+        duration: 0.45 + _rng.nextDouble() * 0.35,
+        gravity: gravity,
+        drag: 0.90,
+      ));
+    }
+  }
+
+  void _spawnFireworksBurst(double x, double y) {
+    const palette = [
+      Color(0xFFFDE047),
+      Color(0xFF38BDF8),
+      Color(0xFFFB7185),
+      Color(0xFF4ADE80),
+      Color(0xFFE879F9),
+    ];
+    for (var i = 0; i < 18; i++) {
+      if (particles.length >= _maxParticles) particles.removeAt(0);
+      final angle = (2 * pi * i / 18) + _rng.nextDouble() * 0.25;
+      final spd = 2.8 + _rng.nextDouble() * 4.2;
+      particles.add(VfxParticle(
+        shape: i.isEven ? ParticleShape.square : ParticleShape.circle,
+        x: x,
+        y: y,
+        vx: cos(angle) * spd,
+        vy: sin(angle) * spd - 1.2,
+        size: 3.6 + _rng.nextDouble() * 2.2,
+        color: palette[i % palette.length],
+        duration: 0.85 + _rng.nextDouble() * 0.45,
+        gravity: 5.5,
+        drag: 0.94,
+      ));
+    }
+  }
+
   void _updateFloatingTexts(double dt) {
     for (final f in floatingTexts) {
       f.elapsed += dt;
@@ -1642,6 +1878,7 @@ class GameEngine extends ChangeNotifier {
           : (difficulty == AiDifficulty.hard ? EmoteKind.crown : EmoteKind.gg),
       force: true,
     );
+    onMatchFinished?.call(matchResult, playerCrowns);
     _emitHudNow();
   }
 

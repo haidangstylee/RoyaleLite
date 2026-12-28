@@ -8,7 +8,9 @@ Game chiến thuật thẻ bài 2D offline phong cách Clash Royale, viết bằ
 - **Trận đấu 3 phút + Overtime (Sudden Death) + Tiebreaker**.
 - **Bộ 32 lá bài đa vai trò** (Tank, Cận chiến, Tầm xa, Bầy đàn, Bay, Phép thuật) kèm **khiên, đột kích x2, đóng băng, làm chậm, tăng tốc Rage, vùng độc Poison, vỡ bung quân** + ảnh chân dung tròn ngay trên lính trong trận.
 - **8 Emoji / Emote tương tác trong trận** (Cười, Tuyệt!, Tức!, Khóc, Wow!, GG!, Cháy!, Gáy!) kèm bóng thoại nổi & phản hồi cảm xúc từ AI.
-- **31 hiệu ứng âm thanh offline (.wav)** cho thẻ bài, giao tranh, phép thuật, emote, sập tháp & thắng/thua (có nút bật/tắt âm thanh).
+- **31+14 = 45 hiệu ứng âm thanh offline (.wav)** cho thẻ bài, chiêu thức riêng từng lính, emote, sập tháp & thắng/thua (âm bắn trụ dịu nhỏ nền) + **3 bản nhạc nền BGM `44.1 kHz`** (Sảnh chờ / Giao tranh / x2 Elixir) có thanh trượt âm lượng riêng.
+- **Hiệu ứng sân đấu & Game Feel**: cây cối, cờ phướn bay theo gió, vết cháy/băng/độc lưu trên cỏ, hạt tia lửa/băng/đá sập/pháo hoa ăn mừng, rút thẻ nảy mượt & ảnh lính `128×128` sắc nét Retina.
+- **Lưu offline (`shared_preferences`)**: 3 ô bộ bài độc lập (Giant / Hog Cycle / P.E.K.K.A), độ khó AI, cài đặt âm lượng & bảng thành tích (Thắng/Thua/Tỉ lệ thắng/Vương miện/Chuỗi thắng).
 - **AI 3 chế độ** (`Dễ` / `Trung bình` / `Khó`) tự động random bộ bài 8 lá từ 32 lá mỗi trận mới.
 
 ## Build file `.ipa` không ký (TrollStore)
