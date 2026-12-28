@@ -1695,7 +1695,7 @@ class ArenaPainter extends CustomPainter {
           break;
 
         case EffectKind.slashArc:
-          final sweep = 1.65;
+          const sweep = 1.65;
           final arcRect = Rect.fromCircle(
             center: center,
             radius: r * (0.72 + 0.30 * t),

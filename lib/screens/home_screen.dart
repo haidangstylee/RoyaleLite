@@ -83,7 +83,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _cycleDifficulty() {
-    final values = AiDifficulty.values;
+    const values = AiDifficulty.values;
     final next = values[(_difficulty.index + 1) % values.length];
     _setDifficulty(next);
   }
@@ -1970,9 +1970,8 @@ class _QuickChestSlot extends StatelessWidget {
   final String title;
   final String subtitle;
   final bool active;
-  final String? imageAsset;
-  final String? fallbackGlyph;
-  final IconData? icon;
+  final String imageAsset;
+  final String fallbackGlyph;
   final Color accent;
   final VoidCallback onTap;
 
@@ -1980,9 +1979,8 @@ class _QuickChestSlot extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.active,
-    this.imageAsset,
-    this.fallbackGlyph,
-    this.icon,
+    required this.imageAsset,
+    required this.fallbackGlyph,
     required this.accent,
     required this.onTap,
   });
@@ -2014,33 +2012,30 @@ class _QuickChestSlot extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            if (imageAsset != null)
-              ClipRRect(
-                borderRadius: BorderRadius.circular(6),
-                child: SizedBox(
-                  width: 30,
-                  height: 30,
-                  child: Image.asset(
-                    imageAsset!,
-                    fit: BoxFit.cover,
-                    cacheWidth: 96,
-                    errorBuilder: (_, __, ___) => Container(
-                      color: accent,
-                      alignment: Alignment.center,
-                      child: Text(
-                        fallbackGlyph ?? '?',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w900,
-                        ),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: SizedBox(
+                width: 30,
+                height: 30,
+                child: Image.asset(
+                  imageAsset,
+                  fit: BoxFit.cover,
+                  cacheWidth: 96,
+                  errorBuilder: (_, __, ___) => Container(
+                    color: accent,
+                    alignment: Alignment.center,
+                    child: Text(
+                      fallbackGlyph,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w900,
                       ),
                     ),
                   ),
                 ),
-              )
-            else
-              Icon(icon ?? Icons.history_rounded, color: accent, size: 26),
+              ),
+            ),
             const SizedBox(height: 3),
             Text(
               title,

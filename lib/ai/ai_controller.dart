@@ -588,9 +588,6 @@ class AiController {
     return result;
   }
 
-  double _computeLaneThreat(GameEngine engine, int lane) =>
-      _scoreEnemyGroup(_enemiesInLane(engine, lane, dangerZoneOnly: true));
-
   double _scoreEnemyGroup(List<UnitModel> enemies) {
     var score = 0.0;
     for (final u in enemies) {
