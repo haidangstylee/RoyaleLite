@@ -6,6 +6,14 @@ class ArenaConstants {
 
   static const double width = 18.0;
   static const double height = 24.0;
+  static const int cols = 18;
+  static const int rows = 24;
+
+  static (double, double) snapToTile(double x, double y) {
+    final col = x.floor().clamp(0, cols - 1);
+    final row = y.floor().clamp(0, rows - 1);
+    return (col + 0.5, row + 0.5);
+  }
 
   static const double riverTop = 11.2;
   static const double riverBottom = 12.8;

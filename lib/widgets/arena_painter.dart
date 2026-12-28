@@ -669,23 +669,83 @@ class ArenaPainter extends CustomPainter {
       );
     }
 
+    // Hiển thị lưới các ô hợp lệ để thả thẻ chính xác từng ô
+    for (var row = 0; row < ArenaConstants.rows; row++) {
+      final ty = row + 0.5;
+      for (var col = 0; col < ArenaConstants.cols; col++) {
+        final tx = col + 0.5;
+        if (!engine.isValidPlacement(Team.player, card, tx, ty)) continue;
+        final rect = Rect.fromLTWH(col * sx, row * sy, sx, sy);
+        if (!card.isSpell) {
+          _fillPaint.color = const Color(0xFFE0F2FE)
+              .withAlpha((row + col).isEven ? 34 : 18);
+          canvas.drawRect(rect, _fillPaint);
+        }
+        _strokePaint
+          ..color = card.isSpell
+              ? Colors.white.withAlpha(56)
+              : const Color(0xFFE0F2FE).withAlpha(88)
+          ..strokeWidth = card.isSpell ? 0.75 : 0.9;
+        canvas.drawRect(rect, _strokePaint);
+      }
+    }
+
     final px = engine.previewX;
     final py = engine.previewY;
     if (px == null || py == null) return;
 
-    final valid = engine.isValidPlacement(Team.player, card, px, py);
-    final center = Offset(px * sx, py * sy);
-    final previewRadius =
-        (card.isSpell ? card.spellRadius : max(0.85, card.radius * 1.4)) *
-            unitScale;
+    final (snapX, snapY) = ArenaConstants.snapToTile(px, py);
+    final valid = engine.isValidPlacement(Team.player, card, snapX, snapY);
+    final center = Offset(snapX * sx, snapY * sy);
+    final tileRect = Rect.fromCenter(center: center, width: sx, height: sy);
+    final pulse = 0.5 + 0.5 * sin(engine.matchTime * 10.0);
 
-    _fillPaint.color = (valid ? const Color(0xFF38BDF8) : const Color(0xFFEF4444))
-        .withAlpha(card.isSpell ? 55 : 70);
-    canvas.drawCircle(center, previewRadius, _fillPaint);
-
+    // Tô sáng ô mục tiêu sẽ thả thẻ (khớp chính xác tọa độ snap)
+    final tileFillColor =
+        valid ? const Color(0xFF38BDF8) : const Color(0xFFEF4444);
+    final tileBorderColor =
+        valid ? const Color(0xFFFEF08A) : const Color(0xFFFECACA);
+    _fillPaint.color = tileFillColor.withAlpha((72 + pulse * 38).round());
+    canvas.drawRect(tileRect, _fillPaint);
     _strokePaint
       ..color = valid ? const Color(0xFFE0F2FE) : const Color(0xFFFECACA)
-      ..strokeWidth = 2.0;
+      ..strokeWidth = 1.8;
+    canvas.drawRect(tileRect, _strokePaint);
+
+    // 4 góc chữ L nổi bật quanh ô đích để nhìn rõ kể cả khi có ngón tay che gần đó
+    final cornerLen = min(sx, sy) * 0.34;
+    final out = tileRect.inflate(1.2);
+    _strokePaint
+      ..color = tileBorderColor
+      ..strokeWidth = 2.6
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(out.topLeft, out.topLeft.translate(cornerLen, 0), _strokePaint);
+    canvas.drawLine(out.topLeft, out.topLeft.translate(0, cornerLen), _strokePaint);
+    canvas.drawLine(out.topRight, out.topRight.translate(-cornerLen, 0), _strokePaint);
+    canvas.drawLine(out.topRight, out.topRight.translate(0, cornerLen), _strokePaint);
+    canvas.drawLine(out.bottomLeft, out.bottomLeft.translate(cornerLen, 0), _strokePaint);
+    canvas.drawLine(out.bottomLeft, out.bottomLeft.translate(0, -cornerLen), _strokePaint);
+    canvas.drawLine(out.bottomRight, out.bottomRight.translate(-cornerLen, 0), _strokePaint);
+    canvas.drawLine(out.bottomRight, out.bottomRight.translate(0, -cornerLen), _strokePaint);
+
+    if (!valid) {
+      final xr = min(sx, sy) * 0.24;
+      _strokePaint
+        ..color = const Color(0xFFFEE2E2)
+        ..strokeWidth = 2.4;
+      canvas.drawLine(center.translate(-xr, -xr), center.translate(xr, xr), _strokePaint);
+      canvas.drawLine(center.translate(xr, -xr), center.translate(-xr, xr), _strokePaint);
+    }
+
+    // Vòng tầm ảnh hưởng (phép thuật) hoặc vị trí chân lính đặt chính giữa ô đích
+    final previewRadius =
+        (card.isSpell ? card.spellRadius : max(0.55, card.radius)) * unitScale;
+    _fillPaint.color = tileFillColor.withAlpha(card.isSpell ? 46 : 36);
+    canvas.drawCircle(center, previewRadius, _fillPaint);
+    _strokePaint
+      ..color = (valid ? const Color(0xFFE0F2FE) : const Color(0xFFFECACA))
+          .withAlpha(card.isSpell ? 215 : 175)
+      ..strokeWidth = card.isSpell ? 2.2 : 1.5;
     canvas.drawCircle(center, previewRadius, _strokePaint);
   }
 

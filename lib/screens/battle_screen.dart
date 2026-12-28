@@ -219,7 +219,8 @@ class _BattleScreenState extends State<BattleScreen>
       _dragStackPos = null;
     });
     if (px != null && py != null) {
-      final played = _engine.tryPlayPlayerCard(i, px, py);
+      final (snapX, snapY) = ArenaConstants.snapToTile(px, py);
+      final played = _engine.tryPlayPlayerCard(i, snapX, snapY);
       if (!played) {
         _engine.updatePreview(null, null);
       }
@@ -242,7 +243,8 @@ class _BattleScreenState extends State<BattleScreen>
     if (selectedIdx == null) return;
     final pos = _toArenaCoords(details.localPosition);
     if (pos == null) return;
-    _engine.tryPlayPlayerCard(selectedIdx, pos.$1, pos.$2);
+    final (snapX, snapY) = ArenaConstants.snapToTile(pos.$1, pos.$2);
+    _engine.tryPlayPlayerCard(selectedIdx, snapX, snapY);
   }
 
   void _handleArenaPanUpdate(DragUpdateDetails details) {
@@ -257,7 +259,8 @@ class _BattleScreenState extends State<BattleScreen>
     final px = _engine.previewX;
     final py = _engine.previewY;
     if (selectedIdx == null || px == null || py == null) return;
-    _engine.tryPlayPlayerCard(selectedIdx, px, py);
+    final (snapX, snapY) = ArenaConstants.snapToTile(px, py);
+    _engine.tryPlayPlayerCard(selectedIdx, snapX, snapY);
   }
 
   @override
@@ -554,15 +557,21 @@ class _BattleScreenState extends State<BattleScreen>
                     _dragStackPos != null &&
                     _draggingHandIndex! < snap.handCardIds.length)
                   Positioned(
-                    left: _dragStackPos!.dx - 29,
-                    top: _dragStackPos!.dy - 36,
+                    // Khi đã kéo vào sân: thu nhỏ & đặt lệch xuống dưới để không che ô mục tiêu đang khóa
+                    left: _dragStackPos!.dx -
+                        (_engine.previewX != null ? 18 : 29),
+                    top: _dragStackPos!.dy +
+                        (_engine.previewX != null ? 24 : -36),
                     child: IgnorePointer(
-                      child: SizedBox(
-                        width: 58,
-                        height: 72,
-                        child: _MiniLiveCard(
-                          card: CardCatalog.byId(
-                            snap.handCardIds[_draggingHandIndex!],
+                      child: Opacity(
+                        opacity: _engine.previewX != null ? 0.58 : 0.96,
+                        child: SizedBox(
+                          width: _engine.previewX != null ? 36 : 58,
+                          height: _engine.previewX != null ? 44 : 72,
+                          child: _MiniLiveCard(
+                            card: CardCatalog.byId(
+                              snap.handCardIds[_draggingHandIndex!],
+                            ),
                           ),
                         ),
                       ),
