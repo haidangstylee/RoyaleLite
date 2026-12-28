@@ -8,9 +8,10 @@ enum TargetPreference { groundOnly, groundAndAir, buildingsOnly }
 
 enum MovementLayer { ground, flying }
 
-enum SpellKind { none, arrows, fireball, zap }
+enum SpellKind { none, arrows, fireball, zap, freeze, rage, poison }
 
-/// Thông số đơn vị con (hỗ trợ Goblin Gang gồm cả cận chiến + ném giáo)
+/// Thông số đơn vị con (hỗ trợ Goblin Gang hỗn hợp, Battle Ram thả quân khi vỡ,
+/// Prince đột kích x2, Dark Prince có khiên, Ice Wizard/Ice Golem làm chậm...)
 class SubUnitSpec {
   final String unitCode;
   final int count;
@@ -29,6 +30,13 @@ class SubUnitSpec {
   final double deathDamage;
   final double deathSplashRadius;
   final double deathKnockback;
+  final double deathSlowDuration;
+  final double slowOnHitDuration;
+  final double shieldHp;
+  final double chargeDistance;
+  final double chargeMultiplier;
+  final String? deathSpawnCardId;
+  final int deathSpawnCount;
   final Color accentColor;
 
   const SubUnitSpec({
@@ -49,6 +57,13 @@ class SubUnitSpec {
     this.deathDamage = 0.0,
     this.deathSplashRadius = 0.0,
     this.deathKnockback = 0.0,
+    this.deathSlowDuration = 0.0,
+    this.slowOnHitDuration = 0.0,
+    this.shieldHp = 0.0,
+    this.chargeDistance = 0.0,
+    this.chargeMultiplier = 1.0,
+    this.deathSpawnCardId,
+    this.deathSpawnCount = 0,
     this.accentColor = const Color(0xFFFFFFFF),
   });
 
@@ -67,7 +82,6 @@ class CardModel {
   final MovementLayer movementLayer;
   final SpellKind spellKind;
 
-  /// Thông số hiển thị & đại diện chính (với lính là đơn vị đầu tiên)
   final int spawnCount;
   final double hp;
   final double damage;
@@ -80,25 +94,26 @@ class CardModel {
   final bool canJumpRiver;
   final double projectileSpeed;
 
-  /// Nhóm đơn vị sinh ra khi thả lá bài (hỗ trợ lá bài hỗn hợp như Goblin Gang)
   final List<SubUnitSpec> spawns;
 
-  /// Thông số riêng cho phép thuật
+  /// Thông số phép thuật
   final double spellRadius;
   final double spellTravelTime;
   final double stunDuration;
+  final double freezeDuration;
+  final double spellDuration; // cho Rage / Poison vùng tồn tại lâu
   final double knockback;
   final double crownTowerDamageRatio;
 
-  /// Thông số nổ khi chết (Mini Golem)
+  /// Thông số đặc biệt
   final double deathDamage;
   final double deathSplashRadius;
   final double deathKnockback;
-
-  /// Thời gian hồi trước khi lính bắt đầu hành động sau khi thả (giây)
+  final double shieldHp;
+  final double chargeMultiplier;
+  final double slowOnHitDuration;
   final double deployTime;
 
-  /// Màu nhận diện vector (không cần ảnh ngoài)
   final Color primaryColor;
   final Color secondaryColor;
   final String glyph;
@@ -128,11 +143,16 @@ class CardModel {
     this.spellRadius = 0.0,
     this.spellTravelTime = 0.0,
     this.stunDuration = 0.0,
+    this.freezeDuration = 0.0,
+    this.spellDuration = 0.0,
     this.knockback = 0.0,
     this.crownTowerDamageRatio = 1.0,
     this.deathDamage = 0.0,
     this.deathSplashRadius = 0.0,
     this.deathKnockback = 0.0,
+    this.shieldHp = 0.0,
+    this.chargeMultiplier = 1.0,
+    this.slowOnHitDuration = 0.0,
     this.deployTime = 0.85,
     required this.primaryColor,
     required this.secondaryColor,
@@ -147,14 +167,11 @@ class CardModel {
   bool get isSplashUnit => !isSpell && splashRadius > 0.0;
   bool get hitsAir => targetPreference == TargetPreference.groundAndAir;
 
-  double get dps =>
-      attackInterval > 0.0 ? (damage / attackInterval) : 0.0;
-
+  double get dps => attackInterval > 0.0 ? (damage / attackInterval) : 0.0;
   double get crownTowerSpellDamage => damage * crownTowerDamageRatio;
 
   String get imageAsset => 'assets/cards/$id.jpg';
 
-  /// Màu viền khung thẻ bài theo nhóm độ hiếm / vai trò
   Color get frameColor {
     switch (category) {
       case CardCategory.tank:

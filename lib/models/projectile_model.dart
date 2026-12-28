@@ -8,8 +8,15 @@ enum ProjectileKind {
   spear,
   magicOrb,
   fireBreath,
+  iceShard,
+  bomb,
+  dart,
+  cannonBall,
   spellArrows,
   spellFireball,
+  spellFreeze,
+  spellRage,
+  spellPoison,
 }
 
 class ProjectileModel {
@@ -28,6 +35,9 @@ class ProjectileModel {
   final double splashRadius;
   final double knockback;
   final double stunDuration;
+  final double freezeDuration;
+  final double slowDuration;
+  final double zoneDuration;
   final double crownTowerDamageRatio;
   final bool isSpell;
   final double travelDuration;
@@ -50,6 +60,9 @@ class ProjectileModel {
     this.splashRadius = 0.0,
     this.knockback = 0.0,
     this.stunDuration = 0.0,
+    this.freezeDuration = 0.0,
+    this.slowDuration = 0.0,
+    this.zoneDuration = 0.0,
     this.crownTowerDamageRatio = 1.0,
     this.isSpell = false,
     this.travelDuration = 0.0,

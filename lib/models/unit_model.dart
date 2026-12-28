@@ -17,6 +17,8 @@ class UnitModel {
   double y;
   double hp;
   final double maxHp;
+  double shieldHp;
+  final double maxShieldHp;
   final double damage;
   final double attackInterval;
   final double moveSpeed;
@@ -29,6 +31,12 @@ class UnitModel {
   final double deathDamage;
   final double deathSplashRadius;
   final double deathKnockback;
+  final double deathSlowDuration;
+  final double slowOnHitDuration;
+  final double chargeDistance;
+  final double chargeMultiplier;
+  final String? deathSpawnCardId;
+  final int deathSpawnCount;
   final Color primaryColor;
   final Color secondaryColor;
 
@@ -36,10 +44,15 @@ class UnitModel {
   double deployTimer;
   double attackCooldown;
   double stunTimer;
+  double freezeTimer;
+  double slowTimer;
+  double rageTimer;
   double hitFlashTimer;
   double attackAnimTimer;
   double riverJumpTimer;
   double walkPhase;
+  double walkDistanceCharged;
+  bool isCharged;
   double knockbackVx;
   double knockbackVy;
   double facingAngle;
@@ -59,6 +72,7 @@ class UnitModel {
     required this.x,
     required this.y,
     required this.maxHp,
+    this.shieldHp = 0.0,
     required this.damage,
     required this.attackInterval,
     required this.moveSpeed,
@@ -71,17 +85,29 @@ class UnitModel {
     required this.deathDamage,
     required this.deathSplashRadius,
     required this.deathKnockback,
+    this.deathSlowDuration = 0.0,
+    this.slowOnHitDuration = 0.0,
+    this.chargeDistance = 0.0,
+    this.chargeMultiplier = 1.0,
+    this.deathSpawnCardId,
+    this.deathSpawnCount = 0,
     required this.primaryColor,
     required this.secondaryColor,
     required this.deployTimer,
     required this.facingAngle,
   })  : hp = maxHp,
+        maxShieldHp = shieldHp,
         attackCooldown = 0.25,
         stunTimer = 0.0,
+        freezeTimer = 0.0,
+        slowTimer = 0.0,
+        rageTimer = 0.0,
         hitFlashTimer = 0.0,
         attackAnimTimer = 0.0,
         riverJumpTimer = 0.0,
         walkPhase = 0.0,
+        walkDistanceCharged = 0.0,
+        isCharged = false,
         knockbackVx = 0.0,
         knockbackVy = 0.0,
         isDead = false;
@@ -94,8 +120,29 @@ class UnitModel {
       targetPreference == TargetPreference.buildingsOnly;
   bool get isDeploying => deployTimer > 0.0;
   bool get isStunned => stunTimer > 0.0;
+  bool get isFrozen => freezeTimer > 0.0;
+  bool get isSlowed => slowTimer > 0.0;
+  bool get isRaged => rageTimer > 0.0;
+  bool get hasShield => shieldHp > 0.0;
   bool get isSwarmMember => maxHp <= 130.0;
   double get hpRatio => (hp / maxHp).clamp(0.0, 1.0);
+  double get shieldRatio =>
+      maxShieldHp > 0.0 ? (shieldHp / maxShieldHp).clamp(0.0, 1.0) : 0.0;
+
+  double get effectiveMoveSpeed {
+    var spd = moveSpeed;
+    if (isCharged) spd *= 1.48;
+    if (isSlowed) spd *= 0.65;
+    if (isRaged) spd *= 1.35;
+    return spd;
+  }
+
+  double get effectiveAttackSpeedMultiplier {
+    var m = 1.0;
+    if (isSlowed) m *= 0.68;
+    if (isRaged) m *= 1.35;
+    return m;
+  }
 
   double distanceTo(double ox, double oy) {
     final dx = x - ox;
@@ -103,14 +150,24 @@ class UnitModel {
     return sqrt(dx * dx + dy * dy);
   }
 
-  void applyDamage(double amount) {
-    if (isDead) return;
-    hp -= amount;
+  /// Trả về `true` nếu khiên vừa bị phá vỡ trong đòn này (để phát SFX vỡ khiên)
+  bool applyDamage(double amount) {
+    if (isDead) return false;
     hitFlashTimer = 0.11;
+    if (shieldHp > 0.0) {
+      shieldHp -= amount;
+      if (shieldHp <= 0.0) {
+        shieldHp = 0.0;
+        return true; // shield broke!
+      }
+      return false;
+    }
+    hp -= amount;
     if (hp <= 0.0) {
       hp = 0.0;
       isDead = true;
     }
+    return false;
   }
 
   void applyStun(double duration) {
@@ -118,8 +175,33 @@ class UnitModel {
     if (duration > stunTimer) {
       stunTimer = duration;
     }
+    isCharged = false;
+    walkDistanceCharged = 0.0;
     if (attackCooldown < 0.35) {
       attackCooldown = 0.35;
+    }
+  }
+
+  void applyFreeze(double duration) {
+    if (isDead) return;
+    if (duration > freezeTimer) {
+      freezeTimer = duration;
+    }
+    isCharged = false;
+    walkDistanceCharged = 0.0;
+  }
+
+  void applySlow(double duration) {
+    if (isDead) return;
+    if (duration > slowTimer) {
+      slowTimer = duration;
+    }
+  }
+
+  void applyRage(double duration) {
+    if (isDead) return;
+    if (duration > rageTimer) {
+      rageTimer = duration;
     }
   }
 

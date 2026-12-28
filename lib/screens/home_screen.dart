@@ -217,7 +217,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           const Text(
-                            'BỘ BÀI HIỆN TẠI (8/16)',
+                            'BỘ BÀI HIỆN TẠI (8/32)',
                             style: TextStyle(
                               color: Color(0xFF94A3B8),
                               fontSize: 11,
@@ -318,7 +318,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     onPressed: _openDeckScreen,
                     icon: const Icon(Icons.style_rounded, size: 20),
                     label: const Text(
-                      'Kho bài (Chọn 8/16 lá)',
+                      'Kho bài (Chọn 8/32 lá)',
                       style: TextStyle(
                         fontSize: 14.5,
                         fontWeight: FontWeight.w800,

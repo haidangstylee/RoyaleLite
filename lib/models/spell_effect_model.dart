@@ -1,5 +1,7 @@
 import 'dart:ui';
 
+import 'card_model.dart';
+
 enum EffectKind {
   ring,
   zapFlash,
@@ -8,6 +10,9 @@ enum EffectKind {
   spawnPulse,
   deathBoom,
   towerCollapse,
+  freezeBlast,
+  shieldBreak,
+  chargeBurst,
 }
 
 class SpellEffectModel {
@@ -27,6 +32,37 @@ class SpellEffectModel {
     required this.color,
     required this.duration,
   }) : elapsed = 0.0;
+
+  double get progress => (elapsed / duration).clamp(0.0, 1.0);
+  bool get isDone => elapsed >= duration;
+}
+
+enum ZoneKind { rage, poison }
+
+/// Vùng phép duy trì theo thời gian (Rage tăng tốc đồng minh, Poison rút máu địch)
+class ActiveSpellZone {
+  final ZoneKind kind;
+  final Team team;
+  final double x;
+  final double y;
+  final double radius;
+  final double duration;
+  final double damagePerTick;
+  final double crownTowerRatio;
+  double elapsed;
+  double tickTimer;
+
+  ActiveSpellZone({
+    required this.kind,
+    required this.team,
+    required this.x,
+    required this.y,
+    required this.radius,
+    required this.duration,
+    this.damagePerTick = 0.0,
+    this.crownTowerRatio = 0.35,
+  })  : elapsed = 0.0,
+        tickTimer = 0.0;
 
   double get progress => (elapsed / duration).clamp(0.0, 1.0);
   bool get isDone => elapsed >= duration;

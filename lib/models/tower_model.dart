@@ -24,6 +24,9 @@ class TowerModel {
   double recoilTimer;
   double turretAngle;
   double stunTimer;
+  double freezeTimer;
+  double slowTimer;
+  double rageTimer;
   bool isDestroyed;
 
   TowerModel({
@@ -45,9 +48,22 @@ class TowerModel {
         recoilTimer = 0.0,
         turretAngle = team == Team.player ? -pi / 2 : pi / 2,
         stunTimer = 0.0,
+        freezeTimer = 0.0,
+        slowTimer = 0.0,
+        rageTimer = 0.0,
         isDestroyed = false;
 
   double get hpRatio => (hp / maxHp).clamp(0.0, 1.0);
+  bool get isFrozen => freezeTimer > 0.0;
+  bool get isSlowed => slowTimer > 0.0;
+  bool get isRaged => rageTimer > 0.0;
+
+  double get effectiveAttackSpeedMultiplier {
+    var m = 1.0;
+    if (isSlowed) m *= 0.68;
+    if (isRaged) m *= 1.35;
+    return m;
+  }
 
   double distanceTo(double ox, double oy) {
     final dx = x - ox;
@@ -73,6 +89,27 @@ class TowerModel {
     }
     if (attackCooldown < 0.35) {
       attackCooldown = 0.35;
+    }
+  }
+
+  void applyFreeze(double duration) {
+    if (isDestroyed) return;
+    if (duration > freezeTimer) {
+      freezeTimer = duration;
+    }
+  }
+
+  void applySlow(double duration) {
+    if (isDestroyed) return;
+    if (duration > slowTimer) {
+      slowTimer = duration;
+    }
+  }
+
+  void applyRage(double duration) {
+    if (isDestroyed) return;
+    if (duration > rageTimer) {
+      rageTimer = duration;
     }
   }
 }

@@ -12,6 +12,7 @@ import '../models/game_state.dart';
 import '../widgets/arena_painter.dart';
 import '../widgets/card_slot_widget.dart';
 import '../widgets/elixir_bar_widget.dart';
+import '../widgets/emote_widgets.dart';
 import '../widgets/hud_overlay.dart';
 import '../widgets/pause_dialog.dart';
 import 'result_screen.dart';
@@ -37,6 +38,7 @@ class _BattleScreenState extends State<BattleScreen>
   Duration? _lastTick;
   final GlobalKey _arenaKey = GlobalKey();
   Map<String, ui.Image> _cardImages = const {};
+  bool _showEmotePicker = false;
 
   @override
   void initState() {
@@ -50,6 +52,8 @@ class _BattleScreenState extends State<BattleScreen>
       onSfx: (kind, vol) => SoundManager.instance.play(kind, volume: vol),
       onCardDeploySfx: (card, isPlayer) =>
           SoundManager.instance.playDeployForCard(card, isPlayer: isPlayer),
+      onEmoteSfx: (kind, isPlayer) =>
+          SoundManager.instance.playEmote(kind, isPlayer: isPlayer),
     );
 
     _preloadCardPortraits();
@@ -296,15 +300,88 @@ class _BattleScreenState extends State<BattleScreen>
                             ),
                           ),
                           const SizedBox(height: 6),
-                          ElixirBarWidget(
-                            elixir: snap.playerElixir,
-                            isDoubleElixir: snap.isDoubleElixir,
+                          Row(
+                            children: [
+                              GestureDetector(
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  SoundManager.instance
+                                      .play(SfxKind.uiSelect, volume: 0.55);
+                                  setState(
+                                    () => _showEmotePicker = !_showEmotePicker,
+                                  );
+                                },
+                                child: Container(
+                                  width: 34,
+                                  height: 24,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: _showEmotePicker
+                                        ? const Color(0xFFF59E0B)
+                                        : const Color(0xFF1E293B),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      color: _showEmotePicker
+                                          ? Colors.white
+                                          : const Color(0xFFFACC15),
+                                      width: 1.4,
+                                    ),
+                                  ),
+                                  child: Icon(
+                                    Icons.sentiment_satisfied_alt_rounded,
+                                    size: 16,
+                                    color: _showEmotePicker
+                                        ? const Color(0xFF0F172A)
+                                        : const Color(0xFFFACC15),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: ElixirBarWidget(
+                                  elixir: snap.playerElixir,
+                                  isDoubleElixir: snap.isDoubleElixir,
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
                     ),
                   ],
                 ),
+                if (snap.aiEmote != null)
+                  Positioned(
+                    top: 66,
+                    left: 16,
+                    child: EmoteSpeechBubble(
+                      emote: snap.aiEmote!,
+                      isPlayer: false,
+                    ),
+                  ),
+                if (snap.playerEmote != null)
+                  Positioned(
+                    bottom: 132,
+                    right: 16,
+                    child: EmoteSpeechBubble(
+                      emote: snap.playerEmote!,
+                      isPlayer: true,
+                    ),
+                  ),
+                if (_showEmotePicker && !snap.isPaused && snap.phase != MatchPhase.ended)
+                  Positioned(
+                    bottom: 124,
+                    left: 10,
+                    child: EmotePickerPopup(
+                      cooldownSeconds: snap.emoteCooldown,
+                      onSelect: (kind) {
+                        final sent = _engine.triggerPlayerEmote(kind);
+                        if (sent) {
+                          setState(() => _showEmotePicker = false);
+                        }
+                      },
+                    ),
+                  ),
                 if (snap.bannerText != null && snap.phase != MatchPhase.ended)
                   Positioned(
                     top: 64,

@@ -92,16 +92,11 @@ class AiController {
       final card = engine.aiDeck.cardAt(i);
       if (card.elixir <= engine.aiElixir) {
         affordable.add(i);
-        if (!card.isSpell) {
-          affordableTroops.add(i);
-        }
+        if (!card.isSpell) affordableTroops.add(i);
       }
     }
     if (affordable.isEmpty) return false;
-
-    if (engine.aiElixir < 8.5 && _rng.nextDouble() < 0.30) {
-      return false;
-    }
+    if (engine.aiElixir < 8.5 && _rng.nextDouble() < 0.30) return false;
 
     final pool = affordableTroops.isNotEmpty ? affordableTroops : affordable;
     final handIndex = pool[_rng.nextInt(pool.length)];
@@ -130,6 +125,19 @@ class AiController {
       if (card.elixir > engine.aiElixir) continue;
 
       if (card.isSpell) {
+        if (card.spellKind == SpellKind.rage) {
+          final allyCluster = _findBestAlliedCluster(engine, card.spellRadius);
+          if (allyCluster != null && allyCluster.count >= 3) {
+            options.add(_PlayOption(
+              handIndex: i,
+              card: card,
+              x: allyCluster.x,
+              y: allyCluster.y,
+              score: 54.0 + allyCluster.count * 5.0,
+            ));
+          }
+          continue;
+        }
         final cluster = _findBestEnemyCluster(engine, card.spellRadius);
         if (cluster != null && cluster.count >= 3) {
           options.add(_PlayOption(
@@ -210,6 +218,23 @@ class AiController {
 
     final options = <_PlayOption>[];
 
+    // Rage hỗ trợ khi đồng minh đang ép mạnh bên phần sân địch
+    for (var i = 0; i < 4; i++) {
+      final card = engine.aiDeck.cardAt(i);
+      if (card.spellKind == SpellKind.rage && card.elixir <= engine.aiElixir) {
+        final allyCluster = _findBestAlliedCluster(engine, card.spellRadius);
+        if (allyCluster != null && allyCluster.y >= 12.5 && allyCluster.count >= 2) {
+          options.add(_PlayOption(
+            handIndex: i,
+            card: card,
+            x: allyCluster.x,
+            y: allyCluster.y,
+            score: 82.0 + allyCluster.value * 5.0,
+          ));
+        }
+      }
+    }
+
     final primaryLane = leftThreat >= rightThreat ? 0 : 2;
     final primaryEnemies = primaryLane == 0 ? leftEnemies : rightEnemies;
     final primaryThreat = max(leftThreat, rightThreat);
@@ -227,6 +252,7 @@ class AiController {
         if (card.elixir > engine.aiElixir) continue;
 
         if (card.isSpell) {
+          if (card.spellKind == SpellKind.rage) continue;
           final cluster = _findBestEnemyCluster(engine, card.spellRadius);
           if (cluster == null) continue;
 
@@ -247,6 +273,24 @@ class AiController {
               y: cluster.y,
               score: 92.0 + cluster.count * 3.0,
             ));
+          } else if (card.spellKind == SpellKind.poison &&
+              (cluster.count >= 4 || hasHighValueRanged)) {
+            options.add(_PlayOption(
+              handIndex: i,
+              card: card,
+              x: cluster.x,
+              y: cluster.y,
+              score: 90.0 + cluster.value * 6.5,
+            ));
+          } else if (card.spellKind == SpellKind.freeze &&
+              (primaryThreat >= 5.5 || cluster.value >= 5.0)) {
+            options.add(_PlayOption(
+              handIndex: i,
+              card: card,
+              x: cluster.x,
+              y: cluster.y,
+              score: 88.0 + cluster.value * 5.0,
+            ));
           } else if (card.spellKind == SpellKind.fireball &&
               (hasHighValueRanged || cluster.value >= 4.0)) {
             options.add(_PlayOption(
@@ -263,32 +307,36 @@ class AiController {
         var score = 48.0;
 
         if (hasSwarmThreat) {
-          if (card.id == 'valkyrie') score += 48.0;
-          if (card.id == 'wizard') score += 40.0;
-          if (card.id == 'baby_dragon') score += 38.0;
+          if (card.id == 'valkyrie' || card.id == 'dark_prince') score += 48.0;
+          if (card.id == 'bomber' || card.id == 'ice_wizard') score += 44.0;
+          if (card.id == 'wizard' || card.id == 'baby_dragon') score += 40.0;
         }
 
         if (hasTankThreat && !hasSwarmThreat) {
-          if (card.id == 'mini_pekka') score += 52.0;
-          if (card.id == 'skeleton_army') score += 44.0;
-          if (card.id == 'goblin_gang') score += 32.0;
-          if (card.id == 'minions') score += 26.0;
+          if (card.id == 'pekka' || card.id == 'mini_pekka') score += 52.0;
+          if (card.id == 'skeleton_army' || card.id == 'bats') score += 46.0;
+          if (card.id == 'barbarians') score += 42.0;
+          if (card.id == 'prince' || card.id == 'goblin_gang') score += 34.0;
+          if (card.id == 'minions' || card.id == 'mega_minion') score += 28.0;
         }
 
         if (hasAirThreat) {
           if (card.hitsAir) {
             score += 42.0;
             if (card.id == 'musketeer' ||
+                card.id == 'dart_goblin' ||
+                card.id == 'mega_minion' ||
                 card.id == 'wizard' ||
-                card.id == 'baby_dragon') {
-              score += 12.0;
+                card.id == 'baby_dragon' ||
+                card.id == 'ice_wizard') {
+              score += 14.0;
             }
           } else {
             score -= 32.0;
           }
         }
 
-        if (card.isBuildingHunter) {
+        if (card.isBuildingHunter && card.id != 'ice_golem') {
           score -= 38.0;
         }
 
@@ -319,7 +367,10 @@ class AiController {
               x: suppX,
               y: suppY,
               score: 76.0 +
-                  (card.id == 'wizard' || card.id == 'baby_dragon'
+                  (card.id == 'wizard' ||
+                          card.id == 'baby_dragon' ||
+                          card.id == 'ice_wizard' ||
+                          card.id == 'dart_goblin'
                       ? 12.0
                       : 6.0) +
                   _rng.nextDouble() * 10.0,
@@ -344,9 +395,11 @@ class AiController {
 
         final pushPoint = _pickPushPoint(chosenLane, card);
         var score = 40.0 + _rng.nextDouble() * 14.0;
-        if (card.category == CardCategory.tank) {
+        if (card.category == CardCategory.tank || card.id == 'balloon') {
           score += hasRangedInHand ? 34.0 : 20.0;
-        } else if (card.id == 'hog_rider') {
+        } else if (card.id == 'hog_rider' ||
+            card.id == 'battle_ram' ||
+            card.id == 'prince') {
           score += 24.0;
         } else if (card.category == CardCategory.melee) {
           score += 12.0;
@@ -385,7 +438,9 @@ class AiController {
 
     for (var i = 0; i < 4; i++) {
       final card = engine.aiDeck.cardAt(i);
-      if (!card.isSpell || card.elixir > engine.aiElixir) continue;
+      if (!card.isSpell || card.damage <= 0 || card.elixir > engine.aiElixir) {
+        continue;
+      }
       for (final tower in playerTowers) {
         if (tower.hp <= card.crownTowerSpellDamage) {
           return _PlayOption(
@@ -438,16 +493,12 @@ class AiController {
     return score;
   }
 
-  bool _laneHasSwarm(GameEngine engine, int lane) {
-    return _countSwarmMembers(
-            _enemiesInLane(engine, lane, dangerZoneOnly: true)) >=
-        4;
-  }
+  bool _laneHasSwarm(GameEngine engine, int lane) =>
+      _countSwarmMembers(_enemiesInLane(engine, lane, dangerZoneOnly: true)) >=
+      4;
 
-  bool _laneHasFlying(GameEngine engine, int lane) {
-    return _enemiesInLane(engine, lane, dangerZoneOnly: true)
-        .any((u) => u.isFlying);
-  }
+  bool _laneHasFlying(GameEngine engine, int lane) =>
+      _enemiesInLane(engine, lane, dangerZoneOnly: true).any((u) => u.isFlying);
 
   int _countSwarmMembers(List<UnitModel> enemies) {
     var count = 0;
@@ -461,10 +512,11 @@ class AiController {
     UnitModel? best;
     for (final u in engine.units) {
       if (u.team != Team.ai || u.isDead) continue;
-      if (u.category == CardCategory.tank && u.y >= 6.5 && u.y <= 15.5) {
-        if (best == null || u.y > best.y) {
-          best = u;
-        }
+      if ((u.category == CardCategory.tank ||
+              u.idIsHeavyFrontline) &&
+          u.y >= 6.5 &&
+          u.y <= 15.5) {
+        if (best == null || u.y > best.y) best = u;
       }
     }
     return best;
@@ -484,9 +536,7 @@ class AiController {
   int _chooseStrategicPushLane(GameEngine engine) {
     final pLeft = engine.findTowerById('p_left');
     final pRight = engine.findTowerById('p_right');
-    if (_rng.nextDouble() < 0.35) {
-      return _rng.nextBool() ? 0 : 2;
-    }
+    if (_rng.nextDouble() < 0.35) return _rng.nextBool() ? 0 : 2;
     if (pLeft != null && pRight != null) {
       if (!pLeft.isDestroyed && !pRight.isDestroyed) {
         return pLeft.hp <= pRight.hp ? 0 : 2;
@@ -505,10 +555,7 @@ class AiController {
     final enemies = _enemiesInLane(engine, lane, dangerZoneOnly: true);
     final baseLaneX =
         lane == 0 ? ArenaConstants.leftLaneX : ArenaConstants.rightLaneX;
-
-    if (enemies.isEmpty) {
-      return (baseLaneX, 7.6);
-    }
+    if (enemies.isEmpty) return (baseLaneX, 7.6);
 
     enemies.sort((a, b) => a.y.compareTo(b.y));
     final front = enemies.first;
@@ -521,13 +568,17 @@ class AiController {
   (double, double) _pickPushPoint(int lane, CardModel card) {
     final baseLaneX =
         lane == 0 ? ArenaConstants.leftLaneX : ArenaConstants.rightLaneX;
-    final jitterX = (_rng.nextDouble() - 0.5) * 1.4;
-    final x = (baseLaneX + jitterX).clamp(1.5, 16.5);
+    final x = (baseLaneX + (_rng.nextDouble() - 0.5) * 1.4).clamp(1.5, 16.5);
 
     double y;
-    if (card.id == 'hog_rider') {
+    if (card.id == 'hog_rider' ||
+        card.id == 'battle_ram' ||
+        card.id == 'balloon' ||
+        card.id == 'royal_giant') {
       y = 10.2;
-    } else if (card.id == 'giant' || card.id == 'mini_golem') {
+    } else if (card.id == 'giant' ||
+        card.id == 'mini_golem' ||
+        card.id == 'pekka') {
       y = 6.2;
     } else if (card.category == CardCategory.ranged) {
       y = 7.4;
@@ -546,7 +597,6 @@ class AiController {
       var sy = 0.0;
       var count = 0;
       var value = 0.0;
-
       for (final other in engine.units) {
         if (other.team != Team.player || other.isDead) continue;
         if (anchor.distanceTo(other.x, other.y) <= radius) {
@@ -560,7 +610,6 @@ class AiController {
                   : 1.0;
         }
       }
-
       if (best == null ||
           count > best.count ||
           (count == best.count && value > best.value)) {
@@ -574,4 +623,38 @@ class AiController {
     }
     return best;
   }
+
+  _ClusterResult? _findBestAlliedCluster(GameEngine engine, double radius) {
+    _ClusterResult? best;
+    for (final anchor in engine.units) {
+      if (anchor.team != Team.ai || anchor.isDead) continue;
+      var sx = 0.0;
+      var sy = 0.0;
+      var count = 0;
+      var value = 0.0;
+      for (final other in engine.units) {
+        if (other.team != Team.ai || other.isDead) continue;
+        if (anchor.distanceTo(other.x, other.y) <= radius) {
+          sx += other.x;
+          sy += other.y;
+          count++;
+          value += other.maxHp >= 700 ? 2.0 : 1.0;
+        }
+      }
+      if (best == null || value > best.value) {
+        best = _ClusterResult(
+          x: sx / count,
+          y: sy / count,
+          count: count,
+          value: value,
+        );
+      }
+    }
+    return best;
+  }
+}
+
+extension on UnitModel {
+  bool get idIsHeavyFrontline =>
+      cardId == 'pekka' || cardId == 'prince' || cardId == 'dark_prince';
 }

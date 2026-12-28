@@ -21,6 +21,7 @@ class _DeckScreenState extends State<DeckScreen> {
   final Random _rng = Random();
   late final Set<String> _selectedIds;
   CardModel _focusedCard = CardCatalog.allCards.first;
+  CardCategory? _filter;
 
   @override
   void initState() {
@@ -62,10 +63,18 @@ class _DeckScreenState extends State<DeckScreen> {
     Navigator.of(context).pop(_selectedIds.toList(growable: false));
   }
 
+  List<CardModel> get _visibleCards {
+    if (_filter == null) return CardCatalog.allCards;
+    return CardCatalog.allCards
+        .where((c) => c.category == _filter)
+        .toList(growable: false);
+  }
+
   @override
   Widget build(BuildContext context) {
     final isComplete = _selectedIds.length == CardCatalog.deckSize;
     final avgElixir = CardCatalog.averageElixir(_selectedIds);
+    final cards = _visibleCards;
 
     return Scaffold(
       backgroundColor: const Color(0xFF0F172A),
@@ -74,8 +83,8 @@ class _DeckScreenState extends State<DeckScreen> {
         foregroundColor: Colors.white,
         elevation: 0,
         title: Text(
-          'Kho bài (${_selectedIds.length}/8)',
-          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
+          'Kho bài (${_selectedIds.length}/8 • 32 lá)',
+          style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w900),
         ),
         actions: [
           Padding(
@@ -97,42 +106,81 @@ class _DeckScreenState extends State<DeckScreen> {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              child: Row(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              child: SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _randomizeDeck,
+                  icon: const Icon(Icons.shuffle_rounded, size: 18),
+                  label: const Text(
+                    'Chọn ngẫu nhiên 8 lá (từ 32 lá)',
+                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF93C5FD),
+                    side: const BorderSide(color: Color(0xFF3B82F6)),
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                  ),
+                ),
+              ),
+            ),
+            SizedBox(
+              height: 32,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
                 children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: _randomizeDeck,
-                      icon: const Icon(Icons.shuffle_rounded, size: 18),
-                      label: const Text(
-                        'Chọn ngẫu nhiên 8 lá',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 13,
-                        ),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFF93C5FD),
-                        side: const BorderSide(color: Color(0xFF3B82F6)),
-                        padding: const EdgeInsets.symmetric(vertical: 9),
-                      ),
-                    ),
+                  _FilterChipBtn(
+                    label: 'Tất cả',
+                    selected: _filter == null,
+                    onTap: () => setState(() => _filter = null),
+                  ),
+                  _FilterChipBtn(
+                    label: 'Tank',
+                    selected: _filter == CardCategory.tank,
+                    onTap: () => setState(() => _filter = CardCategory.tank),
+                  ),
+                  _FilterChipBtn(
+                    label: 'Cận chiến',
+                    selected: _filter == CardCategory.melee,
+                    onTap: () => setState(() => _filter = CardCategory.melee),
+                  ),
+                  _FilterChipBtn(
+                    label: 'Tầm xa',
+                    selected: _filter == CardCategory.ranged,
+                    onTap: () => setState(() => _filter = CardCategory.ranged),
+                  ),
+                  _FilterChipBtn(
+                    label: 'Bầy đàn',
+                    selected: _filter == CardCategory.swarm,
+                    onTap: () => setState(() => _filter = CardCategory.swarm),
+                  ),
+                  _FilterChipBtn(
+                    label: 'Bay',
+                    selected: _filter == CardCategory.flying,
+                    onTap: () => setState(() => _filter = CardCategory.flying),
+                  ),
+                  _FilterChipBtn(
+                    label: 'Phép',
+                    selected: _filter == CardCategory.spell,
+                    onTap: () => setState(() => _filter = CardCategory.spell),
                   ),
                 ],
               ),
             ),
+            const SizedBox(height: 4),
             Expanded(
               child: GridView.builder(
-                padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+                padding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 4,
                   crossAxisSpacing: 8,
                   mainAxisSpacing: 8,
                   childAspectRatio: 0.78,
                 ),
-                itemCount: CardCatalog.allCards.length,
+                itemCount: cards.length,
                 itemBuilder: (context, index) {
-                  final card = CardCatalog.allCards[index];
+                  final card = cards[index];
                   final selected = _selectedIds.contains(card.id);
                   final focused = _focusedCard.id == card.id;
 
@@ -150,15 +198,6 @@ class _DeckScreenState extends State<DeckScreen> {
                                   : card.frameColor.withAlpha(110),
                           width: selected ? 2.6 : 1.5,
                         ),
-                        boxShadow: selected
-                            ? [
-                                BoxShadow(
-                                  color: const Color(0xFFFACC15).withAlpha(105),
-                                  blurRadius: 6,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ]
-                            : null,
                       ),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(8.5),
@@ -215,7 +254,7 @@ class _DeckScreenState extends State<DeckScreen> {
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
                                       color: Colors.white,
-                                      fontSize: 10,
+                                      fontSize: 9.8,
                                       fontWeight: FontWeight.w900,
                                       height: 1.0,
                                     ),
@@ -226,7 +265,7 @@ class _DeckScreenState extends State<DeckScreen> {
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
                                       color: Colors.white.withAlpha(210),
-                                      fontSize: 8.2,
+                                      fontSize: 8.0,
                                       fontWeight: FontWeight.w600,
                                       height: 1.15,
                                     ),
@@ -359,11 +398,7 @@ class _DeckScreenState extends State<DeckScreen> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          _focusedCard.isSpell
-                              ? 'ST: ${_focusedCard.damage.round()} (Tháp: ${_focusedCard.crownTowerSpellDamage.round()}) • BK: ${_focusedCard.spellRadius.toStringAsFixed(1)}'
-                                  '${_focusedCard.stunDuration > 0 ? ' • Choáng ${_focusedCard.stunDuration.toStringAsFixed(2)}s' : ''}'
-                                  '${_focusedCard.knockback > 0 ? ' • Đẩy lùi' : ''}'
-                              : 'SL x${_focusedCard.spawnCount} • HP ${_focusedCard.hp.round()} • ST ${_focusedCard.damage.round()} • Đánh ${_focusedCard.attackInterval.toStringAsFixed(2)}s • Chạy ${_focusedCard.moveSpeed.toStringAsFixed(1)} • Tầm ${_focusedCard.range.toStringAsFixed(1)}',
+                          _buildDetailText(_focusedCard),
                           style: const TextStyle(
                             color: Color(0xFFCBD5E1),
                             fontSize: 10.0,
@@ -404,6 +439,78 @@ class _DeckScreenState extends State<DeckScreen> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  String _buildDetailText(CardModel c) {
+    if (c.isSpell) {
+      final parts = <String>[
+        if (c.damage > 0)
+          'ST ${c.damage.round()} (Tháp ${c.crownTowerSpellDamage.round()})',
+        'BK ${c.spellRadius.toStringAsFixed(1)}',
+        if (c.stunDuration > 0) 'Choáng ${c.stunDuration.toStringAsFixed(2)}s',
+        if (c.freezeDuration > 0)
+          'Đóng băng ${c.freezeDuration.toStringAsFixed(1)}s',
+        if (c.spellDuration > 0)
+          'Duy trì ${c.spellDuration.toStringAsFixed(1)}s',
+        if (c.knockback > 0) 'Đẩy lùi',
+      ];
+      return parts.join(' • ');
+    }
+    final parts = <String>[
+      'SL x${c.spawnCount}',
+      c.shieldHp > 0
+          ? 'HP ${c.hp.round()}+${c.shieldHp.round()}'
+          : 'HP ${c.hp.round()}',
+      'ST ${c.damage.round()}',
+      'Đánh ${c.attackInterval.toStringAsFixed(2)}s',
+      'Tầm ${c.range.toStringAsFixed(1)}',
+      if (c.chargeMultiplier > 1.0) 'Đột kích x${c.chargeMultiplier.toStringAsFixed(1)}',
+      if (c.slowOnHitDuration > 0) 'Làm chậm',
+    ];
+    return parts.join(' • ');
+  }
+}
+
+class _FilterChipBtn extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _FilterChipBtn({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 6),
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected ? const Color(0xFFF59E0B) : const Color(0xFF1E293B),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: selected ? Colors.white : const Color(0xFF475569),
+              width: 1.0,
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: selected ? const Color(0xFF0F172A) : Colors.white,
+              fontSize: 10.5,
+              fontWeight: FontWeight.w800,
+              height: 1.0,
+            ),
+          ),
         ),
       ),
     );

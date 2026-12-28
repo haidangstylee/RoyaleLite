@@ -1,3 +1,5 @@
+import 'emote_model.dart';
+
 enum AiDifficulty { easy, medium, hard }
 
 extension AiDifficultyX on AiDifficulty {
@@ -64,6 +66,9 @@ class HudSnapshot {
   final String? bannerText;
   final MatchResult? result;
   final String resultReason;
+  final ActiveEmote? playerEmote;
+  final ActiveEmote? aiEmote;
+  final double emoteCooldown;
 
   const HudSnapshot({
     required this.playerElixir,
@@ -79,5 +84,8 @@ class HudSnapshot {
     required this.bannerText,
     required this.result,
     required this.resultReason,
+    this.playerEmote,
+    this.aiEmote,
+    this.emoteCooldown = 0.0,
   });
 }

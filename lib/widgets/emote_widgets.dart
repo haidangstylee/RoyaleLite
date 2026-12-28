@@ -1,0 +1,184 @@
+import 'package:flutter/material.dart';
+
+import '../models/emote_model.dart';
+
+class EmotePickerPopup extends StatelessWidget {
+  final double cooldownSeconds;
+  final void Function(EmoteKind kind) onSelect;
+
+  const EmotePickerPopup({
+    super.key,
+    required this.cooldownSeconds,
+    required this.onSelect,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isCooling = cooldownSeconds > 0.0;
+
+    return Container(
+      width: 248,
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0F172A).withAlpha(242),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFFACC15), width: 1.8),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withAlpha(155),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (isCooling)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(
+                'Chờ ${cooldownSeconds.toStringAsFixed(1)}s...',
+                style: const TextStyle(
+                  color: Color(0xFF94A3B8),
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          GridView.count(
+            crossAxisCount: 4,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 6,
+            crossAxisSpacing: 6,
+            childAspectRatio: 0.96,
+            children: EmoteKind.values.map((kind) {
+              return GestureDetector(
+                onTap: isCooling ? null : () => onSelect(kind),
+                child: AnimatedOpacity(
+                  opacity: isCooling ? 0.45 : 1.0,
+                  duration: const Duration(milliseconds: 120),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: kind.accentColor.withAlpha(48),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: kind.accentColor.withAlpha(200),
+                        width: 1.3,
+                      ),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          kind.emoji,
+                          style: TextStyle(
+                            fontSize: kind == EmoteKind.gg ? 15 : 20,
+                            fontWeight: FontWeight.w900,
+                            color: kind == EmoteKind.gg
+                                ? const Color(0xFFFDE047)
+                                : Colors.white,
+                            height: 1.05,
+                          ),
+                        ),
+                        const SizedBox(height: 1),
+                        Text(
+                          kind.label,
+                          style: const TextStyle(
+                            color: Color(0xFFE2E8F0),
+                            fontSize: 8.5,
+                            fontWeight: FontWeight.w800,
+                            height: 1.0,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class EmoteSpeechBubble extends StatelessWidget {
+  final ActiveEmote emote;
+  final bool isPlayer;
+
+  const EmoteSpeechBubble({
+    super.key,
+    required this.emote,
+    required this.isPlayer,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = emote.progress;
+    final scale = p < 0.12
+        ? (0.5 + (p / 0.12) * 0.62)
+        : p < 0.22
+            ? (1.12 - ((p - 0.12) / 0.10) * 0.12)
+            : p > 0.85
+                ? (1.0 - (p - 0.85) / 0.15)
+                : 1.0;
+    final opacity = p > 0.80 ? (1.0 - (p - 0.80) / 0.20).clamp(0.0, 1.0) : 1.0;
+
+    return IgnorePointer(
+      child: Opacity(
+        opacity: opacity,
+        child: Transform.scale(
+          scale: scale.clamp(0.0, 1.2),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: isPlayer
+                    ? const Color(0xFF2563EB)
+                    : const Color(0xFFDC2626),
+                width: 2.2,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withAlpha(110),
+                  blurRadius: 6,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  emote.kind.emoji,
+                  style: TextStyle(
+                    fontSize: emote.kind == EmoteKind.gg ? 15 : 22,
+                    fontWeight: FontWeight.w900,
+                    color: emote.kind == EmoteKind.gg
+                        ? const Color(0xFFD97706)
+                        : Colors.black,
+                    height: 1.0,
+                  ),
+                ),
+                const SizedBox(width: 5),
+                Text(
+                  emote.kind.label,
+                  style: const TextStyle(
+                    color: Color(0xFF0F172A),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

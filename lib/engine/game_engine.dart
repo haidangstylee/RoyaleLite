@@ -6,6 +6,7 @@ import 'package:flutter/painting.dart';
 import '../ai/ai_controller.dart';
 import '../models/card_catalog.dart';
 import '../models/card_model.dart';
+import '../models/emote_model.dart';
 import '../models/floating_text_model.dart';
 import '../models/game_state.dart';
 import '../models/projectile_model.dart';
@@ -20,13 +21,16 @@ enum HapticKind { dropCard, towerDown, spellHit, phaseAlert }
 
 class GameEngine extends ChangeNotifier {
   static const int _maxFloatingTexts = 36;
-  static const int _maxEffects = 44;
+  static const int _maxEffects = 48;
+  static const double _playerEmoteCooldownSec = 2.5;
+  static const double _aiEmoteCooldownSec = 4.5;
 
   final AiDifficulty difficulty;
   final List<String> playerDeckIds;
   final void Function(HapticKind kind)? onHaptic;
   final void Function(SfxKind kind, double volume)? onSfx;
   final void Function(CardModel card, bool isPlayer)? onCardDeploySfx;
+  final void Function(EmoteKind kind, bool isPlayer)? onEmoteSfx;
 
   final Random _rng = Random();
   late final DeckManager playerDeck;
@@ -37,6 +41,7 @@ class GameEngine extends ChangeNotifier {
   final List<UnitModel> units = [];
   final List<ProjectileModel> projectiles = [];
   final List<SpellEffectModel> effects = [];
+  final List<ActiveSpellZone> activeZones = [];
   final List<FloatingTextModel> floatingTexts = [];
 
   double playerElixir = ArenaConstants.startingElixir;
@@ -58,6 +63,11 @@ class GameEngine extends ChangeNotifier {
   double? previewX;
   double? previewY;
 
+  ActiveEmote? playerEmote;
+  ActiveEmote? aiEmote;
+  double playerEmoteCooldown = 0.0;
+  double _aiEmoteCooldown = 0.0;
+
   String? _bannerText;
   double _bannerTimer = 0.0;
   double _hudSyncTimer = 0.0;
@@ -71,6 +81,7 @@ class GameEngine extends ChangeNotifier {
     this.onHaptic,
     this.onSfx,
     this.onCardDeploySfx,
+    this.onEmoteSfx,
   }) {
     playerDeck = DeckManager(playerDeckIds, _rng);
     aiDeck = DeckManager(_pickAiDeckIds(), _rng);
@@ -96,6 +107,7 @@ class GameEngine extends ChangeNotifier {
     units.clear();
     projectiles.clear();
     effects.clear();
+    activeZones.clear();
     floatingTexts.clear();
 
     playerDeck.reset(playerDeckIds, _rng);
@@ -118,9 +130,21 @@ class GameEngine extends ChangeNotifier {
     selectedHandIndex = null;
     previewX = null;
     previewY = null;
+    playerEmote = null;
+    aiEmote = null;
+    playerEmoteCooldown = 0.0;
+    _aiEmoteCooldown = 0.0;
     _hudSyncTimer = 0.0;
 
     _showBanner('BẮT ĐẦU!', 1.25);
+
+    if (_rng.nextDouble() < 0.45) {
+      _triggerAiEmote(
+        _rng.nextBool() ? EmoteKind.thumbsUp : EmoteKind.gg,
+        force: true,
+      );
+    }
+
     _emitHudNow();
     notifyListeners();
   }
@@ -141,6 +165,24 @@ class GameEngine extends ChangeNotifier {
     isPaused = value;
     _emitHudNow();
     notifyListeners();
+  }
+
+  bool triggerPlayerEmote(EmoteKind kind) {
+    if (playerEmoteCooldown > 0.0) return false;
+    playerEmote = ActiveEmote(kind: kind, remainingSeconds: 2.6);
+    playerEmoteCooldown = _playerEmoteCooldownSec;
+    onEmoteSfx?.call(kind, true);
+    onHaptic?.call(HapticKind.dropCard);
+    _emitHudNow();
+    return true;
+  }
+
+  void _triggerAiEmote(EmoteKind kind, {bool force = false}) {
+    if (!force && _aiEmoteCooldown > 0.0) return;
+    aiEmote = ActiveEmote(kind: kind, remainingSeconds: 2.6);
+    _aiEmoteCooldown = _aiEmoteCooldownSec;
+    onEmoteSfx?.call(kind, false);
+    _emitHudNow();
   }
 
   void selectHandIndex(int? index) {
@@ -285,41 +327,58 @@ class GameEngine extends ChangeNotifier {
         final offset = _spawnOffset(spawnedOffsetIndex, total, spec.radius);
         final ux = (x + offset.$1).clamp(0.7, ArenaConstants.width - 0.7);
         final uy = (y + offset.$2).clamp(0.7, ArenaConstants.height - 0.7);
-
-        final unit = UnitModel(
-          uid: _nextUid++,
-          cardId: card.id,
-          unitCode: spec.unitCode,
-          glyph: card.glyph,
-          team: team,
-          category: card.category,
-          targetPreference: spec.targetPreference,
-          movementLayer: spec.movementLayer,
-          x: ux,
-          y: uy,
-          maxHp: spec.hp,
-          damage: spec.damage,
-          attackInterval: spec.attackInterval,
-          moveSpeed: spec.moveSpeed,
-          range: spec.range,
-          radius: spec.radius,
-          splashRadius: spec.splashRadius,
-          isSelfSplash: spec.isSelfSplash,
-          canJumpRiver: spec.canJumpRiver,
-          projectileSpeed: spec.projectileSpeed,
-          deathDamage: spec.deathDamage,
-          deathSplashRadius: spec.deathSplashRadius,
-          deathKnockback: spec.deathKnockback,
-          primaryColor: card.primaryColor,
-          secondaryColor: spec.accentColor,
-          deployTimer: card.deployTime,
-          facingAngle: team == Team.player ? -pi / 2 : pi / 2,
-        );
-        _pushOutOfTowers(unit);
-        units.add(unit);
+        _spawnSingleUnit(card, spec, team, ux, uy, deployOverride: card.deployTime);
         spawnedOffsetIndex++;
       }
     }
+  }
+
+  void _spawnSingleUnit(
+    CardModel card,
+    SubUnitSpec spec,
+    Team team,
+    double ux,
+    double uy, {
+    required double deployOverride,
+  }) {
+    final unit = UnitModel(
+      uid: _nextUid++,
+      cardId: card.id,
+      unitCode: spec.unitCode,
+      glyph: card.glyph,
+      team: team,
+      category: card.category,
+      targetPreference: spec.targetPreference,
+      movementLayer: spec.movementLayer,
+      x: ux,
+      y: uy,
+      maxHp: spec.hp,
+      shieldHp: spec.shieldHp,
+      damage: spec.damage,
+      attackInterval: spec.attackInterval,
+      moveSpeed: spec.moveSpeed,
+      range: spec.range,
+      radius: spec.radius,
+      splashRadius: spec.splashRadius,
+      isSelfSplash: spec.isSelfSplash,
+      canJumpRiver: spec.canJumpRiver,
+      projectileSpeed: spec.projectileSpeed,
+      deathDamage: spec.deathDamage,
+      deathSplashRadius: spec.deathSplashRadius,
+      deathKnockback: spec.deathKnockback,
+      deathSlowDuration: spec.deathSlowDuration,
+      slowOnHitDuration: spec.slowOnHitDuration,
+      chargeDistance: spec.chargeDistance,
+      chargeMultiplier: spec.chargeMultiplier,
+      deathSpawnCardId: spec.deathSpawnCardId,
+      deathSpawnCount: spec.deathSpawnCount,
+      primaryColor: card.primaryColor,
+      secondaryColor: spec.accentColor,
+      deployTimer: deployOverride,
+      facingAngle: team == Team.player ? -pi / 2 : pi / 2,
+    );
+    _pushOutOfTowers(unit);
+    units.add(unit);
   }
 
   (double, double) _spawnOffset(int index, int total, double radius) {
@@ -346,56 +405,135 @@ class GameEngine extends ChangeNotifier {
     final sy = origin?.y ??
         (team == Team.player ? ArenaConstants.height - 2.0 : 2.0);
 
-    if (card.spellKind == SpellKind.zap) {
-      projectiles.add(ProjectileModel(
-        uid: _nextUid++,
-        team: team,
-        kind: ProjectileKind.magicOrb,
-        color: card.secondaryColor,
-        startX: x,
-        startY: max(0.0, y - 3.5),
-        targetX: x,
-        targetY: y,
-        speed: 0.0,
-        damage: card.damage,
-        splashRadius: card.spellRadius,
-        stunDuration: card.stunDuration,
-        crownTowerDamageRatio: card.crownTowerDamageRatio,
-        isSpell: true,
-        travelDuration: card.spellTravelTime,
-      ));
-      return;
-    }
+    switch (card.spellKind) {
+      case SpellKind.zap:
+        projectiles.add(ProjectileModel(
+          uid: _nextUid++,
+          team: team,
+          kind: ProjectileKind.magicOrb,
+          color: card.secondaryColor,
+          startX: x,
+          startY: max(0.0, y - 3.5),
+          targetX: x,
+          targetY: y,
+          speed: 0.0,
+          damage: card.damage,
+          splashRadius: card.spellRadius,
+          stunDuration: card.stunDuration,
+          crownTowerDamageRatio: card.crownTowerDamageRatio,
+          isSpell: true,
+          travelDuration: card.spellTravelTime,
+        ));
+        return;
 
-    if (card.spellKind == SpellKind.arrows) {
-      onSfx?.call(SfxKind.spellArrows, team == Team.player ? 0.78 : 0.48);
-    }
+      case SpellKind.freeze:
+        projectiles.add(ProjectileModel(
+          uid: _nextUid++,
+          team: team,
+          kind: ProjectileKind.spellFreeze,
+          color: card.secondaryColor,
+          startX: x,
+          startY: y,
+          targetX: x,
+          targetY: y,
+          speed: 0.0,
+          damage: card.damage,
+          splashRadius: card.spellRadius,
+          freezeDuration: card.freezeDuration,
+          crownTowerDamageRatio: card.crownTowerDamageRatio,
+          isSpell: true,
+          travelDuration: card.spellTravelTime,
+        ));
+        return;
 
-    projectiles.add(ProjectileModel(
-      uid: _nextUid++,
-      team: team,
-      kind: card.spellKind == SpellKind.arrows
-          ? ProjectileKind.spellArrows
-          : ProjectileKind.spellFireball,
-      color: card.primaryColor,
-      startX: sx,
-      startY: sy,
-      targetX: x,
-      targetY: y,
-      speed: 0.0,
-      damage: card.damage,
-      splashRadius: card.spellRadius,
-      knockback: card.knockback,
-      crownTowerDamageRatio: card.crownTowerDamageRatio,
-      isSpell: true,
-      travelDuration: card.spellTravelTime,
-    ));
+      case SpellKind.rage:
+        projectiles.add(ProjectileModel(
+          uid: _nextUid++,
+          team: team,
+          kind: ProjectileKind.spellRage,
+          color: card.secondaryColor,
+          startX: x,
+          startY: y,
+          targetX: x,
+          targetY: y,
+          speed: 0.0,
+          damage: 0.0,
+          splashRadius: card.spellRadius,
+          zoneDuration: card.spellDuration,
+          isSpell: true,
+          travelDuration: card.spellTravelTime,
+        ));
+        return;
+
+      case SpellKind.poison:
+        projectiles.add(ProjectileModel(
+          uid: _nextUid++,
+          team: team,
+          kind: ProjectileKind.spellPoison,
+          color: card.secondaryColor,
+          startX: x,
+          startY: y,
+          targetX: x,
+          targetY: y,
+          speed: 0.0,
+          damage: card.damage,
+          splashRadius: card.spellRadius,
+          zoneDuration: card.spellDuration,
+          crownTowerDamageRatio: card.crownTowerDamageRatio,
+          isSpell: true,
+          travelDuration: card.spellTravelTime,
+        ));
+        return;
+
+      case SpellKind.arrows:
+        onSfx?.call(SfxKind.spellArrows, team == Team.player ? 0.78 : 0.48);
+        projectiles.add(ProjectileModel(
+          uid: _nextUid++,
+          team: team,
+          kind: ProjectileKind.spellArrows,
+          color: card.primaryColor,
+          startX: sx,
+          startY: sy,
+          targetX: x,
+          targetY: y,
+          speed: 0.0,
+          damage: card.damage,
+          splashRadius: card.spellRadius,
+          crownTowerDamageRatio: card.crownTowerDamageRatio,
+          isSpell: true,
+          travelDuration: card.spellTravelTime,
+        ));
+        return;
+
+      case SpellKind.fireball:
+      case SpellKind.none:
+        projectiles.add(ProjectileModel(
+          uid: _nextUid++,
+          team: team,
+          kind: ProjectileKind.spellFireball,
+          color: card.primaryColor,
+          startX: sx,
+          startY: sy,
+          targetX: x,
+          targetY: y,
+          speed: 0.0,
+          damage: card.damage,
+          splashRadius: card.spellRadius,
+          knockback: card.knockback,
+          crownTowerDamageRatio: card.crownTowerDamageRatio,
+          isSpell: true,
+          travelDuration: card.spellTravelTime,
+        ));
+        return;
+    }
   }
 
   void update(double rawDt) {
+    final dt = rawDt.clamp(0.0, 0.05);
+    _updateEmotes(dt);
+
     if (isPaused || phase == MatchPhase.ended) return;
 
-    final dt = rawDt.clamp(0.0, 0.05);
     matchTime += dt;
 
     if (screenShakeTimer > 0.0) {
@@ -421,6 +559,7 @@ class GameEngine extends ChangeNotifier {
       _ai.update(dt, this);
     }
 
+    _updateActiveZones(dt);
     _updateTowers(dt);
     _updateUnits(dt);
     _applyUnitSeparation(dt);
@@ -437,6 +576,86 @@ class GameEngine extends ChangeNotifier {
     }
 
     notifyListeners();
+  }
+
+  void _updateEmotes(double dt) {
+    var dirty = false;
+    if (playerEmoteCooldown > 0.0) {
+      playerEmoteCooldown = max(0.0, playerEmoteCooldown - dt);
+    }
+    if (_aiEmoteCooldown > 0.0) {
+      _aiEmoteCooldown = max(0.0, _aiEmoteCooldown - dt);
+    }
+    if (playerEmote != null) {
+      final left = playerEmote!.remainingSeconds - dt;
+      if (left <= 0.0) {
+        playerEmote = null;
+        dirty = true;
+      } else {
+        playerEmote = ActiveEmote(
+          kind: playerEmote!.kind,
+          remainingSeconds: left,
+          totalDuration: playerEmote!.totalDuration,
+        );
+      }
+    }
+    if (aiEmote != null) {
+      final left = aiEmote!.remainingSeconds - dt;
+      if (left <= 0.0) {
+        aiEmote = null;
+        dirty = true;
+      } else {
+        aiEmote = ActiveEmote(
+          kind: aiEmote!.kind,
+          remainingSeconds: left,
+          totalDuration: aiEmote!.totalDuration,
+        );
+      }
+    }
+    if (dirty) _emitHudNow();
+  }
+
+  void _updateActiveZones(double dt) {
+    for (final z in activeZones) {
+      z.elapsed += dt;
+      if (z.kind == ZoneKind.rage) {
+        for (final u in units) {
+          if (u.team == z.team && !u.isDead && u.distanceTo(z.x, z.y) <= z.radius) {
+            u.applyRage(0.35);
+          }
+        }
+        for (final t in towers) {
+          if (t.team == z.team && !t.isDestroyed && t.distanceTo(z.x, z.y) <= z.radius + t.radius * 0.6) {
+            t.applyRage(0.35);
+          }
+        }
+      } else if (z.kind == ZoneKind.poison) {
+        for (final u in units) {
+          if (u.team != z.team && !u.isDead && u.distanceTo(z.x, z.y) <= z.radius + u.radius * 0.5) {
+            u.applySlow(0.35);
+          }
+        }
+        z.tickTimer += dt;
+        if (z.tickTimer >= 0.50) {
+          z.tickTimer -= 0.50;
+          for (final u in units) {
+            if (u.team != z.team &&
+                !u.isDead &&
+                u.distanceTo(z.x, z.y) <= z.radius + u.radius * 0.5) {
+              _damageUnit(u, z.damagePerTick, showNumber: !u.isSwarmMember);
+            }
+          }
+          for (final t in towers) {
+            if (t.team != z.team &&
+                !t.isDestroyed &&
+                t.distanceTo(z.x, z.y) <= z.radius + t.radius * 0.65) {
+              _damageTower(t, z.damagePerTick * z.crownTowerRatio);
+            }
+          }
+        }
+      }
+    }
+    activeZones.removeWhere((z) => z.isDone);
   }
 
   void _updateMatchClock(double dt) {
@@ -546,6 +765,16 @@ class GameEngine extends ChangeNotifier {
       if (tower.recoilTimer > 0.0) {
         tower.recoilTimer = max(0.0, tower.recoilTimer - dt);
       }
+      if (tower.slowTimer > 0.0) {
+        tower.slowTimer = max(0.0, tower.slowTimer - dt);
+      }
+      if (tower.rageTimer > 0.0) {
+        tower.rageTimer = max(0.0, tower.rageTimer - dt);
+      }
+      if (tower.freezeTimer > 0.0) {
+        tower.freezeTimer = max(0.0, tower.freezeTimer - dt);
+        continue;
+      }
       if (tower.stunTimer > 0.0) {
         tower.stunTimer = max(0.0, tower.stunTimer - dt);
         continue;
@@ -553,7 +782,7 @@ class GameEngine extends ChangeNotifier {
       if (!tower.isActive) continue;
 
       if (tower.attackCooldown > 0.0) {
-        tower.attackCooldown -= dt;
+        tower.attackCooldown -= dt * tower.effectiveAttackSpeedMultiplier;
       }
 
       final target = _findNearestEnemyUnitForTower(tower);
@@ -599,6 +828,12 @@ class GameEngine extends ChangeNotifier {
       if (u.riverJumpTimer > 0.0) {
         u.riverJumpTimer = max(0.0, u.riverJumpTimer - dt);
       }
+      if (u.slowTimer > 0.0) {
+        u.slowTimer = max(0.0, u.slowTimer - dt);
+      }
+      if (u.rageTimer > 0.0) {
+        u.rageTimer = max(0.0, u.rageTimer - dt);
+      }
 
       if (u.knockbackVx.abs() > 0.05 || u.knockbackVy.abs() > 0.05) {
         u.x = (u.x + u.knockbackVx * dt).clamp(0.6, ArenaConstants.width - 0.6);
@@ -614,13 +849,18 @@ class GameEngine extends ChangeNotifier {
         continue;
       }
 
+      if (u.freezeTimer > 0.0) {
+        u.freezeTimer = max(0.0, u.freezeTimer - dt);
+        continue;
+      }
+
       if (u.stunTimer > 0.0) {
         u.stunTimer = max(0.0, u.stunTimer - dt);
         continue;
       }
 
       if (u.attackCooldown > 0.0) {
-        u.attackCooldown -= dt;
+        u.attackCooldown -= dt * u.effectiveAttackSpeedMultiplier;
       }
 
       final targetInfo = _acquireTarget(u);
@@ -645,12 +885,33 @@ class GameEngine extends ChangeNotifier {
         final mdy = moveY - u.y;
         final mlen = sqrt(mdx * mdx + mdy * mdy);
         if (mlen > 0.01) {
-          final step = u.moveSpeed * dt;
+          final effSpeed = u.effectiveMoveSpeed;
+          final step = effSpeed * dt;
           u.x = (u.x + (mdx / mlen) * step)
               .clamp(0.55, ArenaConstants.width - 0.55);
           u.y = (u.y + (mdy / mlen) * step)
               .clamp(0.55, ArenaConstants.height - 0.55);
-          u.walkPhase += dt * (u.moveSpeed * 5.2);
+          u.walkPhase += dt * (effSpeed * 5.2);
+
+          // Tích lũy quãng đường để kích hoạt đột kích x2 (Prince / Dark Prince / Battle Ram)
+          if (u.chargeDistance > 0.0 && !u.isCharged) {
+            u.walkDistanceCharged += step;
+            if (u.walkDistanceCharged >= u.chargeDistance) {
+              u.isCharged = true;
+              onSfx?.call(
+                SfxKind.chargeDash,
+                u.team == Team.player ? 0.55 : 0.36,
+              );
+              _addEffect(SpellEffectModel(
+                kind: EffectKind.chargeBurst,
+                x: u.x,
+                y: u.y,
+                radius: u.radius * 2.1,
+                color: const Color(0xFFFDE047),
+                duration: 0.32,
+              ));
+            }
+          }
 
           if (u.canJumpRiver &&
               u.y >= ArenaConstants.riverTop - 0.15 &&
@@ -767,12 +1028,22 @@ class GameEngine extends ChangeNotifier {
           ? ProjectileKind.arrow
           : u.unitCode == 'goblin_spear'
               ? ProjectileKind.spear
-              : u.unitCode == 'baby_dragon'
-                  ? ProjectileKind.fireBreath
-                  : ProjectileKind.magicOrb;
+              : u.unitCode == 'dart_goblin'
+                  ? ProjectileKind.dart
+                  : u.unitCode == 'bomber'
+                      ? ProjectileKind.bomb
+                      : u.unitCode == 'ice_wizard'
+                          ? ProjectileKind.iceShard
+                          : u.unitCode == 'royal_giant'
+                              ? ProjectileKind.cannonBall
+                              : u.unitCode == 'baby_dragon'
+                                  ? ProjectileKind.fireBreath
+                                  : ProjectileKind.magicOrb;
 
-      if (kind == ProjectileKind.arrow || kind == ProjectileKind.spear) {
-        onSfx?.call(SfxKind.shotArrow, u.team == Team.player ? 0.36 : 0.24);
+      if (kind == ProjectileKind.arrow ||
+          kind == ProjectileKind.spear ||
+          kind == ProjectileKind.dart) {
+        onSfx?.call(SfxKind.shotArrow, u.team == Team.player ? 0.34 : 0.22);
       } else {
         onSfx?.call(SfxKind.shotCannon, u.team == Team.player ? 0.32 : 0.22);
       }
@@ -789,9 +1060,36 @@ class GameEngine extends ChangeNotifier {
         speed: u.projectileSpeed,
         damage: u.damage,
         splashRadius: u.splashRadius,
+        slowDuration: u.slowOnHitDuration,
         targetUid: unitTarget?.uid,
         targetTowerId: towerTarget?.id,
       ));
+      return;
+    }
+
+    // Đòn đột kích x2 (Prince / Dark Prince / Battle Ram)
+    var hitDamage = u.damage;
+    final wasCharged = u.isCharged;
+    if (wasCharged) {
+      hitDamage *= u.chargeMultiplier;
+      u.isCharged = false;
+      u.walkDistanceCharged = 0.0;
+      _addEffect(SpellEffectModel(
+        kind: EffectKind.chargeBurst,
+        x: tx,
+        y: ty,
+        radius: 1.5,
+        color: const Color(0xFFFDE047),
+        duration: 0.30,
+      ));
+    }
+
+    // Battle Ram tự vỡ sau cú húc vào công trình để bung 2 Barbarian
+    if (u.unitCode == 'battle_ram' && towerTarget != null) {
+      _damageTower(towerTarget, hitDamage);
+      onSfx?.call(SfxKind.hitHeavy, u.team == Team.player ? 0.65 : 0.42);
+      u.hp = 0.0;
+      u.isDead = true;
       return;
     }
 
@@ -802,43 +1100,48 @@ class GameEngine extends ChangeNotifier {
         x: u.x,
         y: u.y,
         radius: u.splashRadius,
-        color: const Color(0xFFFB923C),
+        color: wasCharged
+            ? const Color(0xFFFDE047)
+            : (u.unitCode == 'dark_prince'
+                ? const Color(0xFF94A3B8)
+                : const Color(0xFFFB923C)),
         duration: 0.28,
       ));
       for (final other in units) {
         if (other.team == u.team || other.isDead) continue;
         if (other.isFlying && !u.hitsAir) continue;
         if (u.distanceTo(other.x, other.y) <= u.splashRadius + other.radius) {
-          _damageUnit(other, u.damage, showNumber: true);
+          _damageUnit(other, hitDamage, showNumber: true, isCrit: wasCharged);
         }
       }
       for (final t in towers) {
         if (t.team == u.team || t.isDestroyed) continue;
         if (u.distanceTo(t.x, t.y) <= u.splashRadius + t.radius) {
-          _damageTower(t, u.damage);
+          _damageTower(t, hitDamage);
         }
       }
       return;
     }
 
     if (unitTarget != null) {
-      final isHeavyHit = u.damage >= 120.0;
+      final isHeavyHit = hitDamage >= 120.0 || wasCharged;
       onSfx?.call(
         isHeavyHit ? SfxKind.hitHeavy : SfxKind.hitMelee,
-        u.team == Team.player ? (isHeavyHit ? 0.46 : 0.32) : 0.22,
+        u.team == Team.player ? (isHeavyHit ? 0.50 : 0.32) : 0.22,
       );
       _damageUnit(
         unitTarget,
-        u.damage,
-        showNumber: u.damage >= 95.0 || !unitTarget.isSwarmMember,
+        hitDamage,
+        showNumber: hitDamage >= 95.0 || !unitTarget.isSwarmMember,
+        isCrit: wasCharged,
       );
     } else if (towerTarget != null) {
-      final isHeavyHit = u.damage >= 120.0;
+      final isHeavyHit = hitDamage >= 120.0 || wasCharged;
       onSfx?.call(
         isHeavyHit ? SfxKind.hitHeavy : SfxKind.hitMelee,
-        u.team == Team.player ? 0.46 : 0.28,
+        u.team == Team.player ? 0.50 : 0.28,
       );
-      _damageTower(towerTarget, u.damage);
+      _damageTower(towerTarget, hitDamage);
     }
   }
 
@@ -944,6 +1247,69 @@ class GameEngine extends ChangeNotifier {
   }
 
   void _resolveSpellImpact(ProjectileModel p) {
+    // Rage -> tạo vùng tăng tốc đồng minh
+    if (p.kind == ProjectileKind.spellRage) {
+      onSfx?.call(SfxKind.spellRage, p.team == Team.player ? 0.85 : 0.55);
+      activeZones.add(ActiveSpellZone(
+        kind: ZoneKind.rage,
+        team: p.team,
+        x: p.targetX,
+        y: p.targetY,
+        radius: p.splashRadius,
+        duration: p.zoneDuration,
+      ));
+      onHaptic?.call(HapticKind.spellHit);
+      return;
+    }
+
+    // Poison -> tạo vùng độc rút máu & làm chậm địch 6s
+    if (p.kind == ProjectileKind.spellPoison) {
+      onSfx?.call(SfxKind.spellPoison, p.team == Team.player ? 0.82 : 0.55);
+      final ticks = max(1, (p.zoneDuration / 0.50).round());
+      activeZones.add(ActiveSpellZone(
+        kind: ZoneKind.poison,
+        team: p.team,
+        x: p.targetX,
+        y: p.targetY,
+        radius: p.splashRadius,
+        duration: p.zoneDuration,
+        damagePerTick: p.damage / ticks,
+        crownTowerRatio: p.crownTowerDamageRatio,
+      ));
+      onHaptic?.call(HapticKind.spellHit);
+      return;
+    }
+
+    // Freeze -> đóng băng lính và tháp địch
+    if (p.kind == ProjectileKind.spellFreeze) {
+      onSfx?.call(SfxKind.spellFreeze, p.team == Team.player ? 0.90 : 0.62);
+      _addEffect(SpellEffectModel(
+        kind: EffectKind.freezeBlast,
+        x: p.targetX,
+        y: p.targetY,
+        radius: p.splashRadius,
+        color: const Color(0xFF7DD3FC),
+        duration: 0.55,
+      ));
+      for (final u in units) {
+        if (u.team == p.team || u.isDead) continue;
+        if (u.distanceTo(p.targetX, p.targetY) <= p.splashRadius + u.radius * 0.6) {
+          _damageUnit(u, p.damage, showNumber: true);
+          u.applyFreeze(p.freezeDuration);
+        }
+      }
+      for (final t in towers) {
+        if (t.team == p.team || t.isDestroyed) continue;
+        if (t.distanceTo(p.targetX, p.targetY) <=
+            p.splashRadius + t.radius * 0.75) {
+          _damageTower(t, p.damage * p.crownTowerDamageRatio);
+          t.applyFreeze(p.freezeDuration);
+        }
+      }
+      onHaptic?.call(HapticKind.spellHit);
+      return;
+    }
+
     final isZap = p.stunDuration > 0.0;
     final isArrows = p.kind == ProjectileKind.spellArrows;
 
@@ -1002,23 +1368,27 @@ class GameEngine extends ChangeNotifier {
   void _resolveProjectileImpact(ProjectileModel p) {
     if (p.splashRadius > 0.0) {
       _addEffect(SpellEffectModel(
-        kind: EffectKind.ring,
+        kind: p.kind == ProjectileKind.iceShard
+            ? EffectKind.freezeBlast
+            : EffectKind.ring,
         x: p.targetX,
         y: p.targetY,
         radius: p.splashRadius,
         color: p.color,
-        duration: 0.25,
+        duration: 0.26,
       ));
       for (final u in units) {
         if (u.team == p.team || u.isDead) continue;
         if (u.distanceTo(p.targetX, p.targetY) <= p.splashRadius + u.radius) {
           _damageUnit(u, p.damage, showNumber: true);
+          if (p.slowDuration > 0.0) u.applySlow(p.slowDuration);
         }
       }
       for (final t in towers) {
         if (t.team == p.team || t.isDestroyed) continue;
         if (t.distanceTo(p.targetX, p.targetY) <= p.splashRadius + t.radius) {
           _damageTower(t, p.damage);
+          if (p.slowDuration > 0.0) t.applySlow(p.slowDuration);
         }
       }
       return;
@@ -1032,27 +1402,47 @@ class GameEngine extends ChangeNotifier {
           p.damage,
           showNumber: p.damage >= 90.0 || !target.isSwarmMember,
         );
+        if (p.slowDuration > 0.0) target.applySlow(p.slowDuration);
       }
     } else if (p.targetTowerId != null) {
       final tower = findTowerById(p.targetTowerId!);
       if (tower != null && !tower.isDestroyed) {
         _damageTower(tower, p.damage);
+        if (p.slowDuration > 0.0) tower.applySlow(p.slowDuration);
       }
     }
   }
 
-  void _damageUnit(UnitModel u, double amount, {bool showNumber = false}) {
+  void _damageUnit(
+    UnitModel u,
+    double amount, {
+    bool showNumber = false,
+    bool isCrit = false,
+  }) {
     if (u.isDead) return;
-    u.applyDamage(amount);
+    final shieldBroke = u.applyDamage(amount);
+    if (shieldBroke) {
+      onSfx?.call(SfxKind.shieldBreak, u.team == Team.player ? 0.72 : 0.50);
+      _addEffect(SpellEffectModel(
+        kind: EffectKind.shieldBreak,
+        x: u.x,
+        y: u.y,
+        radius: u.radius * 2.0,
+        color: const Color(0xFFE2E8F0),
+        duration: 0.35,
+      ));
+    }
     if (showNumber) {
       _addFloatingText(FloatingTextModel(
-        text: '-${amount.round()}',
+        text: isCrit ? '⚡-${amount.round()}' : '-${amount.round()}',
         x: u.x + (_rng.nextDouble() - 0.5) * 0.45,
         y: u.y - u.radius - 0.25,
-        color: u.team == Team.ai
-            ? const Color(0xFFFEF08A)
-            : const Color(0xFFFCA5A5),
-        fontSize: amount >= 250 ? 13.5 : 10.5,
+        color: isCrit
+            ? const Color(0xFFFDE047)
+            : (u.team == Team.ai
+                ? const Color(0xFFFEF08A)
+                : const Color(0xFFFCA5A5)),
+        fontSize: isCrit || amount >= 250 ? 13.5 : 10.5,
       ));
     }
   }
@@ -1111,6 +1501,9 @@ class GameEngine extends ChangeNotifier {
         return;
       } else {
         playerCrowns = min(3, playerCrowns + 1);
+        _triggerAiEmote(
+          _rng.nextBool() ? EmoteKind.angry : EmoteKind.cry,
+        );
       }
     } else {
       if (t.type == TowerType.king) {
@@ -1119,6 +1512,11 @@ class GameEngine extends ChangeNotifier {
         return;
       } else {
         aiCrowns = min(3, aiCrowns + 1);
+        _triggerAiEmote(
+          difficulty == AiDifficulty.hard
+              ? (_rng.nextBool() ? EmoteKind.laugh : EmoteKind.crown)
+              : (_rng.nextBool() ? EmoteKind.fire : EmoteKind.wow),
+        );
       }
     }
 
@@ -1134,38 +1532,80 @@ class GameEngine extends ChangeNotifier {
   }
 
   void _processDeaths() {
-    final explosions = <UnitModel>[];
+    final specialDeaths = <UnitModel>[];
     for (final u in units) {
-      if (u.isDead && u.deathDamage > 0.0) {
-        explosions.add(u);
+      if (u.isDead &&
+          (u.deathDamage > 0.0 ||
+              (u.deathSpawnCardId != null && u.deathSpawnCount > 0))) {
+        specialDeaths.add(u);
       }
     }
 
     units.removeWhere((u) => u.isDead);
 
-    for (final g in explosions) {
-      _addEffect(SpellEffectModel(
-        kind: EffectKind.deathBoom,
-        x: g.x,
-        y: g.y,
-        radius: g.deathSplashRadius,
-        color: const Color(0xFF38BDF8),
-        duration: 0.45,
-      ));
-      _triggerShake(0.18, 3.8);
-      onSfx?.call(SfxKind.spellFireball, 0.72);
-      for (final other in units) {
-        if (other.team == g.team || other.isDead) continue;
-        if (g.distanceTo(other.x, other.y) <=
-            g.deathSplashRadius + other.radius) {
-          _damageUnit(other, g.deathDamage, showNumber: true);
-          other.applyKnockback(g.x, g.y, g.deathKnockback);
+    for (final g in specialDeaths) {
+      if (g.deathDamage > 0.0) {
+        final isIce = g.deathSlowDuration > 0.0;
+        _addEffect(SpellEffectModel(
+          kind: isIce ? EffectKind.freezeBlast : EffectKind.deathBoom,
+          x: g.x,
+          y: g.y,
+          radius: g.deathSplashRadius,
+          color: isIce ? const Color(0xFF7DD3FC) : const Color(0xFFF97316),
+          duration: 0.48,
+        ));
+        _triggerShake(isIce ? 0.12 : 0.22, isIce ? 2.2 : 4.2);
+        onSfx?.call(
+          isIce ? SfxKind.spellFreeze : SfxKind.spellFireball,
+          0.72,
+        );
+        for (final other in units) {
+          if (other.team == g.team || other.isDead) continue;
+          if (g.distanceTo(other.x, other.y) <=
+              g.deathSplashRadius + other.radius) {
+            _damageUnit(other, g.deathDamage, showNumber: true);
+            if (g.deathKnockback > 0.0) {
+              other.applyKnockback(g.x, g.y, g.deathKnockback);
+            }
+            if (g.deathSlowDuration > 0.0) {
+              other.applySlow(g.deathSlowDuration);
+            }
+          }
+        }
+        for (final t in towers) {
+          if (t.team == g.team || t.isDestroyed) continue;
+          if (g.distanceTo(t.x, t.y) <= g.deathSplashRadius + t.radius) {
+            _damageTower(t, g.deathDamage * 0.65);
+            if (g.deathSlowDuration > 0.0) {
+              t.applySlow(g.deathSlowDuration);
+            }
+          }
         }
       }
-      for (final t in towers) {
-        if (t.team == g.team || t.isDestroyed) continue;
-        if (g.distanceTo(t.x, t.y) <= g.deathSplashRadius + t.radius) {
-          _damageTower(t, g.deathDamage * 0.65);
+
+      // Battle Ram bung ra 2 Barbarians khi vỡ
+      if (g.deathSpawnCardId != null && g.deathSpawnCount > 0) {
+        final spawnCard = CardCatalog.byId(g.deathSpawnCardId!);
+        final spec = spawnCard.spawns.first;
+        onSfx?.call(SfxKind.deployMelee, 0.65);
+        _addEffect(SpellEffectModel(
+          kind: EffectKind.spawnPulse,
+          x: g.x,
+          y: g.y,
+          radius: 1.5,
+          color: const Color(0xFFFACC15),
+          duration: 0.40,
+        ));
+        for (var i = 0; i < g.deathSpawnCount; i++) {
+          final ox = i == 0 ? -0.58 : 0.58;
+          _spawnSingleUnit(
+            spawnCard,
+            spec,
+            g.team,
+            (g.x + ox).clamp(0.7, ArenaConstants.width - 0.7),
+            g.y.clamp(0.7, ArenaConstants.height - 0.7),
+            deployOverride: 0.45,
+          );
         }
       }
     }
@@ -1205,6 +1645,12 @@ class GameEngine extends ChangeNotifier {
               ? SfxKind.matchLose
               : SfxKind.fanfareAlert,
       0.92,
+    );
+    _triggerAiEmote(
+      matchResult == MatchResult.playerWin
+          ? EmoteKind.gg
+          : (difficulty == AiDifficulty.hard ? EmoteKind.crown : EmoteKind.gg),
+      force: true,
     );
     _emitHudNow();
   }
@@ -1290,6 +1736,9 @@ class GameEngine extends ChangeNotifier {
       bannerText: _bannerText,
       result: result,
       resultReason: resultReason,
+      playerEmote: playerEmote,
+      aiEmote: aiEmote,
+      emoteCooldown: playerEmoteCooldown,
     );
   }
 
