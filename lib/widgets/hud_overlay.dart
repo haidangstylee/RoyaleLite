@@ -41,11 +41,17 @@ class HudOverlay extends StatelessWidget {
                 : 'AI • ${difficulty.label}';
 
     return Container(
-      height: 44,
+      height: 46,
       padding: const EdgeInsets.symmetric(horizontal: 8),
       decoration: const BoxDecoration(
-        color: Color(0xFF0F172A),
-        border: Border(bottom: BorderSide(color: Color(0xFF334155), width: 1.0)),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF283C6E), Color(0xFF121C36)],
+        ),
+        border: Border(
+          bottom: BorderSide(color: Color(0xFFFACC15), width: 1.8),
+        ),
       ),
       child: Row(
         children: [
@@ -156,13 +162,21 @@ class _CrownBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bg = isPlayer ? const Color(0xFF1D4ED8) : const Color(0xFFB91C1C);
+    final top = isPlayer ? const Color(0xFF3B82F6) : const Color(0xFFEF4444);
+    final bot = isPlayer ? const Color(0xFF1D4ED8) : const Color(0xFFB91C1C);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
       decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.white.withAlpha(110), width: 1),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [top, bot],
+        ),
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: const Color(0xFFFDE047), width: 1.2),
+        boxShadow: const [
+          BoxShadow(color: Colors.black54, offset: Offset(0, 2)),
+        ],
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

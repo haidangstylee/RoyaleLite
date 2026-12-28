@@ -19,33 +19,51 @@ class ElixirBarWidget extends StatelessWidget {
     final ratio = clamped / ArenaConstants.maxElixir;
 
     return Container(
-      height: 22,
+      height: 24,
       decoration: BoxDecoration(
-        color: const Color(0xFF1E1B2E),
-        borderRadius: BorderRadius.circular(11),
+        color: const Color(0xFF1A1026),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: isDoubleElixir
-              ? const Color(0xFFFACC15)
-              : const Color(0xFF6D28D9),
-          width: 1.5,
+              ? const Color(0xFFFDE047)
+              : const Color(0xFFA855F7),
+          width: 1.8,
         ),
+        boxShadow: const [
+          BoxShadow(color: Colors.black54, offset: Offset(0, 2)),
+        ],
       ),
       child: Stack(
         alignment: Alignment.centerLeft,
         children: [
           ClipRRect(
-            borderRadius: BorderRadius.circular(9.5),
+            borderRadius: BorderRadius.circular(10),
             child: FractionallySizedBox(
               widthFactor: ratio,
               heightFactor: 1.0,
               child: Container(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
                     colors: isDoubleElixir
-                        ? const [Color(0xFFC026D3), Color(0xFFF43F5E)]
-                        : const [Color(0xFF9333EA), Color(0xFFE879F9)],
+                        ? const [Color(0xFFF472B6), Color(0xFFBE123C)]
+                        : const [Color(0xFFE879F9), Color(0xFF7E22CE)],
                   ),
                 ),
+              ),
+            ),
+          ),
+          // Dải bóng kính phản quang phía trên thanh Elixir
+          Positioned(
+            top: 2,
+            left: 6,
+            right: 6,
+            height: 5,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: Colors.white.withAlpha(65),
+                borderRadius: BorderRadius.circular(4),
               ),
             ),
           ),

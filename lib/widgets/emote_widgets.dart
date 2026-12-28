@@ -17,17 +17,21 @@ class EmotePickerPopup extends StatelessWidget {
     final isCooling = cooldownSeconds > 0.0;
 
     return Container(
-      width: 248,
-      padding: const EdgeInsets.all(8),
+      width: 300,
+      padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: const Color(0xFF0F172A).withAlpha(242),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFFACC15), width: 1.8),
+        gradient: const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF283A63), Color(0xFF15203B)],
+        ),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFFACC15), width: 2.2),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withAlpha(155),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
+            color: Colors.black.withAlpha(175),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
           ),
         ],
       ),
@@ -36,13 +40,13 @@ class EmotePickerPopup extends StatelessWidget {
         children: [
           if (isCooling)
             Padding(
-              padding: const EdgeInsets.only(bottom: 4),
+              padding: const EdgeInsets.only(bottom: 5),
               child: Text(
                 'Chờ ${cooldownSeconds.toStringAsFixed(1)}s...',
                 style: const TextStyle(
-                  color: Color(0xFF94A3B8),
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
+                  color: Color(0xFFFDE047),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
             ),
@@ -50,9 +54,9 @@ class EmotePickerPopup extends StatelessWidget {
             crossAxisCount: 4,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 6,
-            crossAxisSpacing: 6,
-            childAspectRatio: 0.96,
+            mainAxisSpacing: 7,
+            crossAxisSpacing: 7,
+            childAspectRatio: 0.90,
             children: EmoteKind.values.map((kind) {
               return GestureDetector(
                 onTap: isCooling ? null : () => onSelect(kind),
@@ -61,11 +65,18 @@ class EmotePickerPopup extends StatelessWidget {
                   duration: const Duration(milliseconds: 120),
                   child: Container(
                     decoration: BoxDecoration(
-                      color: kind.accentColor.withAlpha(48),
-                      borderRadius: BorderRadius.circular(10),
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          kind.accentColor.withAlpha(90),
+                          kind.accentColor.withAlpha(38),
+                        ],
+                      ),
+                      borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: kind.accentColor.withAlpha(200),
-                        width: 1.3,
+                        color: kind.accentColor.withAlpha(220),
+                        width: 1.5,
                       ),
                     ),
                     child: Column(
@@ -74,7 +85,7 @@ class EmotePickerPopup extends StatelessWidget {
                         Text(
                           kind.emoji,
                           style: TextStyle(
-                            fontSize: kind == EmoteKind.gg ? 15 : 20,
+                            fontSize: kind == EmoteKind.gg ? 20 : 28,
                             fontWeight: FontWeight.w900,
                             color: kind == EmoteKind.gg
                                 ? const Color(0xFFFDE047)
@@ -82,12 +93,12 @@ class EmotePickerPopup extends StatelessWidget {
                             height: 1.05,
                           ),
                         ),
-                        const SizedBox(height: 1),
+                        const SizedBox(height: 2),
                         Text(
                           kind.label,
                           style: const TextStyle(
-                            color: Color(0xFFE2E8F0),
-                            fontSize: 8.5,
+                            color: Colors.white,
+                            fontSize: 9.5,
                             fontWeight: FontWeight.w800,
                             height: 1.0,
                           ),
@@ -105,6 +116,7 @@ class EmotePickerPopup extends StatelessWidget {
   }
 }
 
+/// Bóng thoại Emoji phóng lớn gấp >2 lần diện tích để nổi bật rõ rệt trên màn 4.7".
 class EmoteSpeechBubble extends StatelessWidget {
   final ActiveEmote emote;
   final bool isPlayer;
@@ -119,9 +131,9 @@ class EmoteSpeechBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = emote.progress;
     final scale = p < 0.12
-        ? (0.5 + (p / 0.12) * 0.62)
+        ? (0.45 + (p / 0.12) * 0.68)
         : p < 0.22
-            ? (1.12 - ((p - 0.12) / 0.10) * 0.12)
+            ? (1.13 - ((p - 0.12) / 0.10) * 0.13)
             : p > 0.85
                 ? (1.0 - (p - 0.85) / 0.15)
                 : 1.0;
@@ -133,21 +145,25 @@ class EmoteSpeechBubble extends StatelessWidget {
         child: Transform.scale(
           scale: scale.clamp(0.0, 1.2),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
             decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(18),
+              gradient: const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Colors.white, Color(0xFFF1F5F9)],
+              ),
+              borderRadius: BorderRadius.circular(26),
               border: Border.all(
                 color: isPlayer
                     ? const Color(0xFF2563EB)
                     : const Color(0xFFDC2626),
-                width: 2.2,
+                width: 3.2,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withAlpha(110),
-                  blurRadius: 6,
-                  offset: const Offset(0, 2),
+                  color: Colors.black.withAlpha(135),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
                 ),
               ],
             ),
@@ -157,7 +173,7 @@ class EmoteSpeechBubble extends StatelessWidget {
                 Text(
                   emote.kind.emoji,
                   style: TextStyle(
-                    fontSize: emote.kind == EmoteKind.gg ? 15 : 22,
+                    fontSize: emote.kind == EmoteKind.gg ? 24 : 36,
                     fontWeight: FontWeight.w900,
                     color: emote.kind == EmoteKind.gg
                         ? const Color(0xFFD97706)
@@ -165,12 +181,12 @@ class EmoteSpeechBubble extends StatelessWidget {
                     height: 1.0,
                   ),
                 ),
-                const SizedBox(width: 5),
+                const SizedBox(width: 8),
                 Text(
                   emote.kind.label,
                   style: const TextStyle(
                     color: Color(0xFF0F172A),
-                    fontSize: 12,
+                    fontSize: 16,
                     fontWeight: FontWeight.w900,
                   ),
                 ),

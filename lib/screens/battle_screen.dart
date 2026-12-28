@@ -52,6 +52,8 @@ class _BattleScreenState extends State<BattleScreen>
       onSfx: (kind, vol) => SoundManager.instance.play(kind, volume: vol),
       onCardDeploySfx: (card, isPlayer) =>
           SoundManager.instance.playDeployForCard(card, isPlayer: isPlayer),
+      onUnitAttackSfx: (unit, isPlayer, isCharged) => SoundManager.instance
+          .playAttackForUnit(unit, isPlayer: isPlayer, isCharged: isCharged),
       onEmoteSfx: (kind, isPlayer) =>
           SoundManager.instance.playEmote(kind, isPlayer: isPlayer),
     );
@@ -251,11 +253,15 @@ class _BattleScreenState extends State<BattleScreen>
                       ),
                     ),
                     Container(
-                      padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
+                      padding: const EdgeInsets.fromLTRB(8, 7, 8, 8),
                       decoration: const BoxDecoration(
-                        color: Color(0xFF0F172A),
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0xFF4A2E1B), Color(0xFF24140B)],
+                        ),
                         border: Border(
-                          top: BorderSide(color: Color(0xFF334155), width: 1.2),
+                          top: BorderSide(color: Color(0xFFF59E0B), width: 2.2),
                         ),
                       ),
                       child: Column(
@@ -352,8 +358,8 @@ class _BattleScreenState extends State<BattleScreen>
                 ),
                 if (snap.aiEmote != null)
                   Positioned(
-                    top: 66,
-                    left: 16,
+                    top: 60,
+                    left: 14,
                     child: EmoteSpeechBubble(
                       emote: snap.aiEmote!,
                       isPlayer: false,
@@ -361,8 +367,8 @@ class _BattleScreenState extends State<BattleScreen>
                   ),
                 if (snap.playerEmote != null)
                   Positioned(
-                    bottom: 132,
-                    right: 16,
+                    bottom: 136,
+                    right: 14,
                     child: EmoteSpeechBubble(
                       emote: snap.playerEmote!,
                       isPlayer: true,

@@ -54,8 +54,8 @@ class ArenaPainter extends CustomPainter {
   }
 
   void _drawField(Canvas canvas, Size size, double sx, double sy) {
-    const lightGrass = Color(0xFF5FA848);
-    const darkGrass = Color(0xFF559B3E);
+    const lightGrass = Color(0xFF66B348);
+    const darkGrass = Color(0xFF569E3D);
     _fillPaint.color = darkGrass;
     canvas.drawRect(Offset.zero & size, _fillPaint);
 
@@ -73,38 +73,88 @@ class ArenaPainter extends CustomPainter {
       }
     }
 
-    _fillPaint.color = const Color(0xFFCBB68E).withAlpha(110);
+    // Lối đá cát vàng & thảm hoàng gia nối các tháp
+    _fillPaint.color = const Color(0xFFD9BE8A).withAlpha(155);
     for (final bx in ArenaConstants.bridgeXs) {
       final pathRect = Rect.fromLTRB(
-        (bx - 1.05) * sx,
-        5.2 * sy,
-        (bx + 1.05) * sx,
-        (ArenaConstants.height - 5.2) * sy,
+        (bx - 1.15) * sx,
+        4.6 * sy,
+        (bx + 1.15) * sx,
+        (ArenaConstants.height - 4.6) * sy,
       );
       canvas.drawRRect(
-        RRect.fromRectAndRadius(pathRect, Radius.circular(0.6 * sx)),
+        RRect.fromRectAndRadius(pathRect, Radius.circular(0.55 * sx)),
         _fillPaint,
       );
     }
 
     canvas.drawRect(
-      Rect.fromLTRB(3.2 * sx, 2.2 * sy, 14.8 * sx, 3.3 * sy),
+      Rect.fromLTRB(2.8 * sx, 2.0 * sy, 15.2 * sx, 3.6 * sy),
       _fillPaint,
     );
     canvas.drawRect(
       Rect.fromLTRB(
-        3.2 * sx,
-        (ArenaConstants.height - 3.3) * sy,
-        14.8 * sx,
-        (ArenaConstants.height - 2.2) * sy,
+        2.8 * sx,
+        (ArenaConstants.height - 3.6) * sy,
+        15.2 * sx,
+        (ArenaConstants.height - 2.0) * sy,
       ),
       _fillPaint,
     );
 
+    // Thảm đỏ (AI) / xanh dương (Bạn) dọc trước tháp vua
+    _fillPaint.color = const Color(0xFFDC2626).withAlpha(115);
+    canvas.drawRect(
+      Rect.fromLTRB(4.8 * sx, 2.35 * sy, 13.2 * sx, 3.25 * sy),
+      _fillPaint,
+    );
+    _fillPaint.color = const Color(0xFF2563EB).withAlpha(115);
+    canvas.drawRect(
+      Rect.fromLTRB(
+        4.8 * sx,
+        (ArenaConstants.height - 3.25) * sy,
+        13.2 * sx,
+        (ArenaConstants.height - 2.35) * sy,
+      ),
+      _fillPaint,
+    );
+
+    // Bệ đá tròn trang trí dưới vị trí các tháp
+    for (final t in engine.towers) {
+      _fillPaint.color = const Color(0xFF94A3B8).withAlpha(90);
+      canvas.drawCircle(
+        Offset(t.x * sx, t.y * sy),
+        t.radius * min(sx, sy) * 1.18,
+        _fillPaint,
+      );
+    }
+
+    // Tường đá bao quanh đấu trường kiểu Clash Royale
     _strokePaint
-      ..color = const Color(0xFF2F5E24)
-      ..strokeWidth = 3.0;
+      ..color = const Color(0xFF64748B)
+      ..strokeWidth = 6.0;
     canvas.drawRect(Offset.zero & size, _strokePaint);
+    _strokePaint
+      ..color = const Color(0xFF1E293B)
+      ..strokeWidth = 2.5;
+    canvas.drawRect(Offset.zero & size, _strokePaint);
+
+    // 4 trụ góc đá nhỏ
+    _fillPaint.color = const Color(0xFFCBD5E1);
+    const corner = 12.0;
+    canvas.drawRect(const Rect.fromLTWH(0, 0, corner, corner), _fillPaint);
+    canvas.drawRect(
+      Rect.fromLTWH(size.width - corner, 0, corner, corner),
+      _fillPaint,
+    );
+    canvas.drawRect(
+      Rect.fromLTWH(0, size.height - corner, corner, corner),
+      _fillPaint,
+    );
+    canvas.drawRect(
+      Rect.fromLTWH(size.width - corner, size.height - corner, corner, corner),
+      _fillPaint,
+    );
   }
 
   void _drawRiverAndBridges(Canvas canvas, Size size, double sx, double sy) {
@@ -167,6 +217,12 @@ class ArenaPainter extends CustomPainter {
         Rect.fromLTWH(rect.right - 4.5, rect.top, 4.5, rect.height),
         _fillPaint,
       );
+      // Đinh tán đồng đầu cầu
+      _fillPaint.color = const Color(0xFFFDE68A);
+      canvas.drawCircle(Offset(rect.left + 2.2, rect.top + 3.0), 1.8, _fillPaint);
+      canvas.drawCircle(Offset(rect.right - 2.2, rect.top + 3.0), 1.8, _fillPaint);
+      canvas.drawCircle(Offset(rect.left + 2.2, rect.bottom - 3.0), 1.8, _fillPaint);
+      canvas.drawCircle(Offset(rect.right - 2.2, rect.bottom - 3.0), 1.8, _fillPaint);
     }
   }
 

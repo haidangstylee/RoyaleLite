@@ -30,6 +30,8 @@ class GameEngine extends ChangeNotifier {
   final void Function(HapticKind kind)? onHaptic;
   final void Function(SfxKind kind, double volume)? onSfx;
   final void Function(CardModel card, bool isPlayer)? onCardDeploySfx;
+  final void Function(UnitModel unit, bool isPlayer, bool isCharged)?
+      onUnitAttackSfx;
   final void Function(EmoteKind kind, bool isPlayer)? onEmoteSfx;
 
   final Random _rng = Random();
@@ -81,6 +83,7 @@ class GameEngine extends ChangeNotifier {
     this.onHaptic,
     this.onSfx,
     this.onCardDeploySfx,
+    this.onUnitAttackSfx,
     this.onEmoteSfx,
   }) {
     playerDeck = DeckManager(playerDeckIds, _rng);
@@ -791,9 +794,10 @@ class GameEngine extends ChangeNotifier {
         if (tower.attackCooldown <= 0.0) {
           tower.attackCooldown = tower.attackInterval;
           tower.recoilTimer = 0.14;
+          // Âm thanh bắn trụ dịu nhỏ hẳn để làm nổi bật âm thanh thẻ bài & chiêu thức
           onSfx?.call(
-            SfxKind.shotCannon,
-            tower.team == Team.player ? 0.34 : 0.24,
+            SfxKind.shotTower,
+            tower.team == Team.player ? 0.11 : 0.08,
           );
           projectiles.add(ProjectileModel(
             uid: _nextUid++,
@@ -1040,13 +1044,7 @@ class GameEngine extends ChangeNotifier {
                                   ? ProjectileKind.fireBreath
                                   : ProjectileKind.magicOrb;
 
-      if (kind == ProjectileKind.arrow ||
-          kind == ProjectileKind.spear ||
-          kind == ProjectileKind.dart) {
-        onSfx?.call(SfxKind.shotArrow, u.team == Team.player ? 0.34 : 0.22);
-      } else {
-        onSfx?.call(SfxKind.shotCannon, u.team == Team.player ? 0.32 : 0.22);
-      }
+      onUnitAttackSfx?.call(u, u.team == Team.player, false);
 
       projectiles.add(ProjectileModel(
         uid: _nextUid++,
@@ -1087,14 +1085,14 @@ class GameEngine extends ChangeNotifier {
     // Battle Ram tự vỡ sau cú húc vào công trình để bung 2 Barbarian
     if (u.unitCode == 'battle_ram' && towerTarget != null) {
       _damageTower(towerTarget, hitDamage);
-      onSfx?.call(SfxKind.hitHeavy, u.team == Team.player ? 0.65 : 0.42);
+      onUnitAttackSfx?.call(u, u.team == Team.player, true);
       u.hp = 0.0;
       u.isDead = true;
       return;
     }
 
     if (u.isSelfSplash) {
-      onSfx?.call(SfxKind.hitHeavy, u.team == Team.player ? 0.48 : 0.32);
+      onUnitAttackSfx?.call(u, u.team == Team.player, wasCharged);
       _addEffect(SpellEffectModel(
         kind: EffectKind.ring,
         x: u.x,
@@ -1124,11 +1122,7 @@ class GameEngine extends ChangeNotifier {
     }
 
     if (unitTarget != null) {
-      final isHeavyHit = hitDamage >= 120.0 || wasCharged;
-      onSfx?.call(
-        isHeavyHit ? SfxKind.hitHeavy : SfxKind.hitMelee,
-        u.team == Team.player ? (isHeavyHit ? 0.50 : 0.32) : 0.22,
-      );
+      onUnitAttackSfx?.call(u, u.team == Team.player, wasCharged);
       _damageUnit(
         unitTarget,
         hitDamage,
@@ -1136,11 +1130,7 @@ class GameEngine extends ChangeNotifier {
         isCrit: wasCharged,
       );
     } else if (towerTarget != null) {
-      final isHeavyHit = hitDamage >= 120.0 || wasCharged;
-      onSfx?.call(
-        isHeavyHit ? SfxKind.hitHeavy : SfxKind.hitMelee,
-        u.team == Team.player ? 0.50 : 0.28,
-      );
+      onUnitAttackSfx?.call(u, u.team == Team.player, wasCharged);
       _damageTower(towerTarget, hitDamage);
     }
   }
