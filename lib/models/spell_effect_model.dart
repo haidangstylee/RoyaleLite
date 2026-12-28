@@ -6,13 +6,21 @@ enum EffectKind {
   ring,
   zapFlash,
   fireExplosion,
+  fireRing,
   arrowsRain,
   spawnPulse,
   deathBoom,
   towerCollapse,
   freezeBlast,
+  frostNova,
   shieldBreak,
   chargeBurst,
+  slashArc,
+  spinSlash,
+  impactStar,
+  rageBurst,
+  poisonCloud,
+  hitSparks,
 }
 
 class SpellEffectModel {
@@ -22,6 +30,7 @@ class SpellEffectModel {
   final double radius;
   final Color color;
   final double duration;
+  final double angle;
   double elapsed;
 
   SpellEffectModel({
@@ -31,6 +40,7 @@ class SpellEffectModel {
     required this.radius,
     required this.color,
     required this.duration,
+    this.angle = 0.0,
   }) : elapsed = 0.0;
 
   double get progress => (elapsed / duration).clamp(0.0, 1.0);

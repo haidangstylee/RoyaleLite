@@ -78,50 +78,66 @@ class SoundManager {
   static const Map<SfxKind, _SfxSpec> _specs = {
     SfxKind.uiSelect: _SfxSpec('ui_select.wav', cooldownMs: 40),
     SfxKind.battleStart: _SfxSpec('battle_start.wav', cooldownMs: 300),
-    SfxKind.deployTank: _SfxSpec('deploy_tank.wav', cooldownMs: 75),
-    SfxKind.deployMelee: _SfxSpec('deploy_melee.wav', cooldownMs: 75),
-    SfxKind.deployRanged: _SfxSpec('deploy_ranged.wav', cooldownMs: 75),
-    SfxKind.deploySwarm: _SfxSpec('deploy_swarm.wav', cooldownMs: 75),
-    SfxKind.deployFlying: _SfxSpec('deploy_flying.wav', cooldownMs: 75),
-    SfxKind.deployPekka: _SfxSpec('deploy_pekka.wav', cooldownMs: 110),
-    SfxKind.hitMelee: _SfxSpec('hit_melee.wav', maxPlayers: 2, cooldownMs: 140),
-    SfxKind.hitHeavy: _SfxSpec('hit_heavy.wav', maxPlayers: 2, cooldownMs: 150),
-    SfxKind.shotArrow: _SfxSpec('shot_arrow.wav', maxPlayers: 2, cooldownMs: 140),
-    SfxKind.shotCannon: _SfxSpec('shot_cannon.wav', cooldownMs: 165),
+    SfxKind.deployTank:
+        _SfxSpec('deploy_tank.wav', maxPlayers: 2, cooldownMs: 65),
+    SfxKind.deployMelee:
+        _SfxSpec('deploy_melee.wav', maxPlayers: 2, cooldownMs: 65),
+    SfxKind.deployRanged:
+        _SfxSpec('deploy_ranged.wav', maxPlayers: 2, cooldownMs: 65),
+    SfxKind.deploySwarm:
+        _SfxSpec('deploy_swarm.wav', maxPlayers: 2, cooldownMs: 65),
+    SfxKind.deployFlying:
+        _SfxSpec('deploy_flying.wav', maxPlayers: 2, cooldownMs: 65),
+    SfxKind.deployPekka:
+        _SfxSpec('deploy_pekka.wav', maxPlayers: 2, cooldownMs: 95),
+    SfxKind.hitMelee: _SfxSpec('hit_melee.wav', maxPlayers: 2, cooldownMs: 120),
+    SfxKind.hitHeavy: _SfxSpec('hit_heavy.wav', maxPlayers: 2, cooldownMs: 130),
+    SfxKind.shotArrow: _SfxSpec('shot_arrow.wav', maxPlayers: 2, cooldownMs: 125),
+    SfxKind.shotCannon:
+        _SfxSpec('shot_cannon.wav', maxPlayers: 2, cooldownMs: 145),
     // Bắn trụ có cooldown dài hơn và âm lượng nền rất nhỏ so với thẻ bài
-    SfxKind.shotTower: _SfxSpec('shot_tower.wav', cooldownMs: 340),
+    SfxKind.shotTower: _SfxSpec('shot_tower.wav', cooldownMs: 360),
     SfxKind.abilityValkyrieSpin:
-        _SfxSpec('ability_valkyrie_spin.wav', cooldownMs: 190),
+        _SfxSpec('ability_valkyrie_spin.wav', maxPlayers: 2, cooldownMs: 165),
     SfxKind.abilityWizardFire:
-        _SfxSpec('ability_wizard_fire.wav', cooldownMs: 190),
+        _SfxSpec('ability_wizard_fire.wav', maxPlayers: 2, cooldownMs: 165),
     SfxKind.abilityIceShard:
-        _SfxSpec('ability_ice_shard.wav', cooldownMs: 180),
+        _SfxSpec('ability_ice_shard.wav', maxPlayers: 2, cooldownMs: 160),
     SfxKind.abilityDragonBreath:
-        _SfxSpec('ability_dragon_breath.wav', cooldownMs: 210),
+        _SfxSpec('ability_dragon_breath.wav', maxPlayers: 2, cooldownMs: 185),
     SfxKind.abilityBombBoom:
-        _SfxSpec('ability_bomb_boom.wav', cooldownMs: 190),
+        _SfxSpec('ability_bomb_boom.wav', maxPlayers: 2, cooldownMs: 165),
     SfxKind.abilityPekkaSlash:
-        _SfxSpec('ability_pekka_slash.wav', cooldownMs: 200),
-    SfxKind.abilityDartZip: _SfxSpec('ability_dart_zip.wav', cooldownMs: 130),
+        _SfxSpec('ability_pekka_slash.wav', maxPlayers: 2, cooldownMs: 175),
+    SfxKind.abilityDartZip:
+        _SfxSpec('ability_dart_zip.wav', maxPlayers: 2, cooldownMs: 115),
     SfxKind.abilityPrinceLance:
-        _SfxSpec('ability_prince_lance.wav', cooldownMs: 180),
+        _SfxSpec('ability_prince_lance.wav', maxPlayers: 2, cooldownMs: 160),
     SfxKind.abilityGiantPunch:
-        _SfxSpec('ability_giant_punch.wav', cooldownMs: 190),
-    SfxKind.abilityHogHam: _SfxSpec('ability_hog_ham.wav', cooldownMs: 180),
+        _SfxSpec('ability_giant_punch.wav', maxPlayers: 2, cooldownMs: 170),
+    SfxKind.abilityHogHam:
+        _SfxSpec('ability_hog_ham.wav', maxPlayers: 2, cooldownMs: 160),
     SfxKind.abilityRoyalCannon:
-        _SfxSpec('ability_royal_cannon.wav', cooldownMs: 210),
+        _SfxSpec('ability_royal_cannon.wav', maxPlayers: 2, cooldownMs: 185),
     SfxKind.abilitySwarmBite:
-        _SfxSpec('ability_swarm_bite.wav', cooldownMs: 150),
+        _SfxSpec('ability_swarm_bite.wav', maxPlayers: 2, cooldownMs: 135),
     SfxKind.abilityMegaClaw:
-        _SfxSpec('ability_mega_claw.wav', cooldownMs: 180),
-    SfxKind.chargeDash: _SfxSpec('charge_dash.wav', cooldownMs: 140),
-    SfxKind.shieldBreak: _SfxSpec('shield_break.wav', cooldownMs: 120),
-    SfxKind.spellArrows: _SfxSpec('spell_arrows.wav', cooldownMs: 120),
-    SfxKind.spellFireball: _SfxSpec('spell_fireball.wav', cooldownMs: 120),
-    SfxKind.spellZap: _SfxSpec('spell_zap.wav', cooldownMs: 100),
-    SfxKind.spellFreeze: _SfxSpec('spell_freeze.wav', cooldownMs: 160),
-    SfxKind.spellRage: _SfxSpec('spell_rage.wav', cooldownMs: 160),
-    SfxKind.spellPoison: _SfxSpec('spell_poison.wav', cooldownMs: 160),
+        _SfxSpec('ability_mega_claw.wav', maxPlayers: 2, cooldownMs: 160),
+    SfxKind.chargeDash:
+        _SfxSpec('charge_dash.wav', maxPlayers: 2, cooldownMs: 120),
+    SfxKind.shieldBreak:
+        _SfxSpec('shield_break.wav', maxPlayers: 2, cooldownMs: 110),
+    SfxKind.spellArrows:
+        _SfxSpec('spell_arrows.wav', maxPlayers: 2, cooldownMs: 100),
+    SfxKind.spellFireball:
+        _SfxSpec('spell_fireball.wav', maxPlayers: 2, cooldownMs: 100),
+    SfxKind.spellZap: _SfxSpec('spell_zap.wav', maxPlayers: 2, cooldownMs: 90),
+    SfxKind.spellFreeze:
+        _SfxSpec('spell_freeze.wav', maxPlayers: 2, cooldownMs: 135),
+    SfxKind.spellRage:
+        _SfxSpec('spell_rage.wav', maxPlayers: 2, cooldownMs: 135),
+    SfxKind.spellPoison:
+        _SfxSpec('spell_poison.wav', maxPlayers: 2, cooldownMs: 135),
     SfxKind.towerDown: _SfxSpec('tower_down.wav', cooldownMs: 250),
     SfxKind.fanfareAlert: _SfxSpec('fanfare_alert.wav', cooldownMs: 250),
     SfxKind.matchWin: _SfxSpec('match_win.wav', cooldownMs: 350),
@@ -324,7 +340,7 @@ class SoundManager {
   }
 
   void playDeployForCard(CardModel card, {required bool isPlayer}) {
-    final vol = isPlayer ? 0.96 : 0.60;
+    final vol = isPlayer ? 1.0 : 0.72;
     if (card.id == 'pekka' ||
         card.id == 'royal_giant' ||
         card.id == 'mini_golem') {
@@ -332,7 +348,15 @@ class SoundManager {
       return;
     }
     if (card.id == 'ice_golem' || card.id == 'ice_wizard') {
-      play(SfxKind.spellFreeze, volume: vol * 0.65);
+      play(SfxKind.spellFreeze, volume: vol * 0.78);
+      return;
+    }
+    if (card.id == 'wizard' || card.id == 'baby_dragon') {
+      play(SfxKind.abilityWizardFire, volume: vol * 0.85);
+      return;
+    }
+    if (card.id == 'prince' || card.id == 'dark_prince') {
+      play(SfxKind.chargeDash, volume: vol * 0.80);
       return;
     }
     switch (card.category) {
@@ -362,73 +386,73 @@ class SoundManager {
     required bool isPlayer,
     required bool isCharged,
   }) {
-    final scale = isPlayer ? 1.0 : 0.62;
+    final scale = isPlayer ? 1.0 : 0.70;
     if (isCharged) {
-      play(SfxKind.abilityPrinceLance, volume: 0.92 * scale);
+      play(SfxKind.abilityPrinceLance, volume: 1.0 * scale);
       return;
     }
     switch (u.unitCode) {
       case 'valkyrie':
       case 'dark_prince':
-        play(SfxKind.abilityValkyrieSpin, volume: 0.72 * scale);
+        play(SfxKind.abilityValkyrieSpin, volume: 0.88 * scale);
         break;
       case 'wizard':
-        play(SfxKind.abilityWizardFire, volume: 0.68 * scale);
+        play(SfxKind.abilityWizardFire, volume: 0.86 * scale);
         break;
       case 'ice_wizard':
-        play(SfxKind.abilityIceShard, volume: 0.66 * scale);
+        play(SfxKind.abilityIceShard, volume: 0.84 * scale);
         break;
       case 'baby_dragon':
-        play(SfxKind.abilityDragonBreath, volume: 0.66 * scale);
+        play(SfxKind.abilityDragonBreath, volume: 0.84 * scale);
         break;
       case 'bomber':
       case 'balloon':
-        play(SfxKind.abilityBombBoom, volume: 0.74 * scale);
+        play(SfxKind.abilityBombBoom, volume: 0.90 * scale);
         break;
       case 'pekka':
       case 'mini_pekka':
-        play(SfxKind.abilityPekkaSlash, volume: 0.80 * scale);
+        play(SfxKind.abilityPekkaSlash, volume: 0.95 * scale);
         break;
       case 'dart_goblin':
-        play(SfxKind.abilityDartZip, volume: 0.58 * scale);
+        play(SfxKind.abilityDartZip, volume: 0.72 * scale);
         break;
       case 'prince':
       case 'battle_ram':
-        play(SfxKind.abilityPrinceLance, volume: 0.70 * scale);
+        play(SfxKind.abilityPrinceLance, volume: 0.86 * scale);
         break;
       case 'giant':
       case 'mini_golem':
       case 'ice_golem':
-        play(SfxKind.abilityGiantPunch, volume: 0.68 * scale);
+        play(SfxKind.abilityGiantPunch, volume: 0.84 * scale);
         break;
       case 'hog_rider':
-        play(SfxKind.abilityHogHam, volume: 0.72 * scale);
+        play(SfxKind.abilityHogHam, volume: 0.88 * scale);
         break;
       case 'royal_giant':
-        play(SfxKind.abilityRoyalCannon, volume: 0.78 * scale);
+        play(SfxKind.abilityRoyalCannon, volume: 0.92 * scale);
         break;
       case 'mega_minion':
-        play(SfxKind.abilityMegaClaw, volume: 0.66 * scale);
+        play(SfxKind.abilityMegaClaw, volume: 0.80 * scale);
         break;
       case 'skeleton':
       case 'bat':
       case 'goblin_stab':
-        play(SfxKind.abilitySwarmBite, volume: 0.42 * scale);
+        play(SfxKind.abilitySwarmBite, volume: 0.56 * scale);
         break;
       case 'archer':
       case 'goblin_spear':
-        play(SfxKind.shotArrow, volume: 0.48 * scale);
+        play(SfxKind.shotArrow, volume: 0.62 * scale);
         break;
       case 'musketeer':
-        play(SfxKind.shotCannon, volume: 0.56 * scale);
+        play(SfxKind.shotCannon, volume: 0.72 * scale);
         break;
       case 'minion':
-        play(SfxKind.abilityMegaClaw, volume: 0.40 * scale);
+        play(SfxKind.abilityMegaClaw, volume: 0.54 * scale);
         break;
       default:
         play(
           u.damage >= 120 ? SfxKind.hitHeavy : SfxKind.hitMelee,
-          volume: 0.52 * scale,
+          volume: 0.68 * scale,
         );
     }
   }

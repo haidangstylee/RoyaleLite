@@ -1173,96 +1173,257 @@ class ArenaPainter extends CustomPainter {
     for (final p in engine.projectiles) {
       final px = p.x * sx;
       final py = p.y * sy;
+      final angle = atan2(p.targetY - p.startY, p.targetX - p.startX);
+      final dx = cos(angle);
+      final dy = sin(angle);
 
       if (p.isSpell) {
+        final targetOff = Offset(p.targetX * sx, p.targetY * sy);
+        final sr = p.splashRadius * unitScale;
         if (p.kind == ProjectileKind.spellFireball) {
+          _fillPaint.color = const Color(0xFFF97316).withAlpha(42);
+          canvas.drawCircle(targetOff, sr, _fillPaint);
           _strokePaint
-            ..color = const Color(0xFFF97316).withAlpha(135)
-            ..strokeWidth = 1.6;
-          canvas.drawCircle(
-            Offset(p.targetX * sx, p.targetY * sy),
-            p.splashRadius * unitScale,
-            _strokePaint,
-          );
-          final arc = sin(p.progress * pi) * unitScale * 2.8;
-          _fillPaint.color = const Color(0xFFDC2626);
-          canvas.drawCircle(Offset(px, py - arc), unitScale * 0.62, _fillPaint);
-          _fillPaint.color = const Color(0xFFFDE047);
-          canvas.drawCircle(Offset(px, py - arc), unitScale * 0.34, _fillPaint);
-        } else if (p.kind == ProjectileKind.spellArrows) {
+            ..color = const Color(0xFFF97316).withAlpha(190)
+            ..strokeWidth = 2.0;
+          canvas.drawCircle(targetOff, sr, _strokePaint);
           _strokePaint
-            ..color = const Color(0xFFE0F2FE).withAlpha(130)
+            ..color = const Color(0xFFFDE047).withAlpha(170)
             ..strokeWidth = 1.6;
-          canvas.drawCircle(
-            Offset(p.targetX * sx, p.targetY * sy),
-            p.splashRadius * unitScale,
-            _strokePaint,
-          );
+          canvas.drawCircle(targetOff, sr * (1.0 - p.progress * 0.65), _strokePaint);
+
           final arc = sin(p.progress * pi) * unitScale * 3.0;
-          _fillPaint.color = const Color(0xFFE0F2FE);
+          // Đuôi sao chổi lửa 4 lớp
+          for (var i = 3; i >= 1; i--) {
+            final tp = (p.progress - i * 0.06).clamp(0.0, 1.0);
+            final tx = (p.startX + (p.targetX - p.startX) * tp) * sx;
+            final ty = (p.startY + (p.targetY - p.startY) * tp) * sy -
+                sin(tp * pi) * unitScale * 3.0;
+            _fillPaint.color =
+                const Color(0xFFF97316).withAlpha((185 - i * 42).clamp(30, 200));
+            canvas.drawCircle(
+              Offset(tx, ty),
+              unitScale * (0.58 - i * 0.11),
+              _fillPaint,
+            );
+          }
+          _fillPaint.color = const Color(0xFFDC2626);
+          canvas.drawCircle(Offset(px, py - arc), unitScale * 0.72, _fillPaint);
+          _fillPaint.color = const Color(0xFFF97316);
+          canvas.drawCircle(Offset(px, py - arc), unitScale * 0.50, _fillPaint);
+          _fillPaint.color = const Color(0xFFFEF9C3);
           canvas.drawCircle(Offset(px, py - arc), unitScale * 0.28, _fillPaint);
+        } else if (p.kind == ProjectileKind.spellArrows) {
+          _fillPaint.color = const Color(0xFF38BDF8).withAlpha(32);
+          canvas.drawCircle(targetOff, sr, _fillPaint);
+          _strokePaint
+            ..color = const Color(0xFFE0F2FE).withAlpha(175)
+            ..strokeWidth = 1.8;
+          canvas.drawCircle(targetOff, sr, _strokePaint);
+          final arc = sin(p.progress * pi) * unitScale * 3.3;
+          _strokePaint
+            ..color = const Color(0xFFF8FAFC)
+            ..strokeWidth = 2.0;
+          for (var i = 0; i < 8; i++) {
+            final ox = (i - 3.5) * unitScale * 0.26;
+            final oy = ((i % 3) - 1) * unitScale * 0.22;
+            final ax = px + ox;
+            final ay = py - arc + oy;
+            canvas.drawLine(
+              Offset(ax - dx * 9, ay - dy * 9 - 4),
+              Offset(ax + dx * 6, ay + dy * 6),
+              _strokePaint,
+            );
+          }
+        } else if (p.kind == ProjectileKind.spellFreeze) {
+          _fillPaint.color = const Color(0xFF7DD3FC).withAlpha(55);
+          canvas.drawCircle(targetOff, sr * (0.4 + 0.6 * p.progress), _fillPaint);
+          _strokePaint
+            ..color = const Color(0xFFE0F2FE).withAlpha(220)
+            ..strokeWidth = 2.4;
+          canvas.drawCircle(targetOff, sr, _strokePaint);
+          for (var i = 0; i < 6; i++) {
+            final a = i * (pi / 3) + p.progress * 0.8;
+            canvas.drawLine(
+              targetOff,
+              Offset(
+                targetOff.dx + cos(a) * sr * 0.85,
+                targetOff.dy + sin(a) * sr * 0.85,
+              ),
+              _strokePaint,
+            );
+          }
+        } else if (p.kind == ProjectileKind.spellRage) {
+          _fillPaint.color = const Color(0xFFD946EF).withAlpha(48);
+          canvas.drawCircle(targetOff, sr, _fillPaint);
+          _strokePaint
+            ..color = const Color(0xFFF0ABFC).withAlpha(215)
+            ..strokeWidth = 2.4;
+          canvas.drawArc(
+            Rect.fromCircle(center: targetOff, radius: sr * 0.88),
+            p.progress * 6.0,
+            pi * 1.35,
+            false,
+            _strokePaint,
+          );
+          _strokePaint.color = const Color(0xFFFDE047).withAlpha(190);
+          canvas.drawArc(
+            Rect.fromCircle(center: targetOff, radius: sr * 0.56),
+            -p.progress * 7.0,
+            pi * 1.15,
+            false,
+            _strokePaint,
+          );
+        } else if (p.kind == ProjectileKind.spellPoison) {
+          _fillPaint.color = const Color(0xFF10B981).withAlpha(42);
+          canvas.drawCircle(targetOff, sr, _fillPaint);
+          _strokePaint
+            ..color = const Color(0xFFA855F7).withAlpha(200)
+            ..strokeWidth = 2.2;
+          canvas.drawCircle(targetOff, sr, _strokePaint);
         } else {
+          // Zap charging lightning streak
+          _strokePaint
+            ..color = const Color(0xFF38BDF8).withAlpha(220)
+            ..strokeWidth = 5.2
+            ..strokeCap = StrokeCap.round;
+          final bolt = Path()
+            ..moveTo(targetOff.dx - 10, targetOff.dy - sr * 2.2)
+            ..lineTo(targetOff.dx + 8, targetOff.dy - sr * 1.2)
+            ..lineTo(targetOff.dx - 6, targetOff.dy - sr * 0.7)
+            ..lineTo(targetOff.dx, targetOff.dy);
+          canvas.drawPath(bolt, _strokePaint);
           _strokePaint
             ..color = const Color(0xFFFEF08A)
-            ..strokeWidth = 3.0;
-          canvas.drawLine(
-            Offset(p.targetX * sx - 4, (p.targetY - 3.0) * sy),
-            Offset(p.targetX * sx, p.targetY * sy),
-            _strokePaint,
-          );
+            ..strokeWidth = 2.4;
+          canvas.drawPath(bolt, _strokePaint);
         }
         continue;
       }
 
       switch (p.kind) {
         case ProjectileKind.towerShot:
-        case ProjectileKind.cannonBall:
           _fillPaint.color = const Color(0xFF0F172A);
+          canvas.drawCircle(Offset(px, py), unitScale * 0.25, _fillPaint);
+          _fillPaint.color = p.color;
+          canvas.drawCircle(Offset(px, py), unitScale * 0.13, _fillPaint);
+          break;
+        case ProjectileKind.cannonBall:
+          // Đuôi khói đại bác Royal Giant
+          _fillPaint.color = const Color(0xFFCBD5E1).withAlpha(110);
           canvas.drawCircle(
-            Offset(px, py),
-            unitScale * (p.kind == ProjectileKind.cannonBall ? 0.36 : 0.26),
+            Offset(px - dx * 9, py - dy * 9),
+            unitScale * 0.28,
             _fillPaint,
           );
-          _fillPaint.color = p.color;
+          _fillPaint.color = const Color(0xFF94A3B8).withAlpha(75);
           canvas.drawCircle(
-            Offset(px, py),
-            unitScale * (p.kind == ProjectileKind.cannonBall ? 0.18 : 0.14),
+            Offset(px - dx * 16, py - dy * 16),
+            unitScale * 0.22,
+            _fillPaint,
+          );
+          _fillPaint.color = const Color(0xFF0F172A);
+          canvas.drawCircle(Offset(px, py), unitScale * 0.42, _fillPaint);
+          _fillPaint.color = const Color(0xFFFDE047).withAlpha(190);
+          canvas.drawCircle(
+            Offset(px + 2, py - 2),
+            unitScale * 0.14,
             _fillPaint,
           );
           break;
         case ProjectileKind.bomb:
-          _fillPaint.color = const Color(0xFF1E293B);
-          canvas.drawCircle(Offset(px, py), unitScale * 0.32, _fillPaint);
+          _fillPaint.color = const Color(0xFF0F172A);
+          canvas.drawCircle(Offset(px, py), unitScale * 0.36, _fillPaint);
+          _strokePaint
+            ..color = const Color(0xFFFDE047)
+            ..strokeWidth = 1.8;
+          canvas.drawLine(
+            Offset(px + 2, py - 4),
+            Offset(px + 6, py - 9),
+            _strokePaint,
+          );
           _fillPaint.color = const Color(0xFFF97316);
-          canvas.drawCircle(Offset(px + 2, py - 4), unitScale * 0.14, _fillPaint);
+          canvas.drawCircle(Offset(px + 6, py - 9), unitScale * 0.20, _fillPaint);
+          _fillPaint.color = const Color(0xFFFEF9C3);
+          canvas.drawCircle(Offset(px + 6, py - 9), unitScale * 0.10, _fillPaint);
           break;
         case ProjectileKind.iceShard:
+          for (var i = 1; i <= 2; i++) {
+            _fillPaint.color = const Color(0xFF7DD3FC).withAlpha(140 - i * 45);
+            canvas.drawCircle(
+              Offset(px - dx * i * 7, py - dy * i * 7),
+              unitScale * (0.24 - i * 0.05),
+              _fillPaint,
+            );
+          }
+          final shard = Path()
+            ..moveTo(px + dx * 8, py + dy * 8)
+            ..lineTo(px - dy * 4.5, py + dx * 4.5)
+            ..lineTo(px - dx * 8, py - dy * 8)
+            ..lineTo(px + dy * 4.5, py - dx * 4.5)
+            ..close();
           _fillPaint.color = const Color(0xFF38BDF8);
-          canvas.drawCircle(Offset(px, py), unitScale * 0.28, _fillPaint);
+          canvas.drawPath(shard, _fillPaint);
           _fillPaint.color = const Color(0xFFE0F2FE);
-          canvas.drawCircle(Offset(px, py), unitScale * 0.15, _fillPaint);
+          canvas.drawCircle(Offset(px, py), unitScale * 0.14, _fillPaint);
           break;
         case ProjectileKind.fireBreath:
-          _fillPaint.color = const Color(0xFFF97316);
-          canvas.drawCircle(Offset(px, py), unitScale * 0.32, _fillPaint);
-          _fillPaint.color = const Color(0xFFFEF08A);
-          canvas.drawCircle(Offset(px, py), unitScale * 0.16, _fillPaint);
+          for (var i = 1; i <= 3; i++) {
+            _fillPaint.color =
+                const Color(0xFFF97316).withAlpha((165 - i * 42).clamp(25, 180));
+            canvas.drawCircle(
+              Offset(px - dx * i * 6.5, py - dy * i * 6.5),
+              unitScale * (0.34 - i * 0.07),
+              _fillPaint,
+            );
+          }
+          _fillPaint.color = const Color(0xFFEA580C);
+          canvas.drawCircle(Offset(px, py), unitScale * 0.40, _fillPaint);
+          _fillPaint.color = const Color(0xFFFDE047);
+          canvas.drawCircle(Offset(px, py), unitScale * 0.22, _fillPaint);
           break;
         case ProjectileKind.magicOrb:
+          for (var i = 1; i <= 2; i++) {
+            _fillPaint.color = p.color.withAlpha(140 - i * 45);
+            canvas.drawCircle(
+              Offset(px - dx * i * 6.5, py - dy * i * 6.5),
+              unitScale * (0.28 - i * 0.06),
+              _fillPaint,
+            );
+          }
           _fillPaint.color = p.color;
-          canvas.drawCircle(Offset(px, py), unitScale * 0.24, _fillPaint);
+          canvas.drawCircle(Offset(px, py), unitScale * 0.34, _fillPaint);
+          _fillPaint.color = const Color(0xFFFEF9C3);
+          canvas.drawCircle(Offset(px, py), unitScale * 0.16, _fillPaint);
           break;
         default:
-          final angle = atan2(p.targetY - p.startY, p.targetX - p.startX);
+          // Arrow / Spear / Dart có vệt tốc độ
+          _strokePaint
+            ..color = (p.kind == ProjectileKind.dart
+                    ? const Color(0xFFFDE047)
+                    : const Color(0xFFBAE6FD))
+                .withAlpha(145)
+            ..strokeWidth = p.kind == ProjectileKind.dart ? 2.0 : 1.6;
+          canvas.drawLine(
+            Offset(px - dx * 15, py - dy * 15),
+            Offset(px - dx * 4, py - dy * 4),
+            _strokePaint,
+          );
           _strokePaint
             ..color = p.kind == ProjectileKind.dart
                 ? const Color(0xFFFDE047)
                 : const Color(0xFFF8FAFC)
-            ..strokeWidth = p.kind == ProjectileKind.dart ? 2.4 : 2.0;
+            ..strokeWidth = p.kind == ProjectileKind.dart ? 2.6 : 2.2;
           canvas.drawLine(
-            Offset(px - cos(angle) * 6, py - sin(angle) * 6),
-            Offset(px + cos(angle) * 6, py + sin(angle) * 6),
+            Offset(px - dx * 7, py - dy * 7),
+            Offset(px + dx * 7, py + dy * 7),
             _strokePaint,
+          );
+          _fillPaint.color = Colors.white;
+          canvas.drawCircle(
+            Offset(px + dx * 7, py + dy * 7),
+            1.8,
+            _fillPaint,
           );
       }
     }
@@ -1272,71 +1433,319 @@ class ArenaPainter extends CustomPainter {
     for (final e in engine.effects) {
       final t = e.progress;
       final inv = 1.0 - t;
-      final alpha = (inv * 210).round().clamp(0, 255);
+      final alpha = (inv * 235).round().clamp(0, 255);
       final center = Offset(e.x * sx, e.y * sy);
       final r = e.radius * unitScale;
 
       switch (e.kind) {
         case EffectKind.ring:
-        case EffectKind.spawnPulse:
-        case EffectKind.shieldBreak:
-        case EffectKind.chargeBurst:
           _strokePaint
             ..color = e.color.withAlpha(alpha)
-            ..strokeWidth =
-                (e.kind == EffectKind.shieldBreak ? 3.2 : 2.4) * inv + 0.8;
+            ..strokeWidth = 3.2 * inv + 1.0;
+          canvas.drawCircle(center, r * (0.30 + 0.70 * t), _strokePaint);
+          _strokePaint
+            ..color = Colors.white.withAlpha((inv * 155).round())
+            ..strokeWidth = 1.4;
+          canvas.drawCircle(center, r * (0.20 + 0.58 * t), _strokePaint);
+          break;
+
+        case EffectKind.spawnPulse:
+          _strokePaint
+            ..color = e.color.withAlpha(alpha)
+            ..strokeWidth = 3.4 * inv + 1.0;
+          canvas.drawCircle(center, r * (0.28 + 0.72 * t), _strokePaint);
+          _strokePaint
+            ..color = const Color(0xFFFDE047).withAlpha((inv * 190).round())
+            ..strokeWidth = 2.0 * inv + 0.6;
+          canvas.drawCircle(center, r * (0.12 + 0.90 * t), _strokePaint);
+          break;
+
+        case EffectKind.shieldBreak:
+          _strokePaint
+            ..color = const Color(0xFFF8FAFC).withAlpha(alpha)
+            ..strokeWidth = 3.6 * inv + 1.0;
           canvas.drawCircle(center, r * (0.35 + 0.65 * t), _strokePaint);
+          for (var i = 0; i < 6; i++) {
+            final a = i * (pi / 3) + 0.25;
+            final p1 = Offset(
+              center.dx + cos(a) * r * (0.28 + 0.35 * t),
+              center.dy + sin(a) * r * (0.28 + 0.35 * t),
+            );
+            final p2 = Offset(
+              center.dx + cos(a) * r * (0.55 + 0.55 * t),
+              center.dy + sin(a) * r * (0.55 + 0.55 * t),
+            );
+            canvas.drawLine(p1, p2, _strokePaint);
+          }
+          break;
+
+        case EffectKind.chargeBurst:
+          _strokePaint
+            ..color = const Color(0xFFFDE047).withAlpha(alpha)
+            ..strokeWidth = 3.4 * inv + 1.0;
+          canvas.drawCircle(center, r * (0.35 + 0.65 * t), _strokePaint);
+          for (var i = 0; i < 8; i++) {
+            final a = i * (pi / 4);
+            canvas.drawLine(
+              Offset(
+                center.dx + cos(a) * r * 0.25,
+                center.dy + sin(a) * r * 0.25,
+              ),
+              Offset(
+                center.dx + cos(a) * r * (0.65 + 0.45 * t),
+                center.dy + sin(a) * r * (0.65 + 0.45 * t),
+              ),
+              _strokePaint,
+            );
+          }
+          break;
+
+        case EffectKind.slashArc:
+          final sweep = 1.65;
+          final arcRect = Rect.fromCircle(
+            center: center,
+            radius: r * (0.72 + 0.30 * t),
+          );
+          _strokePaint
+            ..color = e.color.withAlpha(alpha)
+            ..strokeWidth = (6.2 * inv + 1.8)
+            ..strokeCap = StrokeCap.round;
+          canvas.drawArc(
+            arcRect,
+            e.angle - sweep * 0.5 + t * 0.25,
+            sweep,
+            false,
+            _strokePaint,
+          );
+          _strokePaint
+            ..color = Colors.white.withAlpha((inv * 230).round())
+            ..strokeWidth = 2.6 * inv + 0.8;
+          canvas.drawArc(
+            arcRect,
+            e.angle - sweep * 0.36 + t * 0.25,
+            sweep * 0.72,
+            false,
+            _strokePaint,
+          );
+          break;
+
+        case EffectKind.spinSlash:
+          final rot = t * pi * 2.2;
+          final arcRect = Rect.fromCircle(center: center, radius: r * 0.88);
+          _fillPaint.color = e.color.withAlpha((inv * 72).round());
+          canvas.drawCircle(center, r * 0.92, _fillPaint);
+          _strokePaint
+            ..color = e.color.withAlpha(alpha)
+            ..strokeWidth = 5.4 * inv + 1.4
+            ..strokeCap = StrokeCap.round;
+          canvas.drawArc(arcRect, rot, pi * 0.78, false, _strokePaint);
+          canvas.drawArc(arcRect, rot + pi, pi * 0.78, false, _strokePaint);
+          _strokePaint
+            ..color = const Color(0xFFFEF9C3).withAlpha((inv * 220).round())
+            ..strokeWidth = 2.2 * inv + 0.6;
+          canvas.drawArc(arcRect, rot + 0.12, pi * 0.55, false, _strokePaint);
+          canvas.drawArc(
+            arcRect,
+            rot + pi + 0.12,
+            pi * 0.55,
+            false,
+            _strokePaint,
+          );
+          break;
+
+        case EffectKind.impactStar:
+          _fillPaint.color =
+              const Color(0xFFFEF9C3).withAlpha((inv * 210).round());
+          canvas.drawCircle(center, r * 0.35 * inv + 2.0, _fillPaint);
+          _strokePaint
+            ..color = e.color.withAlpha(alpha)
+            ..strokeWidth = 3.0 * inv + 0.8
+            ..strokeCap = StrokeCap.round;
+          for (var i = 0; i < 8; i++) {
+            final a = i * (pi / 4) + 0.18;
+            final outer = r * (0.45 + 0.62 * t);
+            canvas.drawLine(
+              Offset(
+                center.dx + cos(a) * r * 0.18,
+                center.dy + sin(a) * r * 0.18,
+              ),
+              Offset(center.dx + cos(a) * outer, center.dy + sin(a) * outer),
+              _strokePaint,
+            );
+          }
+          break;
+
+        case EffectKind.hitSparks:
+          _strokePaint
+            ..color = e.color.withAlpha(alpha)
+            ..strokeWidth = 2.2 * inv + 0.6
+            ..strokeCap = StrokeCap.round;
+          for (var i = 0; i < 5; i++) {
+            final a = e.angle + (i - 2) * 0.42;
+            final dist1 = r * (0.20 + 0.40 * t);
+            final dist2 = r * (0.55 + 0.65 * t);
+            canvas.drawLine(
+              Offset(center.dx + cos(a) * dist1, center.dy + sin(a) * dist1),
+              Offset(center.dx + cos(a) * dist2, center.dy + sin(a) * dist2),
+              _strokePaint,
+            );
+          }
+          break;
+
+        case EffectKind.rageBurst:
+          _fillPaint.color =
+              const Color(0xFFD946EF).withAlpha((inv * 95).round());
+          canvas.drawCircle(center, r * (0.45 + 0.55 * t), _fillPaint);
+          _strokePaint
+            ..color = const Color(0xFFF0ABFC).withAlpha(alpha)
+            ..strokeWidth = 3.6 * inv + 1.0;
+          canvas.drawCircle(center, r * (0.35 + 0.65 * t), _strokePaint);
+          _strokePaint
+            ..color = const Color(0xFFFDE047).withAlpha((inv * 220).round())
+            ..strokeWidth = 2.2 * inv + 0.6;
+          canvas.drawArc(
+            Rect.fromCircle(center: center, radius: r * 0.72),
+            t * 5.0,
+            pi * 1.3,
+            false,
+            _strokePaint,
+          );
+          break;
+
+        case EffectKind.poisonCloud:
+          _fillPaint.color =
+              const Color(0xFF10B981).withAlpha((inv * 115).round());
+          canvas.drawCircle(center, r * (0.45 + 0.55 * t), _fillPaint);
+          _fillPaint.color =
+              const Color(0xFFA855F7).withAlpha((inv * 90).round());
+          canvas.drawCircle(center, r * (0.3 + 0.45 * t), _fillPaint);
+          _strokePaint
+            ..color = const Color(0xFF6EE7B7).withAlpha(alpha)
+            ..strokeWidth = 2.6 * inv + 0.8;
+          canvas.drawCircle(center, r * (0.5 + 0.5 * t), _strokePaint);
           break;
 
         case EffectKind.freezeBlast:
+        case EffectKind.frostNova:
           _fillPaint.color =
-              const Color(0xFF7DD3FC).withAlpha((inv * 125).round());
-          canvas.drawCircle(center, r * (0.55 + 0.45 * t), _fillPaint);
+              const Color(0xFF7DD3FC).withAlpha((inv * 145).round());
+          canvas.drawCircle(center, r * (0.45 + 0.55 * t), _fillPaint);
           _strokePaint
             ..color = const Color(0xFFE0F2FE).withAlpha(alpha)
-            ..strokeWidth = 2.6;
-          canvas.drawCircle(center, r * (0.55 + 0.45 * t), _strokePaint);
+            ..strokeWidth = 2.8 * inv + 1.0;
+          canvas.drawCircle(center, r * (0.50 + 0.50 * t), _strokePaint);
+          for (var i = 0; i < 6; i++) {
+            final a = i * (pi / 3) + 0.2 * t;
+            final len = r * (0.48 + 0.56 * t);
+            final tx = center.dx + cos(a) * len;
+            final ty = center.dy + sin(a) * len;
+            canvas.drawLine(center, Offset(tx, ty), _strokePaint);
+            // Nhánh bông tuyết chữ V
+            canvas.drawLine(
+              Offset(center.dx + cos(a) * len * 0.65,
+                  center.dy + sin(a) * len * 0.65),
+              Offset(center.dx + cos(a + 0.42) * len * 0.86,
+                  center.dy + sin(a + 0.42) * len * 0.86),
+              _strokePaint,
+            );
+            canvas.drawLine(
+              Offset(center.dx + cos(a) * len * 0.65,
+                  center.dy + sin(a) * len * 0.65),
+              Offset(center.dx + cos(a - 0.42) * len * 0.86,
+                  center.dy + sin(a - 0.42) * len * 0.86),
+              _strokePaint,
+            );
+          }
           break;
 
         case EffectKind.zapFlash:
           _fillPaint.color =
-              const Color(0xFF38BDF8).withAlpha((inv * 120).round());
+              const Color(0xFF38BDF8).withAlpha((inv * 145).round());
           canvas.drawCircle(center, r, _fillPaint);
           _strokePaint
-            ..color = const Color(0xFFFEF08A).withAlpha(alpha)
-            ..strokeWidth = 2.8;
-          canvas.drawCircle(center, r * (0.5 + 0.5 * t), _strokePaint);
-          final bolt = Path()
-            ..moveTo(center.dx - r * 0.15, center.dy - r * 1.4)
-            ..lineTo(center.dx + r * 0.18, center.dy - r * 0.5)
-            ..lineTo(center.dx - r * 0.12, center.dy - r * 0.35)
-            ..lineTo(center.dx + r * 0.10, center.dy + r * 0.1);
-          canvas.drawPath(bolt, _strokePaint);
+            ..color = const Color(0xFF7DD3FC).withAlpha(alpha)
+            ..strokeWidth = 4.8 * inv + 1.2;
+          canvas.drawCircle(center, r * (0.45 + 0.55 * t), _strokePaint);
+          final boltMain = Path()
+            ..moveTo(center.dx - r * 0.22, center.dy - r * 1.65)
+            ..lineTo(center.dx + r * 0.22, center.dy - r * 0.72)
+            ..lineTo(center.dx - r * 0.14, center.dy - r * 0.50)
+            ..lineTo(center.dx + r * 0.18, center.dy + r * 0.12);
+          final boltBranch = Path()
+            ..moveTo(center.dx + r * 0.18, center.dy - r * 0.70)
+            ..lineTo(center.dx + r * 0.58, center.dy - r * 0.24)
+            ..moveTo(center.dx - r * 0.14, center.dy - r * 0.48)
+            ..lineTo(center.dx - r * 0.56, center.dy - r * 0.08);
+          _strokePaint
+            ..color = const Color(0xFF38BDF8).withAlpha(alpha)
+            ..strokeWidth = 5.4 * inv + 1.4;
+          canvas.drawPath(boltMain, _strokePaint);
+          canvas.drawPath(boltBranch, _strokePaint);
+          _strokePaint
+            ..color = const Color(0xFFFEF9C3).withAlpha(alpha)
+            ..strokeWidth = 2.4 * inv + 0.8;
+          canvas.drawPath(boltMain, _strokePaint);
+          canvas.drawPath(boltBranch, _strokePaint);
+          break;
+
+        case EffectKind.fireRing:
+          _strokePaint
+            ..color = e.color.withAlpha(alpha)
+            ..strokeWidth = 4.2 * inv + 1.0;
+          canvas.drawCircle(center, r * (0.35 + 0.65 * t), _strokePaint);
+          _fillPaint.color =
+              const Color(0xFFFDE047).withAlpha((inv * 155).round());
+          canvas.drawCircle(center, r * 0.42 * inv, _fillPaint);
           break;
 
         case EffectKind.fireExplosion:
         case EffectKind.deathBoom:
         case EffectKind.towerCollapse:
-          _fillPaint.color = e.color.withAlpha((inv * 150).round());
-          canvas.drawCircle(center, r * (0.45 + 0.55 * t), _fillPaint);
+          _strokePaint
+            ..color = e.color.withAlpha((inv * 225).round())
+            ..strokeWidth = 4.6 * inv + 1.2;
+          canvas.drawCircle(center, r * (0.50 + 0.62 * t), _strokePaint);
+          _fillPaint.color = e.color.withAlpha((inv * 165).round());
+          canvas.drawCircle(center, r * (0.42 + 0.54 * t), _fillPaint);
           _fillPaint.color =
-              const Color(0xFFFEF08A).withAlpha((inv * 180).round());
-          canvas.drawCircle(center, r * 0.45 * inv, _fillPaint);
+              const Color(0xFFFEF9C3).withAlpha((inv * 220).round());
+          canvas.drawCircle(center, r * 0.52 * inv, _fillPaint);
+          _strokePaint
+            ..color = const Color(0xFFFDE047).withAlpha((inv * 200).round())
+            ..strokeWidth = 2.4 * inv + 0.6;
+          for (var i = 0; i < 8; i++) {
+            final a = i * (pi / 4) + t * 0.25;
+            canvas.drawLine(
+              Offset(center.dx + cos(a) * r * 0.35,
+                  center.dy + sin(a) * r * 0.35),
+              Offset(center.dx + cos(a) * r * (0.78 + 0.38 * t),
+                  center.dy + sin(a) * r * (0.78 + 0.38 * t)),
+              _strokePaint,
+            );
+          }
           break;
 
         case EffectKind.arrowsRain:
           _fillPaint.color =
-              const Color(0xFF0EA5E9).withAlpha((inv * 60).round());
+              const Color(0xFF0EA5E9).withAlpha((inv * 72).round());
           canvas.drawCircle(center, r, _fillPaint);
           _strokePaint
-            ..color = const Color(0xFFF8FAFC).withAlpha(alpha)
+            ..color = const Color(0xFFE0F2FE).withAlpha((inv * 150).round())
             ..strokeWidth = 1.6;
-          for (var i = 0; i < 12; i++) {
-            final angle = i * (2 * pi / 12) + 0.2;
-            final dist = r * (0.24 + ((i * 37) % 100) / 145.0);
-            final ax = center.dx + cos(angle) * dist;
-            final ay = center.dy + sin(angle) * dist - inv * 18.0;
-            canvas.drawLine(Offset(ax - 3, ay - 9), Offset(ax, ay), _strokePaint);
+          canvas.drawCircle(center, r * (0.55 + 0.45 * t), _strokePaint);
+          _strokePaint
+            ..color = const Color(0xFFF8FAFC).withAlpha(alpha)
+            ..strokeWidth = 2.0;
+          for (var i = 0; i < 20; i++) {
+            final a = i * (2 * pi / 20) + 0.15;
+            final dist = r * (0.16 + ((i * 37) % 100) / 130.0);
+            final ax = center.dx + cos(a) * dist;
+            final ay = center.dy + sin(a) * dist - inv * 24.0;
+            canvas.drawLine(
+              Offset(ax - 4, ay - 12),
+              Offset(ax, ay),
+              _strokePaint,
+            );
           }
           break;
       }

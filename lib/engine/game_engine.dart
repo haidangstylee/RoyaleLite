@@ -23,10 +23,10 @@ import 'sound_manager.dart';
 enum HapticKind { dropCard, towerDown, spellHit, phaseAlert }
 
 class GameEngine extends ChangeNotifier {
-  static const int _maxFloatingTexts = 36;
-  static const int _maxEffects = 48;
-  static const int _maxDecals = 24;
-  static const int _maxParticles = 140;
+  static const int _maxFloatingTexts = 42;
+  static const int _maxEffects = 84;
+  static const int _maxDecals = 28;
+  static const int _maxParticles = 220;
   static const double _playerEmoteCooldownSec = 2.5;
   static const double _aiEmoteCooldownSec = 4.5;
 
@@ -529,12 +529,38 @@ class GameEngine extends ChangeNotifier {
       kind: EffectKind.spawnPulse,
       x: x,
       y: y,
-      radius: max(1.0, card.radius * 1.9),
+      radius: max(1.15, card.radius * 2.15 + (card.elixir >= 5 ? 0.45 : 0.0)),
       color: team == Team.player
           ? const Color(0xFF38BDF8)
           : const Color(0xFFF87171),
-      duration: 0.45,
+      duration: card.elixir >= 5 ? 0.62 : 0.48,
     ));
+    // Hiệu ứng hạt xuất trận theo hệ nguyên tố của thẻ bài
+    final deployColor = card.id == 'ice_wizard' || card.id == 'ice_golem'
+        ? const Color(0xFFBAE6FD)
+        : card.id == 'wizard' || card.id == 'baby_dragon'
+            ? const Color(0xFFF97316)
+            : card.id == 'pekka' || card.id == 'mini_pekka'
+                ? const Color(0xFFE879F9)
+                : card.elixir >= 5
+                    ? const Color(0xFFFDE047)
+                    : (team == Team.player
+                        ? const Color(0xFF7DD3FC)
+                        : const Color(0xFFFCA5A5));
+    _spawnBurst(
+      x,
+      y,
+      count: card.elixir >= 5 ? 14 : 8,
+      color: deployColor,
+      speed: card.elixir >= 5 ? 3.8 : 2.8,
+      shape: card.id == 'ice_wizard' || card.id == 'ice_golem'
+          ? ParticleShape.shard
+          : ParticleShape.spark,
+      size: card.elixir >= 5 ? 3.6 : 2.8,
+    );
+    if (card.elixir >= 6) {
+      _triggerShake(0.14, 2.2);
+    }
 
     var spawnedOffsetIndex = 0;
     final total = card.spawnCount;
@@ -1509,20 +1535,48 @@ class GameEngine extends ChangeNotifier {
       hitDamage *= u.chargeMultiplier;
       u.isCharged = false;
       u.walkDistanceCharged = 0.0;
+      _triggerShake(0.16, 2.8);
       _addEffect(SpellEffectModel(
         kind: EffectKind.chargeBurst,
         x: tx,
         y: ty,
-        radius: 1.5,
+        radius: 1.85,
         color: const Color(0xFFFDE047),
-        duration: 0.30,
+        duration: 0.36,
       ));
+      _spawnBurst(
+        tx,
+        ty,
+        count: 14,
+        color: const Color(0xFFFDE047),
+        speed: 4.8,
+        shape: ParticleShape.spark,
+        size: 3.6,
+      );
     }
 
     // Battle Ram tự vỡ sau cú húc vào công trình để bung 2 Barbarian
     if (u.unitCode == 'battle_ram' && towerTarget != null) {
       _damageTower(towerTarget, hitDamage);
       onUnitAttackSfx?.call(u, u.team == Team.player, true);
+      _triggerShake(0.24, 4.2);
+      _addEffect(SpellEffectModel(
+        kind: EffectKind.fireExplosion,
+        x: tx,
+        y: ty,
+        radius: 2.0,
+        color: const Color(0xFFF59E0B),
+        duration: 0.46,
+      ));
+      _spawnBurst(
+        tx,
+        ty,
+        count: 16,
+        color: const Color(0xFFD97706),
+        speed: 4.6,
+        shape: ParticleShape.shard,
+        size: 3.8,
+      );
       u.hp = 0.0;
       u.isDead = true;
       return;
@@ -1531,17 +1585,28 @@ class GameEngine extends ChangeNotifier {
     if (u.isSelfSplash) {
       onUnitAttackSfx?.call(u, u.team == Team.player, wasCharged);
       _addEffect(SpellEffectModel(
-        kind: EffectKind.ring,
+        kind: EffectKind.spinSlash,
         x: u.x,
         y: u.y,
-        radius: u.splashRadius,
+        radius: u.splashRadius * 1.05,
         color: wasCharged
             ? const Color(0xFFFDE047)
             : (u.unitCode == 'dark_prince'
-                ? const Color(0xFF94A3B8)
+                ? const Color(0xFFCBD5E1)
                 : const Color(0xFFFB923C)),
-        duration: 0.28,
+        duration: 0.32,
       ));
+      _spawnBurst(
+        u.x,
+        u.y,
+        count: wasCharged ? 12 : 7,
+        color: wasCharged
+            ? const Color(0xFFFDE047)
+            : const Color(0xFFFDBA74),
+        speed: 3.6,
+        shape: ParticleShape.spark,
+        size: 3.0,
+      );
       for (final other in units) {
         if (other.team == u.team || other.isDead) continue;
         if (other.isFlying && !u.hitsAir) continue;
@@ -1556,6 +1621,67 @@ class GameEngine extends ChangeNotifier {
         }
       }
       return;
+    }
+
+    // Hiệu ứng vung kiếm / giáng búa đặc trưng cho từng lính cận chiến
+    final attackAngle = atan2(ty - u.y, tx - u.x);
+    if (u.unitCode == 'pekka' || u.unitCode == 'mini_pekka') {
+      final isBig = u.unitCode == 'pekka';
+      _addEffect(SpellEffectModel(
+        kind: EffectKind.slashArc,
+        x: (u.x + tx) * 0.5,
+        y: (u.y + ty) * 0.5,
+        radius: isBig ? 1.75 : 1.25,
+        color: isBig ? const Color(0xFFE879F9) : const Color(0xFF22D3EE),
+        duration: 0.28,
+        angle: attackAngle,
+      ));
+      _spawnBurst(
+        tx,
+        ty,
+        count: isBig ? 12 : 7,
+        color: isBig ? const Color(0xFFF0ABFC) : const Color(0xFF67E8F9),
+        speed: 4.0,
+        shape: ParticleShape.spark,
+        size: isBig ? 3.5 : 2.8,
+      );
+      if (isBig) _triggerShake(0.12, 2.2);
+    } else if (u.unitCode == 'giant' ||
+        u.unitCode == 'mini_golem' ||
+        u.unitCode == 'hog_rider') {
+      _addEffect(SpellEffectModel(
+        kind: EffectKind.impactStar,
+        x: tx,
+        y: ty,
+        radius: u.unitCode == 'hog_rider' ? 1.15 : 1.45,
+        color: u.unitCode == 'hog_rider'
+            ? const Color(0xFFFDE047)
+            : const Color(0xFFFDBA74),
+        duration: 0.28,
+      ));
+      _spawnBurst(
+        tx,
+        ty,
+        count: 8,
+        color: const Color(0xFFFED7AA),
+        speed: 3.2,
+        shape: ParticleShape.square,
+        size: 2.8,
+      );
+    } else if (u.unitCode == 'knight' ||
+        u.unitCode == 'prince' ||
+        u.unitCode == 'barbarian') {
+      _addEffect(SpellEffectModel(
+        kind: EffectKind.slashArc,
+        x: (u.x + tx) * 0.5,
+        y: (u.y + ty) * 0.5,
+        radius: 1.05,
+        color: wasCharged
+            ? const Color(0xFFFDE047)
+            : const Color(0xFFF8FAFC),
+        duration: 0.22,
+        angle: attackAngle,
+      ));
     }
 
     if (unitTarget != null) {
@@ -1676,7 +1802,24 @@ class GameEngine extends ChangeNotifier {
   void _resolveSpellImpact(ProjectileModel p) {
     // Rage -> tạo vùng tăng tốc đồng minh
     if (p.kind == ProjectileKind.spellRage) {
-      onSfx?.call(SfxKind.spellRage, p.team == Team.player ? 0.85 : 0.55);
+      onSfx?.call(SfxKind.spellRage, p.team == Team.player ? 0.96 : 0.68);
+      _addEffect(SpellEffectModel(
+        kind: EffectKind.rageBurst,
+        x: p.targetX,
+        y: p.targetY,
+        radius: p.splashRadius,
+        color: const Color(0xFFD946EF),
+        duration: 0.55,
+      ));
+      _spawnBurst(
+        p.targetX,
+        p.targetY,
+        count: 16,
+        color: const Color(0xFFF0ABFC),
+        speed: 4.5,
+        shape: ParticleShape.spark,
+        size: 3.6,
+      );
       activeZones.add(ActiveSpellZone(
         kind: ZoneKind.rage,
         team: p.team,
@@ -1691,7 +1834,24 @@ class GameEngine extends ChangeNotifier {
 
     // Poison -> tạo vùng độc rút máu & làm chậm địch 6s
     if (p.kind == ProjectileKind.spellPoison) {
-      onSfx?.call(SfxKind.spellPoison, p.team == Team.player ? 0.82 : 0.55);
+      onSfx?.call(SfxKind.spellPoison, p.team == Team.player ? 0.94 : 0.66);
+      _addEffect(SpellEffectModel(
+        kind: EffectKind.poisonCloud,
+        x: p.targetX,
+        y: p.targetY,
+        radius: p.splashRadius,
+        color: const Color(0xFF10B981),
+        duration: 0.60,
+      ));
+      _spawnBurst(
+        p.targetX,
+        p.targetY,
+        count: 14,
+        color: const Color(0xFF6EE7B7),
+        speed: 3.6,
+        shape: ParticleShape.circle,
+        size: 4.0,
+      );
       final ticks = max(1, (p.zoneDuration / 0.50).round());
       activeZones.add(ActiveSpellZone(
         kind: ZoneKind.poison,
@@ -1774,55 +1934,74 @@ class GameEngine extends ChangeNotifier {
     ));
 
     if (!isArrows) {
-      _triggerShake(isZap ? 0.14 : 0.25, isZap ? 2.5 : 5.0);
+      _triggerShake(isZap ? 0.16 : 0.28, isZap ? 3.0 : 5.6);
       onSfx?.call(
         isZap ? SfxKind.spellZap : SfxKind.spellFireball,
-        p.team == Team.player ? 0.92 : 0.65,
+        p.team == Team.player ? 1.0 : 0.74,
       );
       if (isZap) {
         _addDecal(GroundDecal(
           kind: DecalKind.scorch,
           x: p.targetX,
           y: p.targetY,
-          radius: p.splashRadius * 0.62,
-          duration: 4.2,
+          radius: p.splashRadius * 0.65,
+          duration: 4.5,
         ));
         _spawnBurst(
           p.targetX,
           p.targetY,
-          count: 14,
+          count: 18,
           color: const Color(0xFF7DD3FC),
-          speed: 5.4,
+          speed: 5.8,
           shape: ParticleShape.spark,
-          size: 3.6,
+          size: 3.8,
         );
       } else {
         _addDecal(GroundDecal(
           kind: DecalKind.scorch,
           x: p.targetX,
           y: p.targetY,
-          radius: p.splashRadius * 0.88,
-          duration: 7.5,
+          radius: p.splashRadius * 0.92,
+          duration: 8.5,
+        ));
+        _addEffect(SpellEffectModel(
+          kind: EffectKind.fireRing,
+          x: p.targetX,
+          y: p.targetY,
+          radius: p.splashRadius * 1.18,
+          color: const Color(0xFFFDE047),
+          duration: 0.44,
         ));
         _spawnBurst(
           p.targetX,
           p.targetY,
-          count: 18,
+          count: 22,
           color: const Color(0xFFF97316),
-          speed: 5.2,
+          speed: 5.8,
           shape: ParticleShape.circle,
-          size: 4.4,
+          size: 4.8,
         );
         _spawnBurst(
           p.targetX,
           p.targetY,
-          count: 10,
+          count: 14,
           color: const Color(0xFFFDE047),
-          speed: 6.2,
+          speed: 6.8,
           shape: ParticleShape.spark,
-          size: 3.4,
+          size: 3.8,
         );
       }
+    } else {
+      _triggerShake(0.10, 1.8);
+      _spawnBurst(
+        p.targetX,
+        p.targetY,
+        count: 12,
+        color: const Color(0xFFE0F2FE),
+        speed: 4.2,
+        shape: ParticleShape.spark,
+        size: 3.0,
+      );
     }
     onHaptic?.call(HapticKind.spellHit);
 
@@ -1853,17 +2032,41 @@ class GameEngine extends ChangeNotifier {
   }
 
   void _resolveProjectileImpact(ProjectileModel p) {
+    final pAngle = atan2(p.targetY - p.startY, p.targetX - p.startX);
     if (p.splashRadius > 0.0) {
+      final isIce = p.kind == ProjectileKind.iceShard;
+      final isFire = p.kind == ProjectileKind.fireBreath ||
+          p.kind == ProjectileKind.magicOrb ||
+          p.kind == ProjectileKind.bomb;
       _addEffect(SpellEffectModel(
-        kind: p.kind == ProjectileKind.iceShard
-            ? EffectKind.freezeBlast
-            : EffectKind.ring,
+        kind: isIce
+            ? EffectKind.frostNova
+            : isFire
+                ? EffectKind.fireRing
+                : EffectKind.ring,
         x: p.targetX,
         y: p.targetY,
-        radius: p.splashRadius,
-        color: p.color,
-        duration: 0.26,
+        radius: p.splashRadius * (isFire ? 1.12 : 1.0),
+        color: isIce
+            ? const Color(0xFF7DD3FC)
+            : isFire
+                ? const Color(0xFFF97316)
+                : p.color,
+        duration: isFire ? 0.34 : 0.30,
       ));
+      _spawnBurst(
+        p.targetX,
+        p.targetY,
+        count: isFire ? 10 : 8,
+        color: isIce
+            ? const Color(0xFFBAE6FD)
+            : isFire
+                ? const Color(0xFFFDE047)
+                : p.color,
+        speed: 3.8,
+        shape: isIce ? ParticleShape.shard : ParticleShape.spark,
+        size: 3.2,
+      );
       for (final u in units) {
         if (u.team == p.team || u.isDead) continue;
         if (u.distanceTo(p.targetX, p.targetY) <= p.splashRadius + u.radius) {
@@ -1879,6 +2082,39 @@ class GameEngine extends ChangeNotifier {
         }
       }
       return;
+    }
+
+    if (p.kind == ProjectileKind.cannonBall) {
+      _addEffect(SpellEffectModel(
+        kind: EffectKind.impactStar,
+        x: p.targetX,
+        y: p.targetY,
+        radius: 1.35,
+        color: const Color(0xFFFDE047),
+        duration: 0.28,
+      ));
+      _spawnBurst(
+        p.targetX,
+        p.targetY,
+        count: 9,
+        color: const Color(0xFFCBD5E1),
+        speed: 3.8,
+        shape: ParticleShape.circle,
+        size: 3.2,
+      );
+      _triggerShake(0.08, 1.6);
+    } else if (p.kind != ProjectileKind.towerShot) {
+      _addEffect(SpellEffectModel(
+        kind: EffectKind.hitSparks,
+        x: p.targetX,
+        y: p.targetY,
+        radius: 0.85,
+        color: p.kind == ProjectileKind.dart
+            ? const Color(0xFFFDE047)
+            : const Color(0xFFE0F2FE),
+        duration: 0.20,
+        angle: pAngle + pi,
+      ));
     }
 
     if (p.targetUid != null) {
