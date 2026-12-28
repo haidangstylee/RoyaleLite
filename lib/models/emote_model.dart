@@ -8,7 +8,7 @@ enum EmoteKind {
   wow,
   gg,
   fire,
-  crown, // Con gà gáy 3D
+  crown,
 }
 
 extension EmoteKindX on EmoteKind {
@@ -29,28 +29,7 @@ extension EmoteKindX on EmoteKind {
       case EmoteKind.fire:
         return '🔥';
       case EmoteKind.crown:
-        return '🐓';
-    }
-  }
-
-  String get imageAsset {
-    switch (this) {
-      case EmoteKind.laugh:
-        return 'assets/emotes/laugh.jpg';
-      case EmoteKind.thumbsUp:
-        return 'assets/emotes/thumbs_up.jpg';
-      case EmoteKind.angry:
-        return 'assets/emotes/angry.jpg';
-      case EmoteKind.cry:
-        return 'assets/emotes/cry.jpg';
-      case EmoteKind.wow:
-        return 'assets/emotes/wow.jpg';
-      case EmoteKind.gg:
-        return 'assets/emotes/gg.jpg';
-      case EmoteKind.fire:
-        return 'assets/emotes/fire.jpg';
-      case EmoteKind.crown:
-        return 'assets/emotes/rooster.jpg';
+        return '👑';
     }
   }
 
@@ -67,11 +46,11 @@ extension EmoteKindX on EmoteKind {
       case EmoteKind.wow:
         return 'Wow!';
       case EmoteKind.gg:
-        return 'GG';
+        return 'GG!';
       case EmoteKind.fire:
         return 'Cháy!';
       case EmoteKind.crown:
-        return 'Gà gáy';
+        return 'Gáy!';
     }
   }
 

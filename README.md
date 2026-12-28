@@ -7,8 +7,8 @@ Game chiến thuật thẻ bài 2D offline phong cách Clash Royale, viết bằ
 - **Elixir 0–10**: tự động chuyển sang **x2 Elixir** ở 60 giây cuối.
 - **Trận đấu 3 phút + Overtime (Sudden Death) + Tiebreaker**.
 - **Bộ 32 lá bài đa vai trò** (Tank, Cận chiến, Tầm xa, Bầy đàn, Bay, Phép thuật) kèm **khiên, đột kích x2, đóng băng, làm chậm, tăng tốc Rage, vùng độc Poison, vỡ bung quân** + ảnh chân dung tròn ngay trên lính trong trận.
-- **8 Emoji / Emote 3D trong trận** (`Cười`, `Tuyệt!`, `Tức!`, `Khóc`, `Wow!`, `GG` 1 chữ duy nhất, `Cháy!`, **`Gà gáy` 3D kèm tiếng ò-ó-o**) với **8 file âm thanh `44.1 kHz` riêng biệt** (`46` SFX WAV tổng cộng).
-- **Trận đấu full màn hình & kéo-thả trực tiếp**: sân đấu mở rộng **100% bề rộng không chừa dải tối hai bên**, thẻ bài trên tay tăng **`+30%`** (các thanh HUD/Elixir/đồng đội thu gọn hài hòa), hỗ trợ **vuốt thẳng thẻ từ khay lên sân** kèm bóng xem trước.
+- **8 Emoji / Emote trong trận** (`Cười`, `Tuyệt!`, `Tức!`, `Khóc`, `Wow!`, `GG!`, `Cháy!`, `Gáy!`) kèm **8 hiệu ứng âm thanh `44.1 kHz` riêng biệt** (`46` SFX WAV tổng cộng).
+- **Trận đấu full màn hình & kéo-thả trực tiếp**: sân đấu mở rộng **100% bề rộng không chừa dải tối hai bên**, khay thẻ thu gọn `70pt` nhường tối đa không gian sân, **hình lính trên sân phóng to `+30%`** (giữ nguyên trụ), hỗ trợ **vuốt thẳng thẻ từ khay lên sân** kèm bóng xem trước.
 - **Độ khó công bằng (`Trung bình` / `Khó` / `Siêu khó`)**: **dầu hồi ngang nhau `1.00×`** ở mọi mức, thử thách tăng bằng **máu trụ địch (`1.10×` / `1.25×` / `1.55×`)** và tốc độ phản ứng AI (`0.55s` / `0.28s` / `0.16s`).
 - **HomeScreen động theo chế độ**: đổi tông trời, biểu trưng & đảo sân đấu mini khi gạt `1v1` / `2v2` / `AI vs AI`; nút **`CHIẾN ĐẤU`** gọn ~50% căn giữa không dấu `!`; giữ gọn 3 ô `Bộ 1/2/3` và lịch sử **10 trận** (bỏ qua trận `AI vs AI`).
 - **31+14 = 45 hiệu ứng âm thanh offline (.wav `44.1 kHz`)** cho thẻ bài, chiêu thức riêng từng lính (nâng cấp tổng hợp `44.1 kHz` giàu âm trầm, độ vang & `AudioPool` đa kênh cho 2v2), emote, sập tháp & thắng/thua (âm bắn trụ dịu nhỏ nền) + **3 bản nhạc nền BGM `44.1 kHz`** (Sảnh chờ / Giao tranh / x2 Elixir) có thanh trượt âm lượng riêng.

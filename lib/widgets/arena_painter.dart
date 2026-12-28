@@ -848,9 +848,9 @@ class ArenaPainter extends CustomPainter {
       _fillPaint.color = Colors.black.withAlpha(u.isFlying ? 55 : 70);
       canvas.drawOval(
         Rect.fromCenter(
-          center: Offset(cx, groundCy + (u.isFlying ? r * 0.15 : r * 0.42)),
-          width: r * (u.isFlying ? 1.55 : 1.75),
-          height: r * (u.isFlying ? 0.8 : 0.92),
+          center: Offset(cx, groundCy + (u.isFlying ? r * 0.18 : r * 0.55)),
+          width: r * (u.isFlying ? 1.98 : 2.28),
+          height: r * (u.isFlying ? 1.02 : 1.18),
         ),
         _fillPaint,
       );
@@ -893,7 +893,8 @@ class ArenaPainter extends CustomPainter {
       final portrait = cardImages[u.cardId];
 
       if (portrait != null) {
-        final tokenR = u.isSwarmMember ? r * 1.18 : r * 1.15;
+        // Tăng kích thước hình lính trên đấu trường +30% (giữ nguyên trụ)
+        final tokenR = (u.isSwarmMember ? r * 1.18 : r * 1.15) * 1.30;
         final fx = cos(u.facingAngle);
         final fy = sin(u.facingAngle);
         final px = -fy;
@@ -1066,19 +1067,19 @@ class ArenaPainter extends CustomPainter {
       if (u.isStunned) {
         _strokePaint
           ..color = const Color(0xFF7DD3FC)
-          ..strokeWidth = 2.0;
-        canvas.drawCircle(Offset(cx, cy), r * 1.22, _strokePaint);
+          ..strokeWidth = 2.2;
+        canvas.drawCircle(Offset(cx, cy), r * 1.58, _strokePaint);
       }
 
       if (u.hpRatio < 0.999 || u.maxHp >= 650 || u.hasShield) {
         final barRadius = portrait != null
-            ? (u.isSwarmMember ? r * 1.18 : r * 1.15)
+            ? (u.isSwarmMember ? r * 1.18 : r * 1.15) * 1.30
             : r;
         _drawHealthBar(
           canvas,
           cx: cx,
-          top: cy - barRadius - 7.0,
-          width: max(18.0, barRadius * 2.05),
+          top: cy - barRadius - 7.5,
+          width: max(20.0, barRadius * 2.02),
           height: u.isSwarmMember ? 3.2 : 4.2,
           ratio: u.hpRatio,
           isPlayer: isPlayer,

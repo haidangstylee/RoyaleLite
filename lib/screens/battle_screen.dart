@@ -339,6 +339,7 @@ class _BattleScreenState extends State<BattleScreen>
               key: _stackKey,
               children: [
                 Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     ValueListenableBuilder<bool>(
                       valueListenable: SoundManager.instance.enabled,
@@ -365,29 +366,32 @@ class _BattleScreenState extends State<BattleScreen>
                         accent: const Color(0xFFEF4444),
                         isTop: true,
                       ),
-                    // Mở rộng sân đấu 100% full-bleed (không chừa dải tối hai bên)
+                    // Mở rộng sân đấu 100% full-bleed (SizedBox.expand + Size.infinite tránh lỗi co chiều ngang về 0)
                     Expanded(
-                      child: RepaintBoundary(
-                        child: GestureDetector(
-                          key: _arenaKey,
-                          behavior: HitTestBehavior.opaque,
-                          onTapUp: _handleArenaTapUp,
-                          onPanStart: (d) {
-                            if (_engine.selectedHandIndex == null) return;
-                            final pos = _toArenaCoords(d.localPosition);
-                            if (pos != null) {
-                              _engine.updatePreview(pos.$1, pos.$2);
-                            }
-                          },
-                          onPanUpdate: _handleArenaPanUpdate,
-                          onPanEnd: _handleArenaPanEnd,
-                          child: CustomPaint(
-                            painter: ArenaPainter(
-                              engine: _engine,
-                              cardImages: _cardImages,
+                      child: SizedBox.expand(
+                        child: RepaintBoundary(
+                          child: GestureDetector(
+                            key: _arenaKey,
+                            behavior: HitTestBehavior.opaque,
+                            onTapUp: _handleArenaTapUp,
+                            onPanStart: (d) {
+                              if (_engine.selectedHandIndex == null) return;
+                              final pos = _toArenaCoords(d.localPosition);
+                              if (pos != null) {
+                                _engine.updatePreview(pos.$1, pos.$2);
+                              }
+                            },
+                            onPanUpdate: _handleArenaPanUpdate,
+                            onPanEnd: _handleArenaPanEnd,
+                            child: CustomPaint(
+                              size: Size.infinite,
+                              painter: ArenaPainter(
+                                engine: _engine,
+                                cardImages: _cardImages,
+                              ),
+                              isComplex: true,
+                              willChange: true,
                             ),
-                            isComplex: true,
-                            willChange: true,
                           ),
                         ),
                       ),
@@ -438,9 +442,9 @@ class _BattleScreenState extends State<BattleScreen>
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            // Tăng thẻ bài trong trận ~30% (76pt → 100pt)
+                            // Khay thẻ nhỏ đi 30% (100pt → 70pt) để nhường tối đa không gian sân đấu
                             SizedBox(
-                              height: 100,
+                              height: 70,
                               child: Row(
                                 children: [
                                   NextCardWidget(
@@ -580,10 +584,10 @@ class _BattleScreenState extends State<BattleScreen>
                 if (snap.playerEmote != null)
                   Positioned(
                     bottom: snap.mode == GameMode.twoVsTwo
-                        ? 192
+                        ? 162
                         : snap.mode == GameMode.aiVsAi
                             ? 100
-                            : 152,
+                            : 122,
                     right: 12,
                     child: EmoteSpeechBubble(
                       emote: snap.playerEmote!,
@@ -595,7 +599,7 @@ class _BattleScreenState extends State<BattleScreen>
                     !snap.isPaused &&
                     snap.phase != MatchPhase.ended)
                   Positioned(
-                    bottom: snap.mode == GameMode.twoVsTwo ? 186 : 148,
+                    bottom: snap.mode == GameMode.twoVsTwo ? 156 : 118,
                     left: 8,
                     child: EmotePickerPopup(
                       cooldownSeconds: snap.emoteCooldown,
