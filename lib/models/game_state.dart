@@ -2,14 +2,30 @@ import 'emote_model.dart';
 
 enum AiDifficulty { easy, medium, hard }
 
-enum GameMode { oneVsOne, twoVsTwo }
+enum GameMode { oneVsOne, twoVsTwo, aiVsAi }
 
 extension GameModeX on GameMode {
-  String get label => this == GameMode.twoVsTwo ? '2v2' : '1v1';
+  String get label {
+    switch (this) {
+      case GameMode.oneVsOne:
+        return '1v1';
+      case GameMode.twoVsTwo:
+        return '2v2';
+      case GameMode.aiVsAi:
+        return 'AI vs AI';
+    }
+  }
 
-  String get description => this == GameMode.twoVsTwo
-      ? 'Bạn + 1 Đồng đội AI đấu 2 AI đối thủ (tháp +45% HP)'
-      : 'Solo 1v1 đối đầu 1 trong 10 nhân vật AI';
+  String get description {
+    switch (this) {
+      case GameMode.oneVsOne:
+        return 'Solo 1v1 đối đầu 1 trong 10 nhân vật AI';
+      case GameMode.twoVsTwo:
+        return 'Bạn + 1 Đồng đội AI đấu 2 AI đối thủ (tháp +45% HP)';
+      case GameMode.aiVsAi:
+        return 'Xem 2 nhân vật AI tự động đấu với nhau trực tiếp';
+    }
+  }
 }
 
 extension AiDifficultyX on AiDifficulty {
@@ -68,14 +84,20 @@ class HudSnapshot {
   final GameMode mode;
   final double playerElixir;
   final double allyElixir;
+  final double aiElixir;
   final double remainingSeconds;
   final MatchPhase phase;
   final bool isDoubleElixir;
   final bool isPaused;
+  final bool showResultOverlay;
   final int playerCrowns;
   final int aiCrowns;
   final List<String> handCardIds;
   final String nextCardId;
+  final List<String> allyHandCardIds;
+  final String allyNextCardId;
+  final List<String> aiHandCardIds;
+  final String aiNextCardId;
   final int? selectedHandIndex;
   final String? bannerText;
   final MatchResult? result;
@@ -100,14 +122,20 @@ class HudSnapshot {
     this.mode = GameMode.oneVsOne,
     required this.playerElixir,
     this.allyElixir = 0.0,
+    this.aiElixir = 0.0,
     required this.remainingSeconds,
     required this.phase,
     required this.isDoubleElixir,
     required this.isPaused,
+    this.showResultOverlay = false,
     required this.playerCrowns,
     required this.aiCrowns,
     required this.handCardIds,
     required this.nextCardId,
+    this.allyHandCardIds = const [],
+    this.allyNextCardId = '',
+    this.aiHandCardIds = const [],
+    this.aiNextCardId = '',
     required this.selectedHandIndex,
     required this.bannerText,
     required this.result,

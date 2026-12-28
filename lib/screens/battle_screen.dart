@@ -9,6 +9,7 @@ import '../engine/game_engine.dart';
 import '../engine/sound_manager.dart';
 import '../engine/storage_service.dart';
 import '../models/card_catalog.dart';
+import '../models/card_model.dart';
 import '../models/game_state.dart';
 import '../widgets/arena_painter.dart';
 import '../widgets/card_slot_widget.dart';
@@ -50,6 +51,7 @@ class _BattleScreenState extends State<BattleScreen>
   Map<String, ui.Image> _cardImages = const {};
   bool _showEmotePicker = false;
   bool _showSettings = false;
+  double _spectatorSpeed = 1.0;
   MatchPhase _lastBgmPhase = MatchPhase.regular;
 
   @override
@@ -159,9 +161,16 @@ class _BattleScreenState extends State<BattleScreen>
       _lastTick = elapsed;
       return;
     }
-    final dt = (elapsed - _lastTick!).inMicroseconds / 1000000.0;
+    final rawDt = (elapsed - _lastTick!).inMicroseconds / 1000000.0;
     _lastTick = elapsed;
-    _engine.update(dt);
+    final scaledDt =
+        widget.mode == GameMode.aiVsAi ? rawDt * _spectatorSpeed : rawDt;
+    if (scaledDt > 0.045 && widget.mode == GameMode.aiVsAi) {
+      _engine.update(scaledDt * 0.5);
+      _engine.update(scaledDt * 0.5);
+    } else {
+      _engine.update(scaledDt);
+    }
     final phase = _engine.phase;
     if (phase != _lastBgmPhase) {
       _lastBgmPhase = phase;
@@ -259,6 +268,15 @@ class _BattleScreenState extends State<BattleScreen>
                         );
                       },
                     ),
+                    if (snap.mode == GameMode.aiVsAi)
+                      _AiHandStrip(
+                        title: '${snap.opponentBadge} ${snap.opponentName}',
+                        elixir: snap.aiElixir,
+                        handCardIds: snap.aiHandCardIds,
+                        nextCardId: snap.aiNextCardId,
+                        accent: const Color(0xFFEF4444),
+                        isTop: true,
+                      ),
                     Expanded(
                       child: Container(
                         color: const Color(0xFF142716),
@@ -293,7 +311,35 @@ class _BattleScreenState extends State<BattleScreen>
                         ),
                       ),
                     ),
-                    Container(
+                    if (snap.mode == GameMode.twoVsTwo)
+                      _AiHandStrip(
+                        title: '${snap.allyBadge} ${snap.allyName}',
+                        elixir: snap.allyElixir,
+                        handCardIds: snap.allyHandCardIds,
+                        nextCardId: snap.allyNextCardId,
+                        accent: const Color(0xFF38BDF8),
+                        isTop: false,
+                      ),
+                    if (snap.mode == GameMode.aiVsAi)
+                      _SpectatorBottomTray(
+                        title: '${snap.allyBadge} ${snap.allyName}',
+                        elixir: snap.allyElixir,
+                        isDoubleElixir: snap.isDoubleElixir,
+                        handCardIds: snap.allyHandCardIds,
+                        nextCardId: snap.allyNextCardId,
+                        speed: _spectatorSpeed,
+                        onToggleSpeed: () {
+                          HapticFeedback.selectionClick();
+                          SoundManager.instance
+                              .play(SfxKind.uiSelect, volume: 0.55);
+                          setState(() {
+                            _spectatorSpeed =
+                                _spectatorSpeed >= 1.5 ? 1.0 : 2.0;
+                          });
+                        },
+                      )
+                    else
+                      Container(
                       padding: const EdgeInsets.fromLTRB(8, 7, 8, 8),
                       decoration: const BoxDecoration(
                         gradient: LinearGradient(
@@ -429,7 +475,7 @@ class _BattleScreenState extends State<BattleScreen>
                 ),
                 if (snap.aiEmote != null)
                   Positioned(
-                    top: 60,
+                    top: snap.mode == GameMode.aiVsAi ? 104 : 60,
                     left: 14,
                     child: EmoteSpeechBubble(
                       emote: snap.aiEmote!,
@@ -438,16 +484,23 @@ class _BattleScreenState extends State<BattleScreen>
                   ),
                 if (snap.playerEmote != null)
                   Positioned(
-                    bottom: 146,
+                    bottom: snap.mode == GameMode.twoVsTwo
+                        ? 192
+                        : snap.mode == GameMode.aiVsAi
+                            ? 104
+                            : 146,
                     right: 14,
                     child: EmoteSpeechBubble(
                       emote: snap.playerEmote!,
                       isPlayer: true,
                     ),
                   ),
-                if (_showEmotePicker && !snap.isPaused && snap.phase != MatchPhase.ended)
+                if (_showEmotePicker &&
+                    snap.mode != GameMode.aiVsAi &&
+                    !snap.isPaused &&
+                    snap.phase != MatchPhase.ended)
                   Positioned(
-                    bottom: 136,
+                    bottom: snap.mode == GameMode.twoVsTwo ? 182 : 136,
                     left: 10,
                     child: EmotePickerPopup(
                       cooldownSeconds: snap.emoteCooldown,
@@ -459,7 +512,7 @@ class _BattleScreenState extends State<BattleScreen>
                       },
                     ),
                   ),
-                if (snap.bannerText != null && snap.phase != MatchPhase.ended)
+                if (snap.bannerText != null && !snap.showResultOverlay)
                   Positioned(
                     top: 64,
                     left: 0,
@@ -516,7 +569,7 @@ class _BattleScreenState extends State<BattleScreen>
                   SettingsDialog(
                     onClose: () => setState(() => _showSettings = false),
                   ),
-                if (snap.phase == MatchPhase.ended && snap.result != null)
+                if (snap.showResultOverlay && snap.result != null)
                   ResultOverlay(
                     mode: snap.mode,
                     result: snap.result!,
@@ -550,6 +603,356 @@ class _BattleScreenState extends State<BattleScreen>
               ],
             );
           },
+        ),
+      ),
+    );
+  }
+}
+
+class _AiHandStrip extends StatelessWidget {
+  final String title;
+  final double elixir;
+  final List<String> handCardIds;
+  final String nextCardId;
+  final Color accent;
+  final bool isTop;
+
+  const _AiHandStrip({
+    required this.title,
+    required this.elixir,
+    required this.handCardIds,
+    required this.nextCardId,
+    required this.accent,
+    required this.isTop,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 44,
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: isTop
+              ? const [Color(0xFF3F1D24), Color(0xFF1F1016)]
+              : const [Color(0xFF13294B), Color(0xFF0C1A33)],
+        ),
+        border: Border(
+          top: isTop ? BorderSide.none : BorderSide(color: accent, width: 1.5),
+          bottom:
+              isTop ? BorderSide(color: accent, width: 1.5) : BorderSide.none,
+        ),
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 96,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 9.2,
+                    fontWeight: FontWeight.w900,
+                    height: 1.05,
+                  ),
+                ),
+                const SizedBox(height: 2.5),
+                Row(
+                  children: [
+                    Text(
+                      elixir.floor().toString(),
+                      style: const TextStyle(
+                        color: Color(0xFFE879F9),
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w900,
+                        height: 1.0,
+                      ),
+                    ),
+                    const SizedBox(width: 3),
+                    Expanded(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(3),
+                        child: Container(
+                          height: 6,
+                          color: const Color(0xFF1E293B),
+                          child: FractionallySizedBox(
+                            alignment: Alignment.centerLeft,
+                            widthFactor: (elixir / 10.0).clamp(0.0, 1.0),
+                            child: Container(
+                              decoration: const BoxDecoration(
+                                gradient: LinearGradient(
+                                  colors: [
+                                    Color(0xFFC084FC),
+                                    Color(0xFF9333EA),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 6),
+          ...handCardIds.map((id) {
+            final card = CardCatalog.byId(id);
+            final affordable = elixir >= card.elixir;
+            return Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: Opacity(
+                  opacity: affordable ? 1.0 : 0.45,
+                  child: _MiniLiveCard(card: card),
+                ),
+              ),
+            );
+          }),
+          if (nextCardId.isNotEmpty) ...[
+            const SizedBox(width: 4),
+            SizedBox(
+              width: 28,
+              child: Opacity(
+                opacity: 0.72,
+                child: _MiniLiveCard(
+                  card: CardCatalog.byId(nextCardId),
+                  isNext: true,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _SpectatorBottomTray extends StatelessWidget {
+  final String title;
+  final double elixir;
+  final bool isDoubleElixir;
+  final List<String> handCardIds;
+  final String nextCardId;
+  final double speed;
+  final VoidCallback onToggleSpeed;
+
+  const _SpectatorBottomTray({
+    required this.title,
+    required this.elixir,
+    required this.isDoubleElixir,
+    required this.handCardIds,
+    required this.nextCardId,
+    required this.speed,
+    required this.onToggleSpeed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF1E3A8A), Color(0xFF0F172A)],
+        ),
+        border: Border(
+          top: BorderSide(color: Color(0xFF38BDF8), width: 2.0),
+        ),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            height: 54,
+            child: Row(
+              children: [
+                if (nextCardId.isNotEmpty) ...[
+                  SizedBox(
+                    width: 34,
+                    child: Opacity(
+                      opacity: 0.78,
+                      child: _MiniLiveCard(
+                        card: CardCatalog.byId(nextCardId),
+                        isNext: true,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                ...handCardIds.map((id) {
+                  final card = CardCatalog.byId(id);
+                  final affordable = elixir >= card.elixir;
+                  return Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 2.5),
+                      child: Opacity(
+                        opacity: affordable ? 1.0 : 0.45,
+                        child: _MiniLiveCard(card: card),
+                      ),
+                    ),
+                  );
+                }),
+              ],
+            ),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '$title (AI Xanh)',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Color(0xFFBAE6FD),
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    ElixirBarWidget(
+                      elixir: elixir,
+                      isDoubleElixir: isDoubleElixir,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              GestureDetector(
+                onTap: onToggleSpeed,
+                child: Container(
+                  width: 52,
+                  height: 32,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: speed >= 1.5
+                          ? const [Color(0xFFFDE047), Color(0xFFF59E0B)]
+                          : const [Color(0xFF334155), Color(0xFF1E293B)],
+                    ),
+                    borderRadius: BorderRadius.circular(9),
+                    border: Border.all(
+                      color: speed >= 1.5
+                          ? Colors.white
+                          : const Color(0xFF64748B),
+                      width: 1.4,
+                    ),
+                  ),
+                  child: Text(
+                    speed >= 1.5 ? '2×' : '1×',
+                    style: TextStyle(
+                      color: speed >= 1.5
+                          ? const Color(0xFF0F172A)
+                          : Colors.white,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MiniLiveCard extends StatelessWidget {
+  final CardModel card;
+  final bool isNext;
+
+  const _MiniLiveCard({required this.card, this.isNext = false});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(
+          color: isNext ? const Color(0xFF94A3B8) : card.frameColor,
+          width: isNext ? 1.0 : 1.3,
+        ),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(4.8),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.asset(
+              card.imageAsset,
+              fit: BoxFit.cover,
+              cacheWidth: 96,
+              errorBuilder: (_, __, ___) => Container(
+                color: card.primaryColor,
+                alignment: Alignment.center,
+                child: Text(
+                  card.glyph,
+                  style: TextStyle(
+                    color: card.secondaryColor,
+                    fontSize: 9,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 1,
+              left: 1,
+              child: Container(
+                width: 12,
+                height: 12,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF9333EA),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 0.7),
+                ),
+                child: Text(
+                  '${card.elixir}',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 7.0,
+                    fontWeight: FontWeight.w900,
+                    height: 1.0,
+                  ),
+                ),
+              ),
+            ),
+            if (isNext)
+              Positioned(
+                right: 0,
+                bottom: 0,
+                left: 0,
+                child: Container(
+                  color: Colors.black.withAlpha(170),
+                  alignment: Alignment.center,
+                  child: const Text(
+                    'NEXT',
+                    style: TextStyle(
+                      color: Color(0xFFE2E8F0),
+                      fontSize: 6.2,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     );

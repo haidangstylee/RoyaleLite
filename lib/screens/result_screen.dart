@@ -59,26 +59,45 @@ class _ResultOverlayState extends State<ResultOverlay> {
   @override
   Widget build(BuildContext context) {
     final isTwoVsTwo = widget.mode == GameMode.twoVsTwo;
-    final (title, accent) = switch (widget.result) {
-      MatchResult.playerWin => ('CHIẾN THẮNG!', const Color(0xFFFACC15)),
-      MatchResult.aiWin => ('THẤT BẠI!', const Color(0xFFF87171)),
-      MatchResult.draw => ('HÒA NHAU!', const Color(0xFF93C5FD)),
-    };
+    final isAiVsAi = widget.mode == GameMode.aiVsAi;
+    final (title, accent) = isAiVsAi
+        ? switch (widget.result) {
+            MatchResult.playerWin => (
+                '${widget.allyName.toUpperCase()} THẮNG!',
+                const Color(0xFF38BDF8),
+              ),
+            MatchResult.aiWin => (
+                '${widget.opponentName.toUpperCase()} THẮNG!',
+                const Color(0xFFF87171),
+              ),
+            MatchResult.draw => ('HÒA NHAU!', const Color(0xFF93C5FD)),
+          }
+        : switch (widget.result) {
+            MatchResult.playerWin => ('CHIẾN THẮNG!', const Color(0xFFFACC15)),
+            MatchResult.aiWin => ('THẤT BẠI!', const Color(0xFFF87171)),
+            MatchResult.draw => ('HÒA NHAU!', const Color(0xFF93C5FD)),
+          };
 
-    final deckList = !isTwoVsTwo
-        ? widget.aiDeckIds
-        : _deckTab == 1
+    final deckList = isTwoVsTwo
+        ? (_deckTab == 1
             ? widget.ai2DeckIds
             : _deckTab == 2
                 ? widget.allyDeckIds
-                : widget.aiDeckIds;
-    final deckTitle = !isTwoVsTwo
-        ? 'BÀI ĐỐI THỦ (${deckList.length} LÁ)'
-        : _deckTab == 1
+                : widget.aiDeckIds)
+        : isAiVsAi
+            ? (_deckTab == 2 ? widget.allyDeckIds : widget.aiDeckIds)
+            : widget.aiDeckIds;
+    final deckTitle = isTwoVsTwo
+        ? (_deckTab == 1
             ? 'ĐỊCH 2: ${widget.opponent2Badge} ${widget.opponent2Name}'
             : _deckTab == 2
                 ? 'ĐỒNG ĐỘI: ${widget.allyBadge} ${widget.allyName}'
-                : 'ĐỊCH 1: ${widget.opponentBadge} ${widget.opponentName}';
+                : 'ĐỊCH 1: ${widget.opponentBadge} ${widget.opponentName}')
+        : isAiVsAi
+            ? (_deckTab == 2
+                ? 'AI XANH: ${widget.allyBadge} ${widget.allyName}'
+                : 'AI ĐỎ: ${widget.opponentBadge} ${widget.opponentName}')
+            : 'BÀI ĐỐI THỦ (${deckList.length} LÁ)';
 
     return Container(
       color: Colors.black.withAlpha(180),
@@ -107,7 +126,7 @@ class _ResultOverlayState extends State<ResultOverlay> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    if (isTwoVsTwo) ...[
+                    if (isTwoVsTwo || isAiVsAi) ...[
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 7,
@@ -115,26 +134,32 @@ class _ResultOverlayState extends State<ResultOverlay> {
                         ),
                         margin: const EdgeInsets.only(right: 6),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFACC15),
+                          color: isAiVsAi
+                              ? const Color(0xFFC084FC)
+                              : const Color(0xFFFACC15),
                           borderRadius: BorderRadius.circular(7),
                         ),
-                        child: const Text(
-                          '2v2',
-                          style: TextStyle(
+                        child: Text(
+                          isAiVsAi ? 'AI vs AI' : '2v2',
+                          style: const TextStyle(
                             color: Color(0xFF0F172A),
-                            fontSize: 11,
+                            fontSize: 10.5,
                             fontWeight: FontWeight.w900,
                           ),
                         ),
                       ),
                     ],
-                    Text(
-                      title,
-                      style: TextStyle(
-                        color: accent,
-                        fontSize: 22,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 0.9,
+                    Flexible(
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: accent,
+                          fontSize: isAiVsAi ? 18 : 22,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 0.7,
+                        ),
                       ),
                     ),
                   ],
@@ -162,9 +187,11 @@ class _ResultOverlayState extends State<ResultOverlay> {
                   child: Text(
                     isTwoVsTwo
                         ? 'Bạn + ${widget.allyBadge} ${widget.allyName}  VS  ${widget.opponentBadge} ${widget.opponentName} + ${widget.opponent2Badge} ${widget.opponent2Name}'
-                        : widget.opponentStyle.isEmpty
-                            ? '${widget.opponentBadge} ${widget.opponentName} • ${widget.difficulty.label}'
-                            : '${widget.opponentBadge} ${widget.opponentName} • ${widget.opponentStyle} • ${widget.difficulty.label}',
+                        : isAiVsAi
+                            ? '${widget.allyBadge} ${widget.allyName}  VS  ${widget.opponentBadge} ${widget.opponentName}'
+                            : widget.opponentStyle.isEmpty
+                                ? '${widget.opponentBadge} ${widget.opponentName} • ${widget.difficulty.label}'
+                                : '${widget.opponentBadge} ${widget.opponentName} • ${widget.opponentStyle} • ${widget.difficulty.label}',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
@@ -180,7 +207,11 @@ class _ResultOverlayState extends State<ResultOverlay> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     _ResultCrownBox(
-                      label: isTwoVsTwo ? 'ĐỘI XANH' : 'BẠN',
+                      label: isTwoVsTwo
+                          ? 'ĐỘI XANH'
+                          : isAiVsAi
+                              ? '${widget.allyBadge} ${widget.allyName}'
+                              : 'BẠN',
                       crowns: widget.playerCrowns,
                       color: const Color(0xFF2563EB),
                     ),
@@ -220,30 +251,32 @@ class _ResultOverlayState extends State<ResultOverlay> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        if (isTwoVsTwo) ...[
+                        if (isTwoVsTwo || isAiVsAi) ...[
                           Row(
                             children: [
                               Expanded(
                                 child: _DeckTabButton(
-                                  label: 'Địch 1',
+                                  label: isAiVsAi ? 'AI Đỏ' : 'Địch 1',
                                   selected: _deckTab == 0,
                                   color: const Color(0xFFEF4444),
                                   onTap: () => setState(() => _deckTab = 0),
                                 ),
                               ),
-                              const SizedBox(width: 4),
-                              Expanded(
-                                child: _DeckTabButton(
-                                  label: 'Địch 2',
-                                  selected: _deckTab == 1,
-                                  color: const Color(0xFFF97316),
-                                  onTap: () => setState(() => _deckTab = 1),
+                              if (isTwoVsTwo) ...[
+                                const SizedBox(width: 4),
+                                Expanded(
+                                  child: _DeckTabButton(
+                                    label: 'Địch 2',
+                                    selected: _deckTab == 1,
+                                    color: const Color(0xFFF97316),
+                                    onTap: () => setState(() => _deckTab = 1),
+                                  ),
                                 ),
-                              ),
+                              ],
                               const SizedBox(width: 4),
                               Expanded(
                                 child: _DeckTabButton(
-                                  label: 'Đồng đội',
+                                  label: isAiVsAi ? 'AI Xanh' : 'Đồng đội',
                                   selected: _deckTab == 2,
                                   color: const Color(0xFF38BDF8),
                                   onTap: () => setState(() => _deckTab = 2),
@@ -258,7 +291,7 @@ class _ResultOverlayState extends State<ResultOverlay> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            color: (_deckTab == 2 && isTwoVsTwo)
+                            color: (_deckTab == 2 && (isTwoVsTwo || isAiVsAi))
                                 ? const Color(0xFF7DD3FC)
                                 : const Color(0xFFFCA5A5),
                             fontSize: 10,

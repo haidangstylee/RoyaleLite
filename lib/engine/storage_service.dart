@@ -213,23 +213,33 @@ class StorageService {
     int playerCrowns, {
     MatchHistoryEntry? historyEntry,
   }) async {
+    final isSpectator = historyEntry?.mode == GameMode.aiVsAi;
     final cur = stats.value;
-    final nextWins = cur.wins + (result == MatchResult.playerWin ? 1 : 0);
-    final nextLosses = cur.losses + (result == MatchResult.aiWin ? 1 : 0);
-    final nextDraws = cur.draws + (result == MatchResult.draw ? 1 : 0);
-    final nextCrowns = cur.totalCrowns + playerCrowns;
-    final nextStreak =
-        result == MatchResult.playerWin ? cur.currentStreak + 1 : 0;
+    final nextWins = isSpectator
+        ? cur.wins
+        : cur.wins + (result == MatchResult.playerWin ? 1 : 0);
+    final nextLosses = isSpectator
+        ? cur.losses
+        : cur.losses + (result == MatchResult.aiWin ? 1 : 0);
+    final nextDraws = isSpectator
+        ? cur.draws
+        : cur.draws + (result == MatchResult.draw ? 1 : 0);
+    final nextCrowns = isSpectator ? cur.totalCrowns : cur.totalCrowns + playerCrowns;
+    final nextStreak = isSpectator
+        ? cur.currentStreak
+        : (result == MatchResult.playerWin ? cur.currentStreak + 1 : 0);
     final nextBest = nextStreak > cur.bestStreak ? nextStreak : cur.bestStreak;
 
-    stats.value = PlayerStats(
-      wins: nextWins,
-      losses: nextLosses,
-      draws: nextDraws,
-      totalCrowns: nextCrowns,
-      currentStreak: nextStreak,
-      bestStreak: nextBest,
-    );
+    if (!isSpectator) {
+      stats.value = PlayerStats(
+        wins: nextWins,
+        losses: nextLosses,
+        draws: nextDraws,
+        totalCrowns: nextCrowns,
+        currentStreak: nextStreak,
+        bestStreak: nextBest,
+      );
+    }
 
     List<MatchHistoryEntry>? updatedHistory;
     if (historyEntry != null) {
@@ -241,12 +251,14 @@ class StorageService {
     }
 
     try {
-      await _prefs?.setInt('stats_wins', nextWins);
-      await _prefs?.setInt('stats_losses', nextLosses);
-      await _prefs?.setInt('stats_draws', nextDraws);
-      await _prefs?.setInt('stats_crowns', nextCrowns);
-      await _prefs?.setInt('stats_streak', nextStreak);
-      await _prefs?.setInt('stats_best_streak', nextBest);
+      if (!isSpectator) {
+        await _prefs?.setInt('stats_wins', nextWins);
+        await _prefs?.setInt('stats_losses', nextLosses);
+        await _prefs?.setInt('stats_draws', nextDraws);
+        await _prefs?.setInt('stats_crowns', nextCrowns);
+        await _prefs?.setInt('stats_streak', nextStreak);
+        await _prefs?.setInt('stats_best_streak', nextBest);
+      }
       if (updatedHistory != null) {
         await _prefs?.setStringList(
           'match_history_v1',

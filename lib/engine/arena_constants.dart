@@ -22,7 +22,7 @@ class ArenaConstants {
   static const double tiebreakerDrainPerSec = 145.0;
 
   static const double maxElixir = 10.0;
-  static const double startingElixir = 5.0;
+  static const double startingElixir = 0.0;
   static const double regularElixirPerSec = 1.0 / 2.8;
   static const double doubleElixirPerSec = 1.0 / 1.4;
   static const double twoVsTwoElixirScale = 0.85;

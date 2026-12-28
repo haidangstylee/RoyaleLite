@@ -366,7 +366,7 @@ class _HistoryCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (entry.isTwoVsTwo) ...[
+                if (entry.isTwoVsTwo || entry.mode == GameMode.aiVsAi) ...[
                   const SizedBox(width: 4),
                   Container(
                     padding: const EdgeInsets.symmetric(
@@ -374,12 +374,14 @@ class _HistoryCard extends StatelessWidget {
                       vertical: 1.5,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFACC15),
+                      color: entry.mode == GameMode.aiVsAi
+                          ? const Color(0xFFC084FC)
+                          : const Color(0xFFFACC15),
                       borderRadius: BorderRadius.circular(5),
                     ),
-                    child: const Text(
-                      '2v2',
-                      style: TextStyle(
+                    child: Text(
+                      entry.mode == GameMode.aiVsAi ? 'AI vs AI' : '2v2',
+                      style: const TextStyle(
                         color: Color(0xFF0F172A),
                         fontSize: 8.8,
                         fontWeight: FontWeight.w900,
@@ -439,9 +441,11 @@ class _HistoryCard extends StatelessWidget {
                   child: Text(
                     entry.isTwoVsTwo
                         ? '${entry.allyBadge}${entry.allyName} + Bạn  VS  ${entry.opponentBadge}${entry.opponentName} + ${entry.opponent2Badge}${entry.opponent2Name}'
-                        : entry.opponentStyle.isEmpty
-                            ? entry.opponentName
-                            : '${entry.opponentName} • ${entry.opponentStyle}',
+                        : entry.mode == GameMode.aiVsAi
+                            ? '${entry.allyBadge}${entry.allyName}  VS  ${entry.opponentBadge}${entry.opponentName}'
+                            : entry.opponentStyle.isEmpty
+                                ? entry.opponentName
+                                : '${entry.opponentName} • ${entry.opponentStyle}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -464,7 +468,9 @@ class _HistoryCard extends StatelessWidget {
             Text(
               entry.isTwoVsTwo
                   ? 'Bài địch 1 (${entry.opponentName}):'
-                  : 'Bài đối thủ:',
+                  : entry.mode == GameMode.aiVsAi
+                      ? 'Bài AI Đỏ (${entry.opponentName}):'
+                      : 'Bài đối thủ:',
               style: const TextStyle(
                 color: Color(0xFFFCA5A5),
                 fontSize: 9.5,
@@ -501,9 +507,11 @@ class _HistoryCard extends StatelessWidget {
                 _MiniDeckRow(cardIds: entry.allyDeckIds),
               ],
               const SizedBox(height: 6),
-              const Text(
-                'Bài của bạn:',
-                style: TextStyle(
+              Text(
+                entry.mode == GameMode.aiVsAi
+                    ? 'Bài AI Xanh (${entry.allyName}):'
+                    : 'Bài của bạn:',
+                style: const TextStyle(
                   color: Color(0xFF93C5FD),
                   fontSize: 9.5,
                   fontWeight: FontWeight.w800,

@@ -29,6 +29,7 @@ class HudOverlay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isTwoVsTwo = snapshot.mode == GameMode.twoVsTwo;
+    final isAiVsAi = snapshot.mode == GameMode.aiVsAi;
     final isUrgent = snapshot.phase == MatchPhase.overtime ||
         snapshot.phase == MatchPhase.tiebreaker ||
         snapshot.isDoubleElixir;
@@ -39,9 +40,11 @@ class HudOverlay extends StatelessWidget {
             ? 'OVERTIME'
             : snapshot.isDoubleElixir
                 ? 'x2 ELIXIR'
-                : isTwoVsTwo
-                    ? '2v2 • ${difficulty.label}'
-                    : 'AI • ${difficulty.label}';
+                : isAiVsAi
+                    ? 'AI vs AI'
+                    : isTwoVsTwo
+                        ? '2v2 • ${difficulty.label}'
+                        : 'AI • ${difficulty.label}';
 
     return Container(
       height: isTwoVsTwo ? 50 : 48,
@@ -174,7 +177,7 @@ class HudOverlay extends StatelessWidget {
               ],
             ),
           ),
-          if (isTwoVsTwo) ...[
+          if (isTwoVsTwo || isAiVsAi) ...[
             const SizedBox(width: 4),
             Expanded(
               child: Container(
@@ -202,26 +205,43 @@ class HudOverlay extends StatelessWidget {
                         height: 1.05,
                       ),
                     ),
-                    const SizedBox(height: 2.5),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(3),
-                      child: Container(
-                        height: 5.5,
-                        color: const Color(0xFF1E293B),
-                        child: FractionallySizedBox(
-                          alignment: Alignment.centerLeft,
-                          widthFactor:
-                              (snapshot.allyElixir / 10.0).clamp(0.0, 1.0),
-                          child: Container(
-                            decoration: const BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: [Color(0xFFC084FC), Color(0xFF9333EA)],
+                    if (isAiVsAi)
+                      Text(
+                        snapshot.allyStyle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Color(0xFF7DD3FC),
+                          fontSize: 7.8,
+                          fontWeight: FontWeight.w700,
+                          height: 1.05,
+                        ),
+                      )
+                    else ...[
+                      const SizedBox(height: 2.5),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(3),
+                        child: Container(
+                          height: 5.5,
+                          color: const Color(0xFF1E293B),
+                          child: FractionallySizedBox(
+                            alignment: Alignment.centerLeft,
+                            widthFactor:
+                                (snapshot.allyElixir / 10.0).clamp(0.0, 1.0),
+                            child: Container(
+                              decoration: const BoxDecoration(
+                                gradient: LinearGradient(
+                                  colors: [
+                                    Color(0xFFC084FC),
+                                    Color(0xFF9333EA),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
                         ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ),

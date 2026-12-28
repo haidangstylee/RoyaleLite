@@ -69,13 +69,15 @@ class _HomeScreenState extends State<HomeScreen> {
   void _startBattle() async {
     HapticFeedback.mediumImpact();
     SoundManager.instance.play(SfxKind.uiSelect, volume: 0.8);
+    final needsBlueAi =
+        _mode == GameMode.twoVsTwo || _mode == GameMode.aiVsAi;
     await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => BattleScreen(
           mode: _mode,
           difficulty: _difficulty,
           playerDeckIds: List<String>.from(_deckIds),
-          preferredAllyId: _mode == GameMode.twoVsTwo ? _selectedAllyId : null,
+          preferredAllyId: needsBlueAi ? _selectedAllyId : null,
           preferredOpponentId: _selectedOpponentId,
           preferredOpponent2Id:
               _mode == GameMode.twoVsTwo ? _selectedOpponent2Id : null,
@@ -88,7 +90,9 @@ class _HomeScreenState extends State<HomeScreen> {
   String? get _currentPickedId {
     if (_mode == GameMode.oneVsOne) return _selectedOpponentId;
     if (_pickSeat == 0) return _selectedAllyId;
-    if (_pickSeat == 2) return _selectedOpponent2Id;
+    if (_mode == GameMode.twoVsTwo && _pickSeat == 2) {
+      return _selectedOpponent2Id;
+    }
     return _selectedOpponentId;
   }
 
@@ -98,7 +102,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _selectedOpponentId = id;
       } else if (_pickSeat == 0) {
         _selectedAllyId = id;
-      } else if (_pickSeat == 2) {
+      } else if (_mode == GameMode.twoVsTwo && _pickSeat == 2) {
         _selectedOpponent2Id = id;
       } else {
         _selectedOpponentId = id;
@@ -110,6 +114,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final avgElixir = CardCatalog.averageElixir(_deckIds);
     final isTwoVsTwo = _mode == GameMode.twoVsTwo;
+    final isAiVsAi = _mode == GameMode.aiVsAi;
     final pickedId = _currentPickedId;
     final selectedChar =
         pickedId == null ? null : AiCharacterCatalog.byId(pickedId);
@@ -348,18 +353,19 @@ class _HomeScreenState extends State<HomeScreen> {
                                     Row(
                                       children: [
                                         const Text(
-                                          'CHẾ ĐỘ & ĐỘ KHÓ',
+                                          'CHẾ ĐỘ',
                                           style: TextStyle(
                                             color: Color(0xFFFDE047),
-                                            fontSize: 10.5,
+                                            fontSize: 10.2,
                                             fontWeight: FontWeight.w900,
-                                            letterSpacing: 1.0,
+                                            letterSpacing: 0.8,
                                           ),
                                         ),
                                         const Spacer(),
                                         _ModePill(
                                           label: '1v1',
-                                          selected: !isTwoVsTwo,
+                                          selected:
+                                              _mode == GameMode.oneVsOne,
                                           accent: const Color(0xFF38BDF8),
                                           onTap: () {
                                             HapticFeedback.selectionClick();
@@ -367,7 +373,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                               SfxKind.uiSelect,
                                               volume: 0.65,
                                             );
-                                            StorageService.instance.saveGameMode(
+                                            StorageService.instance
+                                                .saveGameMode(
                                               GameMode.oneVsOne,
                                             );
                                             setState(() {
@@ -376,7 +383,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                             });
                                           },
                                         ),
-                                        const SizedBox(width: 5),
+                                        const SizedBox(width: 4),
                                         _ModePill(
                                           label: '2v2',
                                           selected: isTwoVsTwo,
@@ -387,11 +394,33 @@ class _HomeScreenState extends State<HomeScreen> {
                                               SfxKind.uiSelect,
                                               volume: 0.65,
                                             );
-                                            StorageService.instance.saveGameMode(
+                                            StorageService.instance
+                                                .saveGameMode(
                                               GameMode.twoVsTwo,
                                             );
                                             setState(() {
                                               _mode = GameMode.twoVsTwo;
+                                            });
+                                          },
+                                        ),
+                                        const SizedBox(width: 4),
+                                        _ModePill(
+                                          label: 'AI vs AI',
+                                          selected: isAiVsAi,
+                                          accent: const Color(0xFFC084FC),
+                                          onTap: () {
+                                            HapticFeedback.selectionClick();
+                                            SoundManager.instance.play(
+                                              SfxKind.uiSelect,
+                                              volume: 0.65,
+                                            );
+                                            StorageService.instance
+                                                .saveGameMode(
+                                              GameMode.aiVsAi,
+                                            );
+                                            setState(() {
+                                              _mode = GameMode.aiVsAi;
+                                              if (_pickSeat == 2) _pickSeat = 0;
                                             });
                                           },
                                         ),
@@ -525,7 +554,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    if (!isTwoVsTwo)
+                                    if (_mode == GameMode.oneVsOne)
                                       Row(
                                         children: [
                                           const Text(
@@ -547,6 +576,34 @@ class _HomeScreenState extends State<HomeScreen> {
                                                   const Color(0xFFFDE047),
                                               fontSize: 10,
                                               fontWeight: FontWeight.w900,
+                                            ),
+                                          ),
+                                        ],
+                                      )
+                                    else if (isAiVsAi)
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: _SeatTab(
+                                              label: _selectedAllyId == null
+                                                  ? '🔵 AI Xanh (Ngẫu nhiên)'
+                                                  : '🔵 ${AiCharacterCatalog.byId(_selectedAllyId!).name}',
+                                              selected: _pickSeat == 0,
+                                              accent: const Color(0xFF38BDF8),
+                                              onTap: () =>
+                                                  setState(() => _pickSeat = 0),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Expanded(
+                                            child: _SeatTab(
+                                              label: _selectedOpponentId == null
+                                                  ? '🔴 AI Đỏ (Ngẫu nhiên)'
+                                                  : '🔴 ${AiCharacterCatalog.byId(_selectedOpponentId!).name}',
+                                              selected: _pickSeat == 1,
+                                              accent: const Color(0xFFF87171),
+                                              onTap: () =>
+                                                  setState(() => _pickSeat = 1),
                                             ),
                                           ),
                                         ],
@@ -643,9 +700,11 @@ class _HomeScreenState extends State<HomeScreen> {
                                     const SizedBox(height: 5),
                                     Text(
                                       selectedChar == null
-                                          ? (isTwoVsTwo
-                                              ? 'Chế độ 2v2: bốc ngẫu nhiên Đồng đội & 2 Đối thủ AI (tháp +45% HP)'
-                                              : 'Tự động bốc ngẫu nhiên 1 trong 10 nhân vật với lối đánh & bộ bài riêng')
+                                          ? (isAiVsAi
+                                              ? 'Xem 2 AI tự đấu với nhau (hồi dầu 1.0× công bằng, có nút tua 1×/2×)'
+                                              : isTwoVsTwo
+                                                  ? 'Chế độ 2v2: bốc ngẫu nhiên Đồng đội & 2 Đối thủ AI (tháp +45% HP)'
+                                                  : 'Tự động bốc ngẫu nhiên 1 trong 10 nhân vật với lối đánh & bộ bài riêng')
                                           : '${selectedChar.name}: ${selectedChar.description}',
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
@@ -906,9 +965,11 @@ class _HomeScreenState extends State<HomeScreen> {
                                 lipColor: const Color(0xFF92400E),
                                 borderColor: const Color(0xFFFEF9C3),
                                 icon: Icons.play_arrow_rounded,
-                                label: isTwoVsTwo
-                                    ? 'CHIẾN ĐẤU 2v2!'
-                                    : 'CHIẾN ĐẤU!',
+                                label: isAiVsAi
+                                    ? 'XEM AI ĐẤU!'
+                                    : isTwoVsTwo
+                                        ? 'CHIẾN ĐẤU 2v2!'
+                                        : 'CHIẾN ĐẤU!',
                                 textColor: const Color(0xFF451A03),
                                 fontSize: 19,
                                 onTap: _startBattle,
