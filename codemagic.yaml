@@ -15,15 +15,11 @@ workflows:
         script: |
           set -euo pipefail
           if [ ! -d "ios/Runner.xcodeproj" ]; then
-            echo "ios/Runner.xcodeproj not found — generating iOS scaffolding..."
-            if [ -f "ios/Podfile" ]; then
-              cp ios/Podfile /tmp/Podfile.custom
-            fi
+            echo "ios/Runner.xcodeproj not found — generating clean SwiftPM iOS scaffolding..."
+            rm -f ios/Podfile ios/Podfile.lock
+            rm -rf ios/Pods
             flutter create --platforms=ios --org com.royalelite --project-name royale_lite .
             rm -f test/widget_test.dart
-            if [ -f /tmp/Podfile.custom ]; then
-              mv /tmp/Podfile.custom ios/Podfile
-            fi
           fi
 
       - name: Configure iOS 15.0 target and portrait orientation
