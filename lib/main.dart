@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'engine/sound_manager.dart';
 import 'screens/home_screen.dart';
 
 Future<void> main() async {
@@ -18,6 +19,9 @@ Future<void> main() async {
       systemNavigationBarIconBrightness: Brightness.light,
     ),
   );
+
+  // Khởi tạo AudioPool nền không chặn khung hình đầu tiên trên iPhone 6s
+  SoundManager.instance.init();
 
   runApp(const RoyaleLiteApp());
 }

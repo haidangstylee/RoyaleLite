@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../engine/arena_constants.dart';
 import '../engine/game_engine.dart';
+import '../engine/sound_manager.dart';
 import '../models/card_catalog.dart';
 import '../models/game_state.dart';
 import '../widgets/arena_painter.dart';
@@ -46,9 +47,13 @@ class _BattleScreenState extends State<BattleScreen>
       difficulty: widget.difficulty,
       playerDeckIds: widget.playerDeckIds,
       onHaptic: _handleHaptic,
+      onSfx: (kind, vol) => SoundManager.instance.play(kind, volume: vol),
+      onCardDeploySfx: (card, isPlayer) =>
+          SoundManager.instance.playDeployForCard(card, isPlayer: isPlayer),
     );
 
     _preloadCardPortraits();
+    SoundManager.instance.play(SfxKind.battleStart, volume: 0.78);
     _ticker = createTicker(_onTick)..start();
   }
 
@@ -195,10 +200,17 @@ class _BattleScreenState extends State<BattleScreen>
               children: [
                 Column(
                   children: [
-                    HudOverlay(
-                      snapshot: snap,
-                      difficulty: widget.difficulty,
-                      onPauseTap: _engine.togglePause,
+                    ValueListenableBuilder<bool>(
+                      valueListenable: SoundManager.instance.enabled,
+                      builder: (context, soundOn, _) {
+                        return HudOverlay(
+                          snapshot: snap,
+                          difficulty: widget.difficulty,
+                          soundEnabled: soundOn,
+                          onToggleSound: SoundManager.instance.toggleEnabled,
+                          onPauseTap: _engine.togglePause,
+                        );
+                      },
                     ),
                     Expanded(
                       child: Container(
@@ -270,6 +282,10 @@ class _BattleScreenState extends State<BattleScreen>
                                             snap.phase == MatchPhase.tiebreaker,
                                         onTap: () {
                                           HapticFeedback.selectionClick();
+                                          SoundManager.instance.play(
+                                            SfxKind.uiSelect,
+                                            volume: 0.55,
+                                          );
                                           _engine.selectHandIndex(i);
                                         },
                                       ),
@@ -327,6 +343,8 @@ class _BattleScreenState extends State<BattleScreen>
                     onResume: _engine.togglePause,
                     onRestart: () {
                       _lastTick = null;
+                      SoundManager.instance
+                          .play(SfxKind.battleStart, volume: 0.78);
                       _engine.restartMatch();
                     },
                     onExitHome: () => Navigator.of(context).pop(),
@@ -340,6 +358,8 @@ class _BattleScreenState extends State<BattleScreen>
                     difficulty: widget.difficulty,
                     onRematch: () {
                       _lastTick = null;
+                      SoundManager.instance
+                          .play(SfxKind.battleStart, volume: 0.78);
                       _engine.restartMatch();
                     },
                     onExitHome: () => Navigator.of(context).pop(),

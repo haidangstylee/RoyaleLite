@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../engine/sound_manager.dart';
 import '../models/card_catalog.dart';
 import '../models/card_model.dart';
 import '../widgets/card_slot_widget.dart';
@@ -32,6 +33,7 @@ class _DeckScreenState extends State<DeckScreen> {
 
   void _toggleCard(CardModel card) {
     HapticFeedback.selectionClick();
+    SoundManager.instance.play(SfxKind.uiSelect, volume: 0.55);
     setState(() {
       _focusedCard = card;
       if (_selectedIds.contains(card.id)) {
@@ -44,6 +46,7 @@ class _DeckScreenState extends State<DeckScreen> {
 
   void _randomizeDeck() {
     HapticFeedback.lightImpact();
+    SoundManager.instance.play(SfxKind.deploySwarm, volume: 0.6);
     setState(() {
       _selectedIds
         ..clear()
@@ -55,6 +58,7 @@ class _DeckScreenState extends State<DeckScreen> {
   void _saveAndClose() {
     if (_selectedIds.length != CardCatalog.deckSize) return;
     HapticFeedback.mediumImpact();
+    SoundManager.instance.play(SfxKind.uiSelect, volume: 0.72);
     Navigator.of(context).pop(_selectedIds.toList(growable: false));
   }
 

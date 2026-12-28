@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../engine/sound_manager.dart';
 import '../models/card_catalog.dart';
 import '../models/game_state.dart';
 import 'battle_screen.dart';
@@ -18,6 +19,7 @@ class _HomeScreenState extends State<HomeScreen> {
   List<String> _deckIds = List<String>.from(CardCatalog.defaultPlayerDeckIds);
 
   Future<void> _openDeckScreen() async {
+    SoundManager.instance.play(SfxKind.uiSelect, volume: 0.6);
     final updated = await Navigator.of(context).push<List<String>>(
       MaterialPageRoute(
         builder: (_) => DeckScreen(initialDeckIds: _deckIds),
@@ -30,6 +32,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _startBattle() {
     HapticFeedback.mediumImpact();
+    SoundManager.instance.play(SfxKind.uiSelect, volume: 0.7);
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => BattleScreen(
@@ -62,7 +65,32 @@ class _HomeScreenState extends State<HomeScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
             child: Column(
               children: [
-                const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: ValueListenableBuilder<bool>(
+                    valueListenable: SoundManager.instance.enabled,
+                    builder: (context, soundOn, _) {
+                      return IconButton(
+                        onPressed: SoundManager.instance.toggleEnabled,
+                        style: IconButton.styleFrom(
+                          backgroundColor:
+                              const Color(0xFF1E293B).withAlpha(220),
+                          side: const BorderSide(color: Color(0xFF475569)),
+                        ),
+                        icon: Icon(
+                          soundOn
+                              ? Icons.volume_up_rounded
+                              : Icons.volume_off_rounded,
+                          color: soundOn
+                              ? const Color(0xFFFACC15)
+                              : const Color(0xFF94A3B8),
+                          size: 20,
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 2),
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
@@ -128,6 +156,8 @@ class _HomeScreenState extends State<HomeScreen> {
                               child: GestureDetector(
                                 onTap: () {
                                   HapticFeedback.selectionClick();
+                                  SoundManager.instance
+                                      .play(SfxKind.uiSelect, volume: 0.6);
                                   setState(() => _difficulty = diff);
                                 },
                                 child: AnimatedContainer(

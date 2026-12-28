@@ -14,6 +14,7 @@ import '../models/tower_model.dart';
 import '../models/unit_model.dart';
 import 'arena_constants.dart';
 import 'deck_manager.dart';
+import 'sound_manager.dart';
 
 enum HapticKind { dropCard, towerDown, spellHit, phaseAlert }
 
@@ -24,6 +25,8 @@ class GameEngine extends ChangeNotifier {
   final AiDifficulty difficulty;
   final List<String> playerDeckIds;
   final void Function(HapticKind kind)? onHaptic;
+  final void Function(SfxKind kind, double volume)? onSfx;
+  final void Function(CardModel card, bool isPlayer)? onCardDeploySfx;
 
   final Random _rng = Random();
   late final DeckManager playerDeck;
@@ -66,6 +69,8 @@ class GameEngine extends ChangeNotifier {
     required this.difficulty,
     required this.playerDeckIds,
     this.onHaptic,
+    this.onSfx,
+    this.onCardDeploySfx,
   }) {
     playerDeck = DeckManager(playerDeckIds, _rng);
     aiDeck = DeckManager(_pickAiDeckIds(), _rng);
@@ -260,6 +265,8 @@ class GameEngine extends ChangeNotifier {
       return;
     }
 
+    onCardDeploySfx?.call(card, team == Team.player);
+
     _addEffect(SpellEffectModel(
       kind: EffectKind.spawnPulse,
       x: x,
@@ -360,6 +367,10 @@ class GameEngine extends ChangeNotifier {
       return;
     }
 
+    if (card.spellKind == SpellKind.arrows) {
+      onSfx?.call(SfxKind.spellArrows, team == Team.player ? 0.78 : 0.48);
+    }
+
     projectiles.add(ProjectileModel(
       uid: _nextUid++,
       team: team,
@@ -441,6 +452,7 @@ class GameEngine extends ChangeNotifier {
       phase = MatchPhase.doubleElixir;
       _showBanner('⚡ x2 ELIXIR!', 1.8);
       onHaptic?.call(HapticKind.phaseAlert);
+      onSfx?.call(SfxKind.fanfareAlert, 0.85);
       _emitHudNow();
     }
 
@@ -455,6 +467,7 @@ class GameEngine extends ChangeNotifier {
         remainingSeconds = ArenaConstants.overtimeDuration;
         _showBanner('OVERTIME!', 2.0);
         onHaptic?.call(HapticKind.phaseAlert);
+        onSfx?.call(SfxKind.fanfareAlert, 0.85);
         _emitHudNow();
       } else if (phase == MatchPhase.overtime) {
         phase = MatchPhase.tiebreaker;
@@ -463,6 +476,7 @@ class GameEngine extends ChangeNotifier {
         previewY = null;
         _showBanner('TIEBREAKER!', 2.2);
         onHaptic?.call(HapticKind.phaseAlert);
+        onSfx?.call(SfxKind.fanfareAlert, 0.90);
         _emitHudNow();
       }
     }
@@ -548,6 +562,10 @@ class GameEngine extends ChangeNotifier {
         if (tower.attackCooldown <= 0.0) {
           tower.attackCooldown = tower.attackInterval;
           tower.recoilTimer = 0.14;
+          onSfx?.call(
+            SfxKind.shotCannon,
+            tower.team == Team.player ? 0.34 : 0.24,
+          );
           projectiles.add(ProjectileModel(
             uid: _nextUid++,
             team: tower.team,
@@ -753,6 +771,12 @@ class GameEngine extends ChangeNotifier {
                   ? ProjectileKind.fireBreath
                   : ProjectileKind.magicOrb;
 
+      if (kind == ProjectileKind.arrow || kind == ProjectileKind.spear) {
+        onSfx?.call(SfxKind.shotArrow, u.team == Team.player ? 0.36 : 0.24);
+      } else {
+        onSfx?.call(SfxKind.shotCannon, u.team == Team.player ? 0.32 : 0.22);
+      }
+
       projectiles.add(ProjectileModel(
         uid: _nextUid++,
         team: u.team,
@@ -772,6 +796,7 @@ class GameEngine extends ChangeNotifier {
     }
 
     if (u.isSelfSplash) {
+      onSfx?.call(SfxKind.hitHeavy, u.team == Team.player ? 0.48 : 0.32);
       _addEffect(SpellEffectModel(
         kind: EffectKind.ring,
         x: u.x,
@@ -797,12 +822,22 @@ class GameEngine extends ChangeNotifier {
     }
 
     if (unitTarget != null) {
+      final isHeavyHit = u.damage >= 120.0;
+      onSfx?.call(
+        isHeavyHit ? SfxKind.hitHeavy : SfxKind.hitMelee,
+        u.team == Team.player ? (isHeavyHit ? 0.46 : 0.32) : 0.22,
+      );
       _damageUnit(
         unitTarget,
         u.damage,
         showNumber: u.damage >= 95.0 || !unitTarget.isSwarmMember,
       );
     } else if (towerTarget != null) {
+      final isHeavyHit = u.damage >= 120.0;
+      onSfx?.call(
+        isHeavyHit ? SfxKind.hitHeavy : SfxKind.hitMelee,
+        u.team == Team.player ? 0.46 : 0.28,
+      );
       _damageTower(towerTarget, u.damage);
     }
   }
@@ -931,6 +966,10 @@ class GameEngine extends ChangeNotifier {
 
     if (!isArrows) {
       _triggerShake(isZap ? 0.14 : 0.25, isZap ? 2.5 : 5.0);
+      onSfx?.call(
+        isZap ? SfxKind.spellZap : SfxKind.spellFireball,
+        p.team == Team.player ? 0.92 : 0.65,
+      );
     }
     onHaptic?.call(HapticKind.spellHit);
 
@@ -1049,6 +1088,7 @@ class GameEngine extends ChangeNotifier {
     ));
     _triggerShake(0.38, 7.5);
     onHaptic?.call(HapticKind.towerDown);
+    onSfx?.call(SfxKind.towerDown, 0.95);
 
     _addFloatingText(FloatingTextModel(
       text: t.type == TowerType.king ? 'K.O.!' : 'THÁP SẬP!',
@@ -1113,6 +1153,7 @@ class GameEngine extends ChangeNotifier {
         duration: 0.45,
       ));
       _triggerShake(0.18, 3.8);
+      onSfx?.call(SfxKind.spellFireball, 0.72);
       for (final other in units) {
         if (other.team == g.team || other.isDead) continue;
         if (g.distanceTo(other.x, other.y) <=
@@ -1157,6 +1198,14 @@ class GameEngine extends ChangeNotifier {
         : matchResult == MatchResult.aiWin
             ? 'THẤT BẠI!'
             : 'HÒA!';
+    onSfx?.call(
+      matchResult == MatchResult.playerWin
+          ? SfxKind.matchWin
+          : matchResult == MatchResult.aiWin
+              ? SfxKind.matchLose
+              : SfxKind.fanfareAlert,
+      0.92,
+    );
     _emitHudNow();
   }
 

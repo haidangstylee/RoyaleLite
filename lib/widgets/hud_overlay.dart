@@ -5,12 +5,16 @@ import '../models/game_state.dart';
 class HudOverlay extends StatelessWidget {
   final HudSnapshot snapshot;
   final AiDifficulty difficulty;
+  final bool soundEnabled;
+  final VoidCallback onToggleSound;
   final VoidCallback onPauseTap;
 
   const HudOverlay({
     super.key,
     required this.snapshot,
     required this.difficulty,
+    required this.soundEnabled,
+    required this.onToggleSound,
     required this.onPauseTap,
   });
 
@@ -91,6 +95,31 @@ class HudOverlay extends StatelessWidget {
             ),
           ),
           const Spacer(),
+          SizedBox(
+            width: 34,
+            height: 34,
+            child: IconButton(
+              padding: EdgeInsets.zero,
+              onPressed: onToggleSound,
+              style: IconButton.styleFrom(
+                backgroundColor: const Color(0xFF1E293B),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  side: const BorderSide(color: Color(0xFF475569)),
+                ),
+              ),
+              icon: Icon(
+                soundEnabled
+                    ? Icons.volume_up_rounded
+                    : Icons.volume_off_rounded,
+                color: soundEnabled
+                    ? const Color(0xFFFACC15)
+                    : const Color(0xFF64748B),
+                size: 18,
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
           SizedBox(
             width: 34,
             height: 34,
