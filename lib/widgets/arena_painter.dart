@@ -812,11 +812,33 @@ class ArenaPainter extends CustomPainter {
           );
         }
 
-        // Vòng viền phe xanh / đỏ nổi bật
+        // Đế trụ nổi 2.5D dưới quân cờ (lính mặt đất bật cao rõ khối khỏi mặt cỏ)
+        final tokenDepth = u.isFlying ? 0.0 : (u.isSwarmMember ? 3.2 : 5.2);
+        final pedestalColor =
+            isPlayer ? const Color(0xFF1E3A8A) : const Color(0xFF7F1D1D);
+        if (tokenDepth > 0.0) {
+          _fillPaint.color = pedestalColor;
+          canvas.drawCircle(
+            Offset(cx, cy + tokenDepth),
+            tokenR + 2.0,
+            _fillPaint,
+          );
+          canvas.drawRect(
+            Rect.fromLTRB(
+              cx - tokenR - 2.0,
+              cy,
+              cx + tokenR + 2.0,
+              cy + tokenDepth,
+            ),
+            _fillPaint,
+          );
+        }
+
+        // Vòng viền phe xanh / đỏ nổi bật kiểu mặt quân cờ 2.5D
         _fillPaint.color = ringColor;
         canvas.drawCircle(Offset(cx, cy), tokenR + 2.0, _fillPaint);
-        _fillPaint.color = Colors.white.withAlpha(235);
-        canvas.drawCircle(Offset(cx, cy), tokenR + 0.4, _fillPaint);
+        _fillPaint.color = Colors.white.withAlpha(240);
+        canvas.drawCircle(Offset(cx, cy), tokenR + 0.5, _fillPaint);
 
         // Vẽ trực tiếp ảnh tròn đã pre-clip (1 GPU quad duy nhất, giữ mượt 60fps)
         final srcRect = Rect.fromLTWH(
@@ -830,6 +852,19 @@ class ArenaPainter extends CustomPainter {
           radius: tokenR - 0.8,
         );
         canvas.drawImageRect(portrait, srcRect, dstRect, _imagePaint);
+
+        // Vệt bóng kính vòm 2.5D trên nửa trên mặt quân cờ
+        _strokePaint
+          ..color = Colors.white.withAlpha(95)
+          ..strokeWidth = max(1.4, tokenR * 0.14)
+          ..strokeCap = StrokeCap.round;
+        canvas.drawArc(
+          Rect.fromCircle(center: Offset(cx, cy), radius: tokenR * 0.72),
+          -pi * 0.85,
+          pi * 0.55,
+          false,
+          _strokePaint,
+        );
 
         // Nháy trắng / băng / chậm phủ nhẹ trên chân dung
         if (u.hitFlashTimer > 0.0) {

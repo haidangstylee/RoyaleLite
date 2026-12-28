@@ -192,118 +192,159 @@ class _DeckScreenState extends State<DeckScreen> {
                   return GestureDetector(
                     onTap: () => _toggleCard(card),
                     child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 100),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(11),
-                        border: Border.all(
-                          color: selected
-                              ? const Color(0xFFFACC15)
-                              : focused
-                                  ? Colors.white
-                                  : card.frameColor.withAlpha(110),
-                          width: selected ? 2.6 : 1.5,
-                        ),
+                      duration: const Duration(milliseconds: 110),
+                      transform: Matrix4.translationValues(
+                        0.0,
+                        selected ? -2.5 : 0.0,
+                        0.0,
                       ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(8.5),
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            Image.asset(
-                              card.imageAsset,
-                              fit: BoxFit.cover,
-                              cacheWidth: 256,
-                              errorBuilder: (_, __, ___) => Container(
-                                color: card.primaryColor,
-                                alignment: Alignment.center,
-                                child: Text(
-                                  card.glyph,
-                                  style: TextStyle(
-                                    color: card.secondaryColor,
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w900,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            if (!selected)
-                              Container(color: Colors.black.withAlpha(90)),
-                            Positioned(
-                              left: 0,
-                              right: 0,
-                              bottom: 0,
-                              height: 30,
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    begin: Alignment.topCenter,
-                                    end: Alignment.bottomCenter,
-                                    colors: [
-                                      Colors.transparent,
-                                      Colors.black.withAlpha(220),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                            Positioned(
-                              left: 2,
-                              right: 2,
-                              bottom: 3,
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    card.shortName,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 9.8,
-                                      fontWeight: FontWeight.w900,
-                                      height: 1.0,
-                                    ),
-                                  ),
-                                  Text(
-                                    card.roleLabel,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
+                      padding: const EdgeInsets.only(bottom: 4.0),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(12),
+                        color: selected
+                            ? const Color(0xFF92400E)
+                            : const Color(0xFF0B1120),
+                        boxShadow: [
+                          BoxShadow(
+                            color: selected
+                                ? const Color(0xFFFACC15).withAlpha(95)
+                                : Colors.black54,
+                            blurRadius: selected ? 6 : 2,
+                            offset: const Offset(0, 2.5),
+                          ),
+                        ],
+                      ),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: selected
+                                ? const Color(0xFFFDE047)
+                                : focused
+                                    ? Colors.white
+                                    : card.frameColor.withAlpha(140),
+                            width: selected ? 2.4 : 1.5,
+                          ),
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(8.2),
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              Image.asset(
+                                card.imageAsset,
+                                fit: BoxFit.cover,
+                                cacheWidth: 256,
+                                errorBuilder: (_, __, ___) => Container(
+                                  color: card.primaryColor,
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    card.glyph,
                                     style: TextStyle(
-                                      color: Colors.white.withAlpha(210),
-                                      fontSize: 8.0,
-                                      fontWeight: FontWeight.w600,
-                                      height: 1.15,
+                                      color: card.secondaryColor,
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w900,
                                     ),
                                   ),
-                                ],
+                                ),
                               ),
-                            ),
-                            Positioned(
-                              top: 3,
-                              left: 3,
-                              child: ElixirCostBadge(
-                                cost: card.elixir,
-                                active: selected,
-                                size: 19,
-                              ),
-                            ),
-                            if (selected)
-                              const Positioned(
-                                top: 3,
-                                right: 3,
+                              // Ánh kính chéo 2.5D
+                              Positioned.fill(
                                 child: DecoratedBox(
                                   decoration: BoxDecoration(
-                                    color: Colors.black54,
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: Icon(
-                                    Icons.check_circle_rounded,
-                                    size: 17,
-                                    color: Color(0xFFFACC15),
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
+                                      stops: const [0.0, 0.30, 0.50, 1.0],
+                                      colors: [
+                                        Colors.white.withAlpha(55),
+                                        Colors.white.withAlpha(12),
+                                        Colors.transparent,
+                                        Colors.black.withAlpha(45),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
-                          ],
+                              if (!selected)
+                                Container(color: Colors.black.withAlpha(90)),
+                              Positioned(
+                                left: 0,
+                                right: 0,
+                                bottom: 0,
+                                height: 30,
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                      colors: [
+                                        Colors.transparent,
+                                        Colors.black.withAlpha(220),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              Positioned(
+                                left: 2,
+                                right: 2,
+                                bottom: 3,
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      card.shortName,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 9.8,
+                                        fontWeight: FontWeight.w900,
+                                        height: 1.0,
+                                      ),
+                                    ),
+                                    Text(
+                                      card.roleLabel,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: Colors.white.withAlpha(210),
+                                        fontSize: 8.0,
+                                        fontWeight: FontWeight.w600,
+                                        height: 1.15,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Positioned(
+                                top: 2.5,
+                                left: 2.5,
+                                child: ElixirCostBadge(
+                                  cost: card.elixir,
+                                  active: selected,
+                                  size: 20,
+                                ),
+                              ),
+                              if (selected)
+                                const Positioned(
+                                  top: 3,
+                                  right: 3,
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      color: Colors.black54,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: Icon(
+                                      Icons.check_circle_rounded,
+                                      size: 17,
+                                      color: Color(0xFFFACC15),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
                         ),
                       ),
                     ),

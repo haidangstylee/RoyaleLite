@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../models/card_model.dart';
 
+Color _darkenColor(Color c, [double factor = 0.56]) {
+  return Color.lerp(c, Colors.black, (1.0 - factor).clamp(0.0, 1.0)) ?? c;
+}
+
 class CardSlotWidget extends StatelessWidget {
   final CardModel card;
   final double currentElixir;
@@ -27,134 +31,172 @@ class CardSlotWidget extends StatelessWidget {
         : affordable
             ? card.frameColor
             : const Color(0xFF475569);
+    final lipColor = isSelected
+        ? const Color(0xFF92400E)
+        : affordable
+            ? _darkenColor(card.frameColor, 0.50)
+            : const Color(0xFF1E293B);
+
+    final tilt = Matrix4.translationValues(0.0, isSelected ? -9.5 : 0.0, 0.0)
+      ..setEntry(3, 2, 0.0018)
+      ..rotateX(isSelected ? -0.14 : 0.05);
 
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 110),
-        transform: Matrix4.translationValues(0, isSelected ? -7.0 : 0.0, 0),
+        duration: const Duration(milliseconds: 115),
+        curve: Curves.easeOutBack,
+        transformAlignment: Alignment.bottomCenter,
+        transform: tilt,
+        // Gờ dày 2.5D phía dưới thân thẻ bài
+        padding: EdgeInsets.only(bottom: isSelected ? 5.0 : 4.0),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(11),
-          color: const Color(0xFF0F172A),
-          border: Border.all(
-            color: borderColor,
-            width: isSelected ? 2.8 : 2.0,
-          ),
+          color: lipColor,
           boxShadow: [
             BoxShadow(
               color: isSelected
-                  ? const Color(0xFFFACC15).withAlpha(140)
-                  : Colors.black.withAlpha(110),
-              blurRadius: isSelected ? 10 : 4,
-              offset: const Offset(0, 2),
+                  ? const Color(0xFFFACC15).withAlpha(165)
+                  : Colors.black.withAlpha(145),
+              blurRadius: isSelected ? 11 : 4,
+              offset: Offset(0, isSelected ? 5 : 2.5),
             ),
           ],
         ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(8.5),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              // Ảnh chân dung 3D gốc (cacheWidth 256 giữ RAM nhẹ trên iPhone 6s)
-              Image.asset(
-                card.imageAsset,
-                fit: BoxFit.cover,
-                cacheWidth: 256,
-                errorBuilder: (_, __, ___) => _FallbackCardArt(card: card),
-              ),
-
-              // Dải tối dưới chân để tên thẻ luôn rõ nét
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                height: 24,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.transparent,
-                        Colors.black.withAlpha(215),
-                      ],
-                    ),
-                  ),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(10),
+            color: const Color(0xFF0F172A),
+            border: Border.all(
+              color: borderColor,
+              width: isSelected ? 2.4 : 1.9,
+            ),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(8.0),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                // Ảnh chân dung 3D/2.5D gốc (cacheWidth 256 giữ RAM nhẹ trên iPhone 6s)
+                Image.asset(
+                  card.imageAsset,
+                  fit: BoxFit.cover,
+                  cacheWidth: 256,
+                  errorBuilder: (_, __, ___) => _FallbackCardArt(card: card),
                 ),
-              ),
 
-              // Viền bóng nhẹ phía trên
-              Positioned(
-                left: 0,
-                right: 0,
-                top: 0,
-                height: 10,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.white.withAlpha(75),
-                        Colors.transparent,
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-
-              // Tên ngắn của lá bài
-              Positioned(
-                left: 2,
-                right: 2,
-                bottom: 2.5,
-                child: Text(
-                  card.shortName,
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w900,
-                    height: 1.0,
-                    shadows: [
-                      Shadow(
-                        color: Colors.black.withAlpha(240),
-                        offset: const Offset(0, 1),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-              // Lớp mờ tiến trình hồi Elixir khi chưa đủ tiền
-              if (!affordable)
+                // Dải sáng chéo giả lập kính bóng 2.5D
                 Positioned.fill(
-                  child: Stack(
-                    alignment: Alignment.bottomCenter,
-                    children: [
-                      Container(color: Colors.black.withAlpha(110)),
-                      FractionallySizedBox(
-                        widthFactor: 1.0,
-                        heightFactor: 1.0 - fillRatio,
-                        child: Container(color: Colors.black.withAlpha(90)),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        stops: const [0.0, 0.28, 0.44, 1.0],
+                        colors: [
+                          Colors.white.withAlpha(65),
+                          Colors.white.withAlpha(18),
+                          Colors.transparent,
+                          Colors.black.withAlpha(55),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
 
-              // Huy hiệu giọt Elixir bóng loáng góc trên trái
-              Positioned(
-                top: 2.5,
-                left: 2.5,
-                child: ElixirCostBadge(
-                  cost: card.elixir,
-                  active: affordable,
-                  size: 20,
+                // Dải tối dưới chân để tên thẻ luôn rõ nét
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: 24,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.transparent,
+                          Colors.black.withAlpha(225),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-            ],
+
+                // Viền vát kim loại sáng trên đỉnh mặt thẻ
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 0,
+                  height: 8,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.white.withAlpha(105),
+                          Colors.transparent,
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+
+                // Tên ngắn của lá bài
+                Positioned(
+                  left: 2,
+                  right: 2,
+                  bottom: 2.0,
+                  child: Text(
+                    card.shortName,
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 9.2,
+                      fontWeight: FontWeight.w900,
+                      height: 1.0,
+                      shadows: [
+                        Shadow(
+                          color: Colors.black.withAlpha(245),
+                          offset: const Offset(0, 1.2),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                // Lớp mờ tiến trình hồi Elixir khi chưa đủ dầu
+                if (!affordable)
+                  Positioned.fill(
+                    child: Stack(
+                      alignment: Alignment.bottomCenter,
+                      children: [
+                        Container(color: Colors.black.withAlpha(112)),
+                        FractionallySizedBox(
+                          widthFactor: 1.0,
+                          heightFactor: 1.0 - fillRatio,
+                          child: Container(color: Colors.black.withAlpha(92)),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                // Huy hiệu giọt Elixir 3D góc trên trái
+                Positioned(
+                  top: 2.0,
+                  left: 2.0,
+                  child: ElixirCostBadge(
+                    cost: card.elixir,
+                    active: affordable,
+                    size: 21,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -171,69 +213,91 @@ class NextCardWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: 50,
+      padding: const EdgeInsets.only(bottom: 3.5),
       decoration: BoxDecoration(
-        color: const Color(0xFF1E293B),
-        borderRadius: BorderRadius.circular(9),
-        border: Border.all(color: const Color(0xFF475569), width: 1.4),
+        color: const Color(0xFF0B1120),
+        borderRadius: BorderRadius.circular(10),
+        boxShadow: const [
+          BoxShadow(color: Colors.black54, offset: Offset(0, 2)),
+        ],
       ),
-      padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 3),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Text(
-            'NEXT',
-            style: TextStyle(
-              color: Color(0xFFCBD5E1),
-              fontSize: 8.5,
-              fontWeight: FontWeight.w900,
-              letterSpacing: 0.4,
-              height: 1.0,
-            ),
+      child: Container(
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF283A63), Color(0xFF15203B)],
           ),
-          const SizedBox(height: 3),
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(7),
-              border: Border.all(color: card.frameColor, width: 1.5),
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(5.5),
-              child: Image.asset(
-                card.imageAsset,
-                fit: BoxFit.cover,
-                cacheWidth: 128,
-                errorBuilder: (_, __, ___) => _FallbackCardArt(card: card),
+          borderRadius: BorderRadius.circular(9),
+          border: Border.all(color: const Color(0xFF64748B), width: 1.3),
+        ),
+        padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 3),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Text(
+              'NEXT',
+              style: TextStyle(
+                color: Color(0xFFE2E8F0),
+                fontSize: 8.2,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 0.4,
+                height: 1.0,
               ),
             ),
-          ),
-          const SizedBox(height: 3),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(
-                Icons.water_drop_rounded,
-                size: 9,
-                color: Color(0xFFE879F9),
+            const SizedBox(height: 2.5),
+            Container(
+              width: 38,
+              height: 36,
+              padding: const EdgeInsets.only(bottom: 2.5),
+              decoration: BoxDecoration(
+                color: _darkenColor(card.frameColor, 0.50),
+                borderRadius: BorderRadius.circular(7),
               ),
-              Text(
-                '${card.elixir}',
-                style: const TextStyle(
-                  color: Color(0xFFF5D0FE),
-                  fontSize: 9.5,
-                  fontWeight: FontWeight.w900,
-                  height: 1.0,
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: card.frameColor, width: 1.4),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(4.8),
+                  child: Image.asset(
+                    card.imageAsset,
+                    fit: BoxFit.cover,
+                    cacheWidth: 128,
+                    errorBuilder: (_, __, ___) => _FallbackCardArt(card: card),
+                  ),
                 ),
               ),
-            ],
-          ),
-        ],
+            ),
+            const SizedBox(height: 2.5),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(
+                  Icons.water_drop_rounded,
+                  size: 9,
+                  color: Color(0xFFE879F9),
+                ),
+                Text(
+                  '${card.elixir}',
+                  style: const TextStyle(
+                    color: Color(0xFFF5D0FE),
+                    fontSize: 9.2,
+                    fontWeight: FontWeight.w900,
+                    height: 1.0,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
+/// Huy hiệu giọt dầu Elixir 3D nổi khối có chấm sáng phản quang
 class ElixirCostBadge extends StatelessWidget {
   final int cost;
   final bool active;
@@ -251,32 +315,62 @@ class ElixirCostBadge extends StatelessWidget {
     return Container(
       width: size,
       height: size,
-      alignment: Alignment.center,
+      padding: const EdgeInsets.only(bottom: 1.8),
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: active
-              ? const [Color(0xFFE879F9), Color(0xFF7E22CE)]
-              : const [Color(0xFF64748B), Color(0xFF334155)],
-        ),
-        border: Border.all(color: Colors.white, width: 1.3),
+        color: active ? const Color(0xFF4A044E) : const Color(0xFF0F172A),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withAlpha(140),
-            blurRadius: 2,
-            offset: const Offset(0, 1),
+            color: Colors.black.withAlpha(160),
+            blurRadius: 2.5,
+            offset: const Offset(0, 1.5),
           ),
         ],
       ),
-      child: Text(
-        '$cost',
-        style: TextStyle(
-          color: Colors.white,
-          fontSize: size * 0.56,
-          fontWeight: FontWeight.w900,
-          height: 1.0,
+      child: Container(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: active
+                ? const [
+                    Color(0xFFF5D0FE),
+                    Color(0xFFD946EF),
+                    Color(0xFF7E22CE),
+                  ]
+                : const [Color(0xFF94A3B8), Color(0xFF475569)],
+          ),
+          border: Border.all(color: Colors.white, width: 1.25),
+        ),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Positioned(
+              top: size * 0.14,
+              left: size * 0.22,
+              child: Container(
+                width: size * 0.24,
+                height: size * 0.15,
+                decoration: BoxDecoration(
+                  color: Colors.white.withAlpha(185),
+                  borderRadius: BorderRadius.circular(size),
+                ),
+              ),
+            ),
+            Text(
+              '$cost',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: size * 0.54,
+                fontWeight: FontWeight.w900,
+                height: 1.0,
+                shadows: const [
+                  Shadow(color: Colors.black87, offset: Offset(0, 1)),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
