@@ -7,8 +7,10 @@ import '../engine/sound_manager.dart';
 import '../engine/storage_service.dart';
 import '../models/ai_character.dart';
 import '../models/card_catalog.dart';
+import '../models/card_model.dart';
 import '../models/game_state.dart';
 import '../models/match_history_model.dart';
+import '../widgets/card_art_view.dart';
 import '../widgets/card_slot_widget.dart';
 import '../widgets/settings_dialog.dart';
 import '../widgets/stats_dialog.dart';
@@ -837,8 +839,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     title: 'Bộ ${slot + 1}',
                     subtitle: '${avgE.toStringAsFixed(1)} E',
                     active: active,
-                    imageAsset: leadCard.imageAsset,
-                    fallbackGlyph: leadCard.glyph,
+                    card: leadCard,
                     accent: active
                         ? const Color(0xFFFACC15)
                         : leadCard.frameColor,
@@ -996,23 +997,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: Stack(
                             fit: StackFit.expand,
                             children: [
-                              Image.asset(
-                                card.imageAsset,
-                                fit: BoxFit.cover,
-                                cacheWidth: 160,
-                                errorBuilder: (_, __, ___) => Container(
-                                  color: card.primaryColor,
-                                  alignment: Alignment.center,
-                                  child: Text(
-                                    card.glyph,
-                                    style: TextStyle(
-                                      color: card.secondaryColor,
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w900,
-                                    ),
-                                  ),
-                                ),
-                              ),
+                              CardArtView(card: card),
                               // Ánh kính chéo 2.5D
                               Positioned.fill(
                                 child: DecoratedBox(
@@ -1324,15 +1309,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                       ),
                                       child: ClipRRect(
                                         borderRadius: BorderRadius.circular(3),
-                                        child: Image.asset(
-                                          card.imageAsset,
-                                          fit: BoxFit.cover,
-                                          cacheWidth: 64,
-                                          errorBuilder: (_, __, ___) =>
-                                              Container(
-                                            color: card.primaryColor,
-                                          ),
-                                        ),
+                                        child: CardArtView(card: card),
                                       ),
                                     ),
                                   ),
@@ -1970,8 +1947,7 @@ class _QuickChestSlot extends StatelessWidget {
   final String title;
   final String subtitle;
   final bool active;
-  final String imageAsset;
-  final String fallbackGlyph;
+  final CardModel card;
   final Color accent;
   final VoidCallback onTap;
 
@@ -1979,8 +1955,7 @@ class _QuickChestSlot extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.active,
-    required this.imageAsset,
-    required this.fallbackGlyph,
+    required this.card,
     required this.accent,
     required this.onTap,
   });
@@ -2017,23 +1992,7 @@ class _QuickChestSlot extends StatelessWidget {
               child: SizedBox(
                 width: 30,
                 height: 30,
-                child: Image.asset(
-                  imageAsset,
-                  fit: BoxFit.cover,
-                  cacheWidth: 96,
-                  errorBuilder: (_, __, ___) => Container(
-                    color: accent,
-                    alignment: Alignment.center,
-                    child: Text(
-                      fallbackGlyph,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                  ),
-                ),
+                child: CardArtView(card: card),
               ),
             ),
             const SizedBox(height: 3),

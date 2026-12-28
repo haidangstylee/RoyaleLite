@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/card_catalog.dart';
 import '../models/game_state.dart';
+import '../widgets/card_art_view.dart';
 
 class ResultOverlay extends StatefulWidget {
   final GameMode mode;
@@ -343,23 +344,7 @@ class _ResultOverlayState extends State<ResultOverlay> {
                                   child: Stack(
                                     fit: StackFit.expand,
                                     children: [
-                                      Image.asset(
-                                        card.imageAsset,
-                                        fit: BoxFit.cover,
-                                        cacheWidth: 96,
-                                        errorBuilder: (_, __, ___) => Container(
-                                          color: card.primaryColor,
-                                          alignment: Alignment.center,
-                                          child: Text(
-                                            card.glyph,
-                                            style: TextStyle(
-                                              color: card.secondaryColor,
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w900,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
+                                      CardArtView(card: card),
                                       Positioned(
                                         top: 1.5,
                                         left: 1.5,

@@ -8,6 +8,7 @@ import '../engine/storage_service.dart';
 import '../models/card_catalog.dart';
 import '../models/card_model.dart';
 import '../models/tower_skin.dart';
+import '../widgets/card_art_view.dart';
 import '../widgets/card_slot_widget.dart';
 import '../widgets/tower_skin_painter.dart';
 
@@ -288,23 +289,7 @@ class _DeckScreenState extends State<DeckScreen> {
                           child: Stack(
                             fit: StackFit.expand,
                             children: [
-                              Image.asset(
-                                card.imageAsset,
-                                fit: BoxFit.cover,
-                                cacheWidth: 256,
-                                errorBuilder: (_, __, ___) => Container(
-                                  color: card.primaryColor,
-                                  alignment: Alignment.center,
-                                  child: Text(
-                                    card.glyph,
-                                    style: TextStyle(
-                                      color: card.secondaryColor,
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w900,
-                                    ),
-                                  ),
-                                ),
-                              ),
+                              CardArtView(card: card),
                               // Ánh kính chéo 2.5D
                               Positioned.fill(
                                 child: DecoratedBox(
@@ -432,22 +417,7 @@ class _DeckScreenState extends State<DeckScreen> {
                     ),
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(6.5),
-                      child: Image.asset(
-                        _focusedCard.imageAsset,
-                        fit: BoxFit.cover,
-                        cacheWidth: 128,
-                        errorBuilder: (_, __, ___) => Container(
-                          color: _focusedCard.primaryColor,
-                          alignment: Alignment.center,
-                          child: Text(
-                            _focusedCard.glyph,
-                            style: TextStyle(
-                              color: _focusedCard.secondaryColor,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                        ),
-                      ),
+                      child: CardArtView(card: _focusedCard),
                     ),
                   ),
                   const SizedBox(width: 10),

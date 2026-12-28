@@ -164,14 +164,17 @@ class Unit25dPainter {
       canvas.rotate(lean);
     }
 
-    final headHeight = _drawCharacterBody(
+    final headHeight = _drawCharacterBodyByCode(
       canvas,
-      u,
+      u.unitCode,
       s,
       stride,
       swing,
       hit,
       matchTime,
+      isCharged: u.isCharged,
+      hasShield: u.hasShield,
+      uid: u.uid,
     );
 
     canvas.restore();
@@ -191,16 +194,52 @@ class Unit25dPainter {
     return topOffset;
   }
 
-  double _drawCharacterBody(
+  /// Vẽ nhân vật mẫu trực tiếp trên thẻ bài (giống hệt lúc thả trên sân đấu).
+  void drawPreview(
+    Canvas canvas, {
+    required String unitCode,
+    required double cx,
+    required double footY,
+    required double scale,
+    bool hasShield = true,
+    bool isCharged = false,
+    bool facingLeft = false,
+    double matchTime = 0.0,
+    int uid = 0,
+  }) {
+    canvas.save();
+    canvas.translate(cx, footY);
+    if (facingLeft) {
+      canvas.scale(-1.0, 1.0);
+    }
+    _drawCharacterBodyByCode(
+      canvas,
+      unitCode,
+      scale,
+      0.22,
+      0.0,
+      false,
+      matchTime,
+      isCharged: isCharged,
+      hasShield: hasShield,
+      uid: uid,
+    );
+    canvas.restore();
+  }
+
+  double _drawCharacterBodyByCode(
     Canvas canvas,
-    UnitModel u,
+    String unitCode,
     double s,
     double stride,
     double swing,
     bool hit,
-    double matchTime,
-  ) {
-    switch (u.unitCode) {
+    double matchTime, {
+    required bool isCharged,
+    required bool hasShield,
+    required int uid,
+  }) {
+    switch (unitCode) {
       case 'giant':
         return _drawGiant(canvas, s, stride, swing, hit);
       case 'hog_rider':
@@ -208,7 +247,7 @@ class Unit25dPainter {
       case 'mini_golem':
         return _drawMiniGolem(canvas, s, stride, swing, hit, matchTime);
       case 'battle_ram':
-        return _drawBattleRam(canvas, s, stride, swing, hit, u.isCharged);
+        return _drawBattleRam(canvas, s, stride, swing, hit, isCharged);
       case 'royal_giant':
         return _drawRoyalGiant(canvas, s, stride, swing, hit);
       case 'ice_golem':
@@ -220,9 +259,9 @@ class Unit25dPainter {
       case 'mini_pekka':
         return _drawMiniPekka(canvas, s, stride, swing, hit, matchTime);
       case 'prince':
-        return _drawPrince(canvas, s, stride, swing, hit, u.isCharged);
+        return _drawPrince(canvas, s, stride, swing, hit, isCharged);
       case 'dark_prince':
-        return _drawDarkPrince(canvas, s, stride, swing, hit, u.hasShield, u.isCharged);
+        return _drawDarkPrince(canvas, s, stride, swing, hit, hasShield, isCharged);
       case 'pekka':
         return _drawPekka(canvas, s, stride, swing, hit, matchTime);
       case 'archer':
@@ -246,15 +285,15 @@ class Unit25dPainter {
       case 'barbarian':
         return _drawBarbarian(canvas, s, stride, swing, hit);
       case 'bat':
-        return _drawBat(canvas, s, hit, matchTime, u.uid);
+        return _drawBat(canvas, s, hit, matchTime, uid);
       case 'minion':
-        return _drawMinion(canvas, s, swing, hit, matchTime, u.uid);
+        return _drawMinion(canvas, s, swing, hit, matchTime, uid);
       case 'baby_dragon':
-        return _drawBabyDragon(canvas, s, swing, hit, matchTime, u.uid);
+        return _drawBabyDragon(canvas, s, swing, hit, matchTime, uid);
       case 'mega_minion':
-        return _drawMegaMinion(canvas, s, swing, hit, matchTime, u.uid);
+        return _drawMegaMinion(canvas, s, swing, hit, matchTime, uid);
       case 'balloon':
-        return _drawBalloon(canvas, s, hit, matchTime, u.uid);
+        return _drawBalloon(canvas, s, hit, matchTime, uid);
       default:
         return _drawKnight(canvas, s, stride, swing, hit);
     }

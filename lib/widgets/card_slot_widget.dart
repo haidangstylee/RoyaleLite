@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/card_model.dart';
+import 'card_art_view.dart';
 
 Color _darkenColor(Color c, [double factor = 0.56]) {
   return Color.lerp(c, Colors.black, (1.0 - factor).clamp(0.0, 1.0)) ?? c;
@@ -94,13 +95,8 @@ class CardSlotWidget extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                // Ảnh chân dung 3D/2.5D gốc (cacheWidth 256 giữ RAM nhẹ trên iPhone 6s)
-                Image.asset(
-                  card.imageAsset,
-                  fit: BoxFit.cover,
-                  cacheWidth: 256,
-                  errorBuilder: (_, __, ___) => _FallbackCardArt(card: card),
-                ),
+                // Ảnh thẻ 2.5D đồng bộ 100% với nhân vật / phép thuật khi thả trên sân
+                CardArtView(card: card),
 
                 // Dải sáng chéo giả lập kính bóng 2.5D
                 Positioned.fill(
@@ -279,12 +275,7 @@ class NextCardWidget extends StatelessWidget {
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(4.0),
-                  child: Image.asset(
-                    card.imageAsset,
-                    fit: BoxFit.cover,
-                    cacheWidth: 128,
-                    errorBuilder: (_, __, ___) => _FallbackCardArt(card: card),
-                  ),
+                  child: CardArtView(card: card),
                 ),
               ),
             ),
@@ -389,34 +380,6 @@ class ElixirCostBadge extends StatelessWidget {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _FallbackCardArt extends StatelessWidget {
-  final CardModel card;
-
-  const _FallbackCardArt({required this.card});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [card.primaryColor, card.primaryColor.withAlpha(190)],
-        ),
-      ),
-      alignment: Alignment.center,
-      child: Text(
-        card.glyph,
-        style: TextStyle(
-          color: card.secondaryColor,
-          fontSize: 18,
-          fontWeight: FontWeight.w900,
         ),
       ),
     );

@@ -4,6 +4,7 @@ import '../engine/storage_service.dart';
 import '../models/card_catalog.dart';
 import '../models/game_state.dart';
 import '../models/match_history_model.dart';
+import 'card_art_view.dart';
 
 class StatsDialog extends StatefulWidget {
   final VoidCallback onClose;
@@ -557,23 +558,7 @@ class _MiniDeckRow extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    Image.asset(
-                      card.imageAsset,
-                      fit: BoxFit.cover,
-                      cacheWidth: 64,
-                      errorBuilder: (_, __, ___) => Container(
-                        color: card.primaryColor,
-                        alignment: Alignment.center,
-                        child: Text(
-                          card.glyph,
-                          style: TextStyle(
-                            color: card.secondaryColor,
-                            fontSize: 8.5,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                      ),
-                    ),
+                    CardArtView(card: card),
                     Positioned(
                       top: 1,
                       left: 1,

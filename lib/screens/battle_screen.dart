@@ -11,6 +11,7 @@ import '../models/card_model.dart';
 import '../models/game_state.dart';
 import '../models/tower_skin.dart';
 import '../widgets/arena_painter.dart';
+import '../widgets/card_art_view.dart';
 import '../widgets/card_slot_widget.dart';
 import '../widgets/elixir_bar_widget.dart';
 import '../widgets/emote_widgets.dart';
@@ -1014,23 +1015,7 @@ class _MiniLiveCard extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              Image.asset(
-                card.imageAsset,
-                fit: BoxFit.cover,
-                cacheWidth: 96,
-                errorBuilder: (_, __, ___) => Container(
-                  color: card.primaryColor,
-                  alignment: Alignment.center,
-                  child: Text(
-                    card.glyph,
-                    style: TextStyle(
-                      color: card.secondaryColor,
-                      fontSize: 9,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                ),
-              ),
+              CardArtView(card: card),
               Positioned(
                 top: 1,
                 left: 1,
