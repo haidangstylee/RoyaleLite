@@ -47,7 +47,7 @@ class HudOverlay extends StatelessWidget {
                         : 'AI • ${difficulty.label}';
 
     return Container(
-      height: isTwoVsTwo ? 50 : 48,
+      height: isTwoVsTwo ? 40 : 38,
       padding: const EdgeInsets.symmetric(horizontal: 5),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
@@ -251,15 +251,15 @@ class HudOverlay extends StatelessWidget {
           _CrownBadge(count: snapshot.playerCrowns, isPlayer: true),
           const SizedBox(width: 4),
           SizedBox(
-            width: 30,
-            height: 30,
+            width: 28,
+            height: 28,
             child: IconButton(
               padding: EdgeInsets.zero,
               onPressed: onToggleSound,
               style: IconButton.styleFrom(
                 backgroundColor: const Color(0xFF1E293B),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(7),
                   side: const BorderSide(color: Color(0xFF475569)),
                 ),
               ),
@@ -270,21 +270,21 @@ class HudOverlay extends StatelessWidget {
                 color: soundEnabled
                     ? const Color(0xFFFACC15)
                     : const Color(0xFF64748B),
-                size: 16,
+                size: 15,
               ),
             ),
           ),
           const SizedBox(width: 3),
           SizedBox(
-            width: 30,
-            height: 30,
+            width: 28,
+            height: 28,
             child: IconButton(
               padding: EdgeInsets.zero,
               onPressed: onPauseTap,
               style: IconButton.styleFrom(
                 backgroundColor: const Color(0xFF1E293B),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(7),
                   side: const BorderSide(color: Color(0xFF475569)),
                 ),
               ),
@@ -293,7 +293,7 @@ class HudOverlay extends StatelessWidget {
                     ? Icons.play_arrow_rounded
                     : Icons.pause_rounded,
                 color: Colors.white,
-                size: 18,
+                size: 16.5,
               ),
             ),
           ),

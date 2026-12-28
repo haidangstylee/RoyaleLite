@@ -43,9 +43,14 @@ class ArenaConstants {
   static const double playerExtendedMinY = 8.2;
   static const double aiExtendedMaxY = 15.8;
 
-  static List<TowerModel> createInitialTowers({double hpMultiplier = 1.0}) {
+  static List<TowerModel> createInitialTowers({
+    double hpMultiplier = 1.0,
+    double aiHpMultiplier = 1.0,
+  }) {
     final pHp = princessHp * hpMultiplier;
     final kHp = kingHp * hpMultiplier;
+    final ePHp = princessHp * hpMultiplier * aiHpMultiplier;
+    final eKHp = kingHp * hpMultiplier * aiHpMultiplier;
     return [
       TowerModel(
         id: 'ai_king',
@@ -55,7 +60,7 @@ class ArenaConstants {
         x: width / 2,
         y: 2.35,
         radius: kingRadius,
-        maxHp: kHp,
+        maxHp: eKHp,
         damage: kingDamage,
         attackInterval: kingInterval,
         range: kingRange,
@@ -69,7 +74,7 @@ class ArenaConstants {
         x: leftLaneX,
         y: 5.25,
         radius: princessRadius,
-        maxHp: pHp,
+        maxHp: ePHp,
         damage: princessDamage,
         attackInterval: princessInterval,
         range: princessRange,
@@ -83,7 +88,7 @@ class ArenaConstants {
         x: rightLaneX,
         y: 5.25,
         radius: princessRadius,
-        maxHp: pHp,
+        maxHp: ePHp,
         damage: princessDamage,
         attackInterval: princessInterval,
         range: princessRange,

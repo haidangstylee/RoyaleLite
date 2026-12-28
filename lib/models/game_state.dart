@@ -1,6 +1,6 @@
 import 'emote_model.dart';
 
-enum AiDifficulty { easy, medium, hard }
+enum AiDifficulty { medium, hard, superHard }
 
 enum GameMode { oneVsOne, twoVsTwo, aiVsAi }
 
@@ -31,47 +31,50 @@ extension GameModeX on GameMode {
 extension AiDifficultyX on AiDifficulty {
   String get label {
     switch (this) {
-      case AiDifficulty.easy:
-        return 'Dễ';
       case AiDifficulty.medium:
         return 'Trung bình';
       case AiDifficulty.hard:
         return 'Khó';
+      case AiDifficulty.superHard:
+        return 'Siêu khó';
     }
   }
 
   String get description {
     switch (this) {
-      case AiDifficulty.easy:
-        return 'Phản ứng vừa phải (0.9x Elixir), phòng thủ cơ bản';
       case AiDifficulty.medium:
-        return 'Tăng tốc mạnh (1.15x Elixir), khắc chế & phản công nhanh';
+        return 'Dầu ngang bạn (1.0x) • Trụ địch 1.10x HP • Phản ứng 0.55s';
       case AiDifficulty.hard:
-        return 'Siêu khó x3–x4 (1.32x Elixir), phản ứng 0.24s & combo chuẩn';
+        return 'Dầu ngang bạn (1.0x) • Trụ địch 1.25x HP • Phản ứng 0.28s';
+      case AiDifficulty.superHard:
+        return 'Dầu ngang bạn (1.0x) • Trụ địch 1.55x HP • Phản ứng 0.16s';
     }
   }
 
-  /// Độ khó tăng mạnh gấp ~3–4 lần so với bản đầu
-  double get elixirRateMultiplier {
+  /// Tốc độ hồi dầu ngang nhau 1.00× công bằng tuyệt đối ở mọi mức khó
+  double get elixirRateMultiplier => 1.0;
+
+  /// Máu trụ AI địch tăng theo độ khó để tăng thử thách công bằng
+  double get enemyTowerHpMultiplier {
     switch (this) {
-      case AiDifficulty.easy:
-        return 0.90;
       case AiDifficulty.medium:
-        return 1.15;
+        return 1.10;
       case AiDifficulty.hard:
-        return 1.32;
+        return 1.25;
+      case AiDifficulty.superHard:
+        return 1.55;
     }
   }
 
   /// Tốc độ phản ứng AI (giây)
   double get reactionInterval {
     switch (this) {
-      case AiDifficulty.easy:
-        return 1.45;
       case AiDifficulty.medium:
-        return 0.60;
+        return 0.55;
       case AiDifficulty.hard:
-        return 0.24;
+        return 0.28;
+      case AiDifficulty.superHard:
+        return 0.16;
     }
   }
 }

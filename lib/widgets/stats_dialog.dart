@@ -69,9 +69,12 @@ class _StatsDialogState extends State<StatsDialog> {
                     child: ValueListenableBuilder<List<MatchHistoryEntry>>(
                       valueListenable: StorageService.instance.history,
                       builder: (context, items, _) {
+                        final count = items
+                            .where((e) => e.mode != GameMode.aiVsAi)
+                            .length;
                         return _TabPill(
                           icon: Icons.history_rounded,
-                          label: 'Lịch sử (${items.length}/10)',
+                          label: 'Lịch sử ($count/10)',
                           selected: _tabIndex == 1,
                           onTap: () => setState(() => _tabIndex = 1),
                         );
@@ -178,7 +181,10 @@ class _StatsDialogState extends State<StatsDialog> {
       child: ValueListenableBuilder<List<MatchHistoryEntry>>(
         valueListenable: StorageService.instance.history,
         builder: (context, entries, _) {
-          if (entries.isEmpty) {
+          final filtered = entries
+              .where((e) => e.mode != GameMode.aiVsAi)
+              .toList(growable: false);
+          if (filtered.isEmpty) {
             return Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
@@ -212,10 +218,10 @@ class _StatsDialogState extends State<StatsDialog> {
 
           return ListView.separated(
             shrinkWrap: true,
-            itemCount: entries.length,
+            itemCount: filtered.length,
             separatorBuilder: (_, __) => const SizedBox(height: 8),
             itemBuilder: (context, idx) {
-              final e = entries[idx];
+              final e = filtered[idx];
               final expanded = _expandedMatchIndex == idx;
               return _HistoryCard(
                 entry: e,

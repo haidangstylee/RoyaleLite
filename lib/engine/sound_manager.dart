@@ -49,6 +49,7 @@ enum SfxKind {
   matchLose,
   emoteLaugh,
   emoteCheer,
+  emoteGg,
   emoteAngry,
   emoteCry,
   emoteWow,
@@ -142,13 +143,14 @@ class SoundManager {
     SfxKind.fanfareAlert: _SfxSpec('fanfare_alert.wav', cooldownMs: 250),
     SfxKind.matchWin: _SfxSpec('match_win.wav', cooldownMs: 350),
     SfxKind.matchLose: _SfxSpec('match_lose.wav', cooldownMs: 350),
-    SfxKind.emoteLaugh: _SfxSpec('emote_laugh.wav', cooldownMs: 250),
-    SfxKind.emoteCheer: _SfxSpec('emote_cheer.wav', cooldownMs: 250),
-    SfxKind.emoteAngry: _SfxSpec('emote_angry.wav', cooldownMs: 250),
-    SfxKind.emoteCry: _SfxSpec('emote_cry.wav', cooldownMs: 250),
-    SfxKind.emoteWow: _SfxSpec('emote_wow.wav', cooldownMs: 250),
-    SfxKind.emoteFire: _SfxSpec('emote_fire.wav', cooldownMs: 250),
-    SfxKind.emoteCrown: _SfxSpec('emote_crown.wav', cooldownMs: 250),
+    SfxKind.emoteLaugh: _SfxSpec('emote_laugh.wav', maxPlayers: 2, cooldownMs: 220),
+    SfxKind.emoteCheer: _SfxSpec('emote_cheer.wav', maxPlayers: 2, cooldownMs: 220),
+    SfxKind.emoteGg: _SfxSpec('emote_gg.wav', maxPlayers: 2, cooldownMs: 220),
+    SfxKind.emoteAngry: _SfxSpec('emote_angry.wav', maxPlayers: 2, cooldownMs: 220),
+    SfxKind.emoteCry: _SfxSpec('emote_cry.wav', maxPlayers: 2, cooldownMs: 220),
+    SfxKind.emoteWow: _SfxSpec('emote_wow.wav', maxPlayers: 2, cooldownMs: 220),
+    SfxKind.emoteFire: _SfxSpec('emote_fire.wav', maxPlayers: 2, cooldownMs: 220),
+    SfxKind.emoteCrown: _SfxSpec('emote_crown.wav', maxPlayers: 2, cooldownMs: 220),
   };
 
   final ValueNotifier<bool> enabled = ValueNotifier<bool>(true);
@@ -464,8 +466,10 @@ class SoundManager {
         play(SfxKind.emoteLaugh, volume: vol);
         break;
       case EmoteKind.thumbsUp:
-      case EmoteKind.gg:
         play(SfxKind.emoteCheer, volume: vol);
+        break;
+      case EmoteKind.gg:
+        play(SfxKind.emoteGg, volume: vol);
         break;
       case EmoteKind.angry:
         play(SfxKind.emoteAngry, volume: vol);

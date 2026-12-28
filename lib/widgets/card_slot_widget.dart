@@ -11,7 +11,12 @@ class CardSlotWidget extends StatelessWidget {
   final double currentElixir;
   final bool isSelected;
   final bool isLocked;
+  final bool isDragging;
   final VoidCallback? onTap;
+  final GestureDragStartCallback? onPanStart;
+  final GestureDragUpdateCallback? onPanUpdate;
+  final GestureDragEndCallback? onPanEnd;
+  final GestureDragCancelCallback? onPanCancel;
 
   const CardSlotWidget({
     super.key,
@@ -19,7 +24,12 @@ class CardSlotWidget extends StatelessWidget {
     required this.currentElixir,
     required this.isSelected,
     this.isLocked = false,
+    this.isDragging = false,
     this.onTap,
+    this.onPanStart,
+    this.onPanUpdate,
+    this.onPanEnd,
+    this.onPanCancel,
   });
 
   @override
@@ -42,8 +52,15 @@ class CardSlotWidget extends StatelessWidget {
       ..rotateX(isSelected ? -0.14 : 0.05);
 
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      child: AnimatedContainer(
+      onPanStart: onPanStart,
+      onPanUpdate: onPanUpdate,
+      onPanEnd: onPanEnd,
+      onPanCancel: onPanCancel,
+      child: Opacity(
+        opacity: isDragging ? 0.35 : 1.0,
+        child: AnimatedContainer(
         duration: const Duration(milliseconds: 115),
         curve: Curves.easeOutBack,
         transformAlignment: Alignment.bottomCenter,
@@ -199,6 +216,7 @@ class CardSlotWidget extends StatelessWidget {
             ),
           ),
         ),
+        ),
       ),
     );
   }
@@ -212,11 +230,11 @@ class NextCardWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 50,
-      padding: const EdgeInsets.only(bottom: 3.5),
+      width: 39,
+      padding: const EdgeInsets.only(bottom: 3.0),
       decoration: BoxDecoration(
         color: const Color(0xFF0B1120),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(9),
         boxShadow: const [
           BoxShadow(color: Colors.black54, offset: Offset(0, 2)),
         ],
@@ -228,10 +246,10 @@ class NextCardWidget extends StatelessWidget {
             end: Alignment.bottomCenter,
             colors: [Color(0xFF283A63), Color(0xFF15203B)],
           ),
-          borderRadius: BorderRadius.circular(9),
-          border: Border.all(color: const Color(0xFF64748B), width: 1.3),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: const Color(0xFF64748B), width: 1.2),
         ),
-        padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 3),
+        padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 2.5),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -239,28 +257,28 @@ class NextCardWidget extends StatelessWidget {
               'NEXT',
               style: TextStyle(
                 color: Color(0xFFE2E8F0),
-                fontSize: 8.2,
+                fontSize: 7.0,
                 fontWeight: FontWeight.w900,
-                letterSpacing: 0.4,
+                letterSpacing: 0.3,
                 height: 1.0,
               ),
             ),
             const SizedBox(height: 2.5),
             Container(
-              width: 38,
-              height: 36,
-              padding: const EdgeInsets.only(bottom: 2.5),
+              width: 30,
+              height: 30,
+              padding: const EdgeInsets.only(bottom: 2.0),
               decoration: BoxDecoration(
                 color: _darkenColor(card.frameColor, 0.50),
-                borderRadius: BorderRadius.circular(7),
+                borderRadius: BorderRadius.circular(6),
               ),
               child: Container(
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: card.frameColor, width: 1.4),
+                  borderRadius: BorderRadius.circular(5),
+                  border: Border.all(color: card.frameColor, width: 1.2),
                 ),
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(4.8),
+                  borderRadius: BorderRadius.circular(4.0),
                   child: Image.asset(
                     card.imageAsset,
                     fit: BoxFit.cover,
@@ -276,14 +294,14 @@ class NextCardWidget extends StatelessWidget {
               children: [
                 const Icon(
                   Icons.water_drop_rounded,
-                  size: 9,
+                  size: 8.5,
                   color: Color(0xFFE879F9),
                 ),
                 Text(
                   '${card.elixir}',
                   style: const TextStyle(
                     color: Color(0xFFF5D0FE),
-                    fontSize: 9.2,
+                    fontSize: 9.0,
                     fontWeight: FontWeight.w900,
                     height: 1.0,
                   ),

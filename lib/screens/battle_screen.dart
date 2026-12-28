@@ -48,10 +48,13 @@ class _BattleScreenState extends State<BattleScreen>
   late final Ticker _ticker;
   Duration? _lastTick;
   final GlobalKey _arenaKey = GlobalKey();
+  final GlobalKey _stackKey = GlobalKey();
   Map<String, ui.Image> _cardImages = const {};
   bool _showEmotePicker = false;
   bool _showSettings = false;
   double _spectatorSpeed = 1.0;
+  int? _draggingHandIndex;
+  Offset? _dragStackPos;
   MatchPhase _lastBgmPhase = MatchPhase.regular;
 
   @override
@@ -205,6 +208,90 @@ class _BattleScreenState extends State<BattleScreen>
     return (ax, ay);
   }
 
+  (double, double)? _globalToArenaCoords(Offset globalPos) {
+    final renderBox =
+        _arenaKey.currentContext?.findRenderObject() as RenderBox?;
+    if (renderBox == null || !renderBox.hasSize) return null;
+    // Lệch nhẹ lên trên 22pt để ngón tay không che vị trí thả bài
+    final local = renderBox.globalToLocal(globalPos - const Offset(0, 22));
+    if (local.dx < 0 ||
+        local.dy < 0 ||
+        local.dx > renderBox.size.width ||
+        local.dy > renderBox.size.height) {
+      return null;
+    }
+    final ax = (local.dx / renderBox.size.width) * ArenaConstants.width;
+    final ay = (local.dy / renderBox.size.height) * ArenaConstants.height;
+    return (ax, ay);
+  }
+
+  void _updateDragGhost(Offset globalPos) {
+    final stackBox =
+        _stackKey.currentContext?.findRenderObject() as RenderBox?;
+    if (stackBox == null || !stackBox.hasSize) return;
+    setState(() {
+      _dragStackPos = stackBox.globalToLocal(globalPos - const Offset(0, 26));
+    });
+  }
+
+  void _handleCardDragStart(int i, DragStartDetails d) {
+    if (_engine.phase == MatchPhase.ended ||
+        _engine.phase == MatchPhase.tiebreaker) {
+      return;
+    }
+    final card = _engine.playerDeck.cardAt(i);
+    if (_engine.playerElixir < card.elixir) return;
+    HapticFeedback.selectionClick();
+    SoundManager.instance.play(SfxKind.uiSelect, volume: 0.50);
+    _draggingHandIndex = i;
+    _engine.selectHandIndex(i);
+    _updateDragGhost(d.globalPosition);
+    final pos = _globalToArenaCoords(d.globalPosition);
+    if (pos != null) {
+      _engine.updatePreview(pos.$1, pos.$2);
+    } else {
+      _engine.updatePreview(null, null);
+    }
+  }
+
+  void _handleCardDragUpdate(int i, DragUpdateDetails d) {
+    if (_draggingHandIndex != i) return;
+    _updateDragGhost(d.globalPosition);
+    final pos = _globalToArenaCoords(d.globalPosition);
+    if (pos != null) {
+      _engine.updatePreview(pos.$1, pos.$2);
+    } else {
+      _engine.updatePreview(null, null);
+    }
+  }
+
+  void _handleCardDragEnd(int i, DragEndDetails d) {
+    if (_draggingHandIndex != i) return;
+    final px = _engine.previewX;
+    final py = _engine.previewY;
+    setState(() {
+      _draggingHandIndex = null;
+      _dragStackPos = null;
+    });
+    if (px != null && py != null) {
+      final played = _engine.tryPlayPlayerCard(i, px, py);
+      if (!played) {
+        _engine.updatePreview(null, null);
+      }
+    } else {
+      _engine.selectHandIndex(null);
+    }
+  }
+
+  void _handleCardDragCancel() {
+    if (_draggingHandIndex == null) return;
+    setState(() {
+      _draggingHandIndex = null;
+      _dragStackPos = null;
+    });
+    _engine.updatePreview(null, null);
+  }
+
   void _handleArenaTapUp(TapUpDetails details) {
     final selectedIdx = _engine.selectedHandIndex;
     if (selectedIdx == null) return;
@@ -249,6 +336,7 @@ class _BattleScreenState extends State<BattleScreen>
           valueListenable: _engine.hud,
           builder: (context, snap, _) {
             return Stack(
+              key: _stackKey,
               children: [
                 Column(
                   children: [
@@ -277,36 +365,29 @@ class _BattleScreenState extends State<BattleScreen>
                         accent: const Color(0xFFEF4444),
                         isTop: true,
                       ),
+                    // Mở rộng sân đấu 100% full-bleed (không chừa dải tối hai bên)
                     Expanded(
-                      child: Container(
-                        color: const Color(0xFF142716),
-                        alignment: Alignment.center,
-                        child: AspectRatio(
-                          aspectRatio:
-                              ArenaConstants.width / ArenaConstants.height,
-                          child: RepaintBoundary(
-                            child: GestureDetector(
-                              key: _arenaKey,
-                              behavior: HitTestBehavior.opaque,
-                              onTapUp: _handleArenaTapUp,
-                              onPanStart: (d) {
-                                if (_engine.selectedHandIndex == null) return;
-                                final pos = _toArenaCoords(d.localPosition);
-                                if (pos != null) {
-                                  _engine.updatePreview(pos.$1, pos.$2);
-                                }
-                              },
-                              onPanUpdate: _handleArenaPanUpdate,
-                              onPanEnd: _handleArenaPanEnd,
-                              child: CustomPaint(
-                                painter: ArenaPainter(
-                                  engine: _engine,
-                                  cardImages: _cardImages,
-                                ),
-                                isComplex: true,
-                                willChange: true,
-                              ),
+                      child: RepaintBoundary(
+                        child: GestureDetector(
+                          key: _arenaKey,
+                          behavior: HitTestBehavior.opaque,
+                          onTapUp: _handleArenaTapUp,
+                          onPanStart: (d) {
+                            if (_engine.selectedHandIndex == null) return;
+                            final pos = _toArenaCoords(d.localPosition);
+                            if (pos != null) {
+                              _engine.updatePreview(pos.$1, pos.$2);
+                            }
+                          },
+                          onPanUpdate: _handleArenaPanUpdate,
+                          onPanEnd: _handleArenaPanEnd,
+                          child: CustomPaint(
+                            painter: ArenaPainter(
+                              engine: _engine,
+                              cardImages: _cardImages,
                             ),
+                            isComplex: true,
+                            willChange: true,
                           ),
                         ),
                       ),
@@ -340,143 +421,157 @@ class _BattleScreenState extends State<BattleScreen>
                       )
                     else
                       Container(
-                      padding: const EdgeInsets.fromLTRB(8, 7, 8, 8),
-                      decoration: const BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [Color(0xFF4A2E1B), Color(0xFF24140B)],
-                        ),
-                        border: Border(
-                          top: BorderSide(color: Color(0xFFF59E0B), width: 2.2),
-                        ),
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          SizedBox(
-                            height: 76,
-                            child: Row(
-                              children: [
-                                NextCardWidget(
-                                  card: CardCatalog.byId(snap.nextCardId),
-                                ),
-                                const SizedBox(width: 6),
-                                ...List.generate(4, (i) {
-                                  final card =
-                                      CardCatalog.byId(snap.handCardIds[i]);
-                                  return Expanded(
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 2.5,
-                                      ),
-                                      child: AnimatedSwitcher(
-                                        duration:
-                                            const Duration(milliseconds: 190),
-                                        transitionBuilder: (child, anim) =>
-                                            ScaleTransition(
-                                          scale: CurvedAnimation(
-                                            parent: anim,
-                                            curve: Curves.easeOutBack,
-                                          ),
-                                          child: child,
-                                        ),
-                                        child: CardSlotWidget(
-                                          key: ValueKey('${i}_${card.id}'),
-                                          card: card,
-                                          currentElixir: snap.playerElixir,
-                                          isSelected:
-                                              snap.selectedHandIndex == i,
-                                          isLocked: snap.phase ==
-                                              MatchPhase.tiebreaker,
-                                          onTap: () {
-                                            HapticFeedback.selectionClick();
-                                            SoundManager.instance.play(
-                                              SfxKind.uiSelect,
-                                              volume: 0.55,
-                                            );
-                                            _engine.selectHandIndex(i);
-                                          },
-                                        ),
-                                      ),
-                                    ),
-                                  );
-                                }),
-                              ],
+                        padding: const EdgeInsets.fromLTRB(5, 5, 5, 5),
+                        decoration: const BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [Color(0xFF4A2E1B), Color(0xFF24140B)],
+                          ),
+                          border: Border(
+                            top: BorderSide(
+                              color: Color(0xFFF59E0B),
+                              width: 2.0,
                             ),
                           ),
-                          const SizedBox(height: 6),
-                          Row(
-                            children: [
-                              GestureDetector(
-                                onTap: () {
-                                  HapticFeedback.selectionClick();
-                                  SoundManager.instance
-                                      .play(SfxKind.uiSelect, volume: 0.55);
-                                  setState(
-                                    () => _showEmotePicker = !_showEmotePicker,
-                                  );
-                                },
-                                child: Container(
-                                  // Gấp 2× diện tích nút cũ (34×24 = 816 → 48×34 = 1632)
-                                  width: 48,
-                                  height: 34,
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      begin: Alignment.topCenter,
-                                      end: Alignment.bottomCenter,
-                                      colors: _showEmotePicker
-                                          ? const [
-                                              Color(0xFFFDE047),
-                                              Color(0xFFF59E0B),
-                                            ]
-                                          : const [
-                                              Color(0xFF334155),
-                                              Color(0xFF1E293B),
-                                            ],
-                                    ),
-                                    borderRadius: BorderRadius.circular(11),
-                                    border: Border.all(
-                                      color: _showEmotePicker
-                                          ? Colors.white
-                                          : const Color(0xFFFACC15),
-                                      width: 1.6,
-                                    ),
-                                    boxShadow: const [
-                                      BoxShadow(
-                                        color: Colors.black54,
-                                        offset: Offset(0, 2),
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            // Tăng thẻ bài trong trận ~30% (76pt → 100pt)
+                            SizedBox(
+                              height: 100,
+                              child: Row(
+                                children: [
+                                  NextCardWidget(
+                                    card: CardCatalog.byId(snap.nextCardId),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  ...List.generate(4, (i) {
+                                    final card =
+                                        CardCatalog.byId(snap.handCardIds[i]);
+                                    return Expanded(
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 2.0,
+                                        ),
+                                        child: AnimatedSwitcher(
+                                          duration: const Duration(
+                                            milliseconds: 185,
+                                          ),
+                                          transitionBuilder: (child, anim) =>
+                                              ScaleTransition(
+                                            scale: CurvedAnimation(
+                                              parent: anim,
+                                              curve: Curves.easeOutBack,
+                                            ),
+                                            child: child,
+                                          ),
+                                          child: CardSlotWidget(
+                                            key: ValueKey('${i}_${card.id}'),
+                                            card: card,
+                                            currentElixir: snap.playerElixir,
+                                            isSelected:
+                                                snap.selectedHandIndex == i,
+                                            isDragging:
+                                                _draggingHandIndex == i,
+                                            isLocked: snap.phase ==
+                                                MatchPhase.tiebreaker,
+                                            onTap: () {
+                                              HapticFeedback.selectionClick();
+                                              SoundManager.instance.play(
+                                                SfxKind.uiSelect,
+                                                volume: 0.55,
+                                              );
+                                              _engine.selectHandIndex(i);
+                                            },
+                                            onPanStart: (d) =>
+                                                _handleCardDragStart(i, d),
+                                            onPanUpdate: (d) =>
+                                                _handleCardDragUpdate(i, d),
+                                            onPanEnd: (d) =>
+                                                _handleCardDragEnd(i, d),
+                                            onPanCancel: _handleCardDragCancel,
+                                          ),
+                                        ),
                                       ),
-                                    ],
-                                  ),
-                                  child: Icon(
-                                    Icons.sentiment_satisfied_alt_rounded,
-                                    size: 24,
-                                    color: _showEmotePicker
-                                        ? const Color(0xFF0F172A)
-                                        : const Color(0xFFFACC15),
+                                    );
+                                  }),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 5),
+                            Row(
+                              children: [
+                                GestureDetector(
+                                  onTap: () {
+                                    HapticFeedback.selectionClick();
+                                    SoundManager.instance
+                                        .play(SfxKind.uiSelect, volume: 0.55);
+                                    setState(
+                                      () =>
+                                          _showEmotePicker = !_showEmotePicker,
+                                    );
+                                  },
+                                  child: Container(
+                                    width: 48,
+                                    height: 28,
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        begin: Alignment.topCenter,
+                                        end: Alignment.bottomCenter,
+                                        colors: _showEmotePicker
+                                            ? const [
+                                                Color(0xFFFDE047),
+                                                Color(0xFFF59E0B),
+                                              ]
+                                            : const [
+                                                Color(0xFF334155),
+                                                Color(0xFF1E293B),
+                                              ],
+                                      ),
+                                      borderRadius: BorderRadius.circular(9),
+                                      border: Border.all(
+                                        color: _showEmotePicker
+                                            ? Colors.white
+                                            : const Color(0xFFFACC15),
+                                        width: 1.5,
+                                      ),
+                                      boxShadow: const [
+                                        BoxShadow(
+                                          color: Colors.black54,
+                                          offset: Offset(0, 2),
+                                        ),
+                                      ],
+                                    ),
+                                    child: Icon(
+                                      Icons.sentiment_satisfied_alt_rounded,
+                                      size: 20,
+                                      color: _showEmotePicker
+                                          ? const Color(0xFF0F172A)
+                                          : const Color(0xFFFACC15),
+                                    ),
                                   ),
                                 ),
-                              ),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: ElixirBarWidget(
-                                  elixir: snap.playerElixir,
-                                  isDoubleElixir: snap.isDoubleElixir,
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: ElixirBarWidget(
+                                    elixir: snap.playerElixir,
+                                    isDoubleElixir: snap.isDoubleElixir,
+                                  ),
                                 ),
-                              ),
-                            ],
-                          ),
-                        ],
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
                   ],
                 ),
                 if (snap.aiEmote != null)
                   Positioned(
-                    top: snap.mode == GameMode.aiVsAi ? 104 : 60,
-                    left: 14,
+                    top: snap.mode == GameMode.aiVsAi ? 82 : 46,
+                    left: 12,
                     child: EmoteSpeechBubble(
                       emote: snap.aiEmote!,
                       isPlayer: false,
@@ -487,9 +582,9 @@ class _BattleScreenState extends State<BattleScreen>
                     bottom: snap.mode == GameMode.twoVsTwo
                         ? 192
                         : snap.mode == GameMode.aiVsAi
-                            ? 104
-                            : 146,
-                    right: 14,
+                            ? 100
+                            : 152,
+                    right: 12,
                     child: EmoteSpeechBubble(
                       emote: snap.playerEmote!,
                       isPlayer: true,
@@ -500,8 +595,8 @@ class _BattleScreenState extends State<BattleScreen>
                     !snap.isPaused &&
                     snap.phase != MatchPhase.ended)
                   Positioned(
-                    bottom: snap.mode == GameMode.twoVsTwo ? 182 : 136,
-                    left: 10,
+                    bottom: snap.mode == GameMode.twoVsTwo ? 186 : 148,
+                    left: 8,
                     child: EmotePickerPopup(
                       cooldownSeconds: snap.emoteCooldown,
                       onSelect: (kind) {
@@ -510,6 +605,24 @@ class _BattleScreenState extends State<BattleScreen>
                           setState(() => _showEmotePicker = false);
                         }
                       },
+                    ),
+                  ),
+                if (_draggingHandIndex != null &&
+                    _dragStackPos != null &&
+                    _draggingHandIndex! < snap.handCardIds.length)
+                  Positioned(
+                    left: _dragStackPos!.dx - 29,
+                    top: _dragStackPos!.dy - 36,
+                    child: IgnorePointer(
+                      child: SizedBox(
+                        width: 58,
+                        height: 72,
+                        child: _MiniLiveCard(
+                          card: CardCatalog.byId(
+                            snap.handCardIds[_draggingHandIndex!],
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 if (snap.bannerText != null && !snap.showResultOverlay)
@@ -629,8 +742,8 @@ class _AiHandStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 44,
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      height: 36,
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,

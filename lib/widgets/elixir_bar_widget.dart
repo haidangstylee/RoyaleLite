@@ -21,8 +21,8 @@ class ElixirBarWidget extends StatelessWidget {
     final isFull = clamped >= ArenaConstants.maxElixir - 0.05;
 
     return Container(
-      height: 26,
-      padding: const EdgeInsets.only(bottom: 2.5),
+      height: 20,
+      padding: const EdgeInsets.only(bottom: 2.0),
       decoration: BoxDecoration(
         color: isFull || isDoubleElixir
             ? const Color(0xFF78350F)

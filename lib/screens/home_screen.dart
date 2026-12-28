@@ -154,19 +154,34 @@ class _HomeScreenState extends State<HomeScreen> {
       backgroundColor: const Color(0xFF0B1120),
       body: Stack(
         children: [
-          // Nền trời xanh hoàng gia kiểu Clash Royale
-          const Positioned.fill(
-            child: DecoratedBox(
+          // Nền trời thay đổi theo từng chế độ đấu (1v1 Xanh / 2v2 Vàng-Đỏ / AI vs AI Tím-Cyan)
+          Positioned.fill(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [
-                    Color(0xFF1E58C8),
-                    Color(0xFF153A8A),
-                    Color(0xFF0D214F),
-                    Color(0xFF09132B),
-                  ],
+                  colors: _mode == GameMode.twoVsTwo
+                      ? const [
+                          Color(0xFFB45309),
+                          Color(0xFF7C2D12),
+                          Color(0xFF3B0E14),
+                          Color(0xFF1C1014),
+                        ]
+                      : _mode == GameMode.aiVsAi
+                          ? const [
+                              Color(0xFF6B21A8),
+                              Color(0xFF3B0764),
+                              Color(0xFF0C4A6E),
+                              Color(0xFF082F49),
+                            ]
+                          : const [
+                              Color(0xFF1E58C8),
+                              Color(0xFF153A8A),
+                              Color(0xFF0D214F),
+                              Color(0xFF09132B),
+                            ],
                 ),
               ),
             ),
@@ -339,10 +354,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 : '${AiCharacterCatalog.byId(_selectedOpponentId!).badge} ${AiCharacterCatalog.byId(_selectedOpponentId!).name} • ${AiCharacterCatalog.byId(_selectedOpponentId!).styleLabel}';
 
     final battleLabel = isAiVsAi
-        ? 'XEM AI ĐẤU!'
+        ? 'XEM AI ĐẤU'
         : isTwoVsTwo
-            ? 'CHIẾN ĐẤU 2v2!'
-            : 'CHIẾN ĐẤU!';
+            ? 'CHIẾN ĐẤU 2v2'
+            : 'CHIẾN ĐẤU';
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
@@ -364,32 +379,44 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Stack(
                       alignment: Alignment.center,
                       children: [
-                        // Đảo sân đấu mini vẽ bằng CustomPainter
-                        const Positioned(
+                        // Đảo sân đấu mini vẽ bằng CustomPainter (đổi theo chế độ 1v1 / 2v2 / AI vs AI)
+                        Positioned(
                           bottom: 6,
                           child: SizedBox(
                             width: 224,
                             height: 108,
                             child: CustomPaint(
-                              painter: _ArenaIslandPainter(),
+                              painter: _ArenaIslandPainter(mode: _mode),
                             ),
                           ),
                         ),
-                        // Khiên vương miện nổi phía trên đảo
+                        // Khiên vương miện nổi phía trên đảo (đổi màu & biểu tượng theo chế độ)
                         Positioned(
                           top: 0,
                           child: Container(
                             width: 78,
                             height: 78,
                             decoration: BoxDecoration(
-                              gradient: const LinearGradient(
+                              gradient: LinearGradient(
                                 begin: Alignment.topLeft,
                                 end: Alignment.bottomRight,
-                                colors: [
-                                  Color(0xFF60A5FA),
-                                  Color(0xFF2563EB),
-                                  Color(0xFF1E3A8A),
-                                ],
+                                colors: isTwoVsTwo
+                                    ? const [
+                                        Color(0xFFFDE047),
+                                        Color(0xFFEA580C),
+                                        Color(0xFF991B1B),
+                                      ]
+                                    : isAiVsAi
+                                        ? const [
+                                            Color(0xFF67E8F9),
+                                            Color(0xFF9333EA),
+                                            Color(0xFF3B0764),
+                                          ]
+                                        : const [
+                                            Color(0xFF60A5FA),
+                                            Color(0xFF2563EB),
+                                            Color(0xFF1E3A8A),
+                                          ],
                               ),
                               shape: BoxShape.circle,
                               border: Border.all(
@@ -408,9 +435,13 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                               ],
                             ),
-                            child: const Icon(
-                              Icons.emoji_events_rounded,
-                              color: Color(0xFFFDE047),
+                            child: Icon(
+                              isTwoVsTwo
+                                  ? Icons.groups_rounded
+                                  : isAiVsAi
+                                      ? Icons.visibility_rounded
+                                      : Icons.emoji_events_rounded,
+                              color: const Color(0xFFFDE047),
                               size: 46,
                             ),
                           ),
@@ -424,10 +455,23 @@ class _HomeScreenState extends State<HomeScreen> {
                               vertical: 5,
                             ),
                             decoration: BoxDecoration(
-                              gradient: const LinearGradient(
+                              gradient: LinearGradient(
                                 begin: Alignment.topCenter,
                                 end: Alignment.bottomCenter,
-                                colors: [Color(0xFF2563EB), Color(0xFF1E3A8A)],
+                                colors: isTwoVsTwo
+                                    ? const [
+                                        Color(0xFFEA580C),
+                                        Color(0xFF9A3412),
+                                      ]
+                                    : isAiVsAi
+                                        ? const [
+                                            Color(0xFF7E22CE),
+                                            Color(0xFF0E7490),
+                                          ]
+                                        : const [
+                                            Color(0xFF2563EB),
+                                            Color(0xFF1E3A8A),
+                                          ],
                               ),
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
@@ -678,147 +722,131 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           const SizedBox(height: 12),
 
-          // 4. Nút CHIẾN ĐẤU! (BATTLE) 3D vàng khổng lồ đặc trưng Clash Royale
-          GestureDetector(
-            onTapDown: (_) => setState(() => _battlePressed = true),
-            onTapUp: (_) {
-              setState(() => _battlePressed = false);
-              _startBattle();
-            },
-            onTapCancel: () => setState(() => _battlePressed = false),
-            child: AnimatedScale(
-              scale: _battlePressed ? 0.96 : 1.0,
-              duration: const Duration(milliseconds: 90),
-              child: Container(
-                width: double.infinity,
-                height: 64,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: isAiVsAi
-                        ? const [Color(0xFFD8B4FE), Color(0xFF9333EA)]
-                        : const [Color(0xFFFDE047), Color(0xFFF59E0B)],
-                  ),
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(
-                    color: const Color(0xFFFEF9C3),
-                    width: 2.6,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: isAiVsAi
-                          ? const Color(0xFF581C87)
-                          : const Color(0xFF92400E),
-                      offset: const Offset(0, 6),
+          // 4. Nút CHIẾN ĐẤU 3D nhỏ gọn ~50%, căn giữa trung tâm, bỏ dấu !
+          Center(
+            child: GestureDetector(
+              onTapDown: (_) => setState(() => _battlePressed = true),
+              onTapUp: (_) {
+                setState(() => _battlePressed = false);
+                _startBattle();
+              },
+              onTapCancel: () => setState(() => _battlePressed = false),
+              child: AnimatedScale(
+                scale: _battlePressed ? 0.95 : 1.0,
+                duration: const Duration(milliseconds: 90),
+                child: Container(
+                  width: 204,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: isAiVsAi
+                          ? const [Color(0xFFD8B4FE), Color(0xFF9333EA)]
+                          : const [Color(0xFFFDE047), Color(0xFFF59E0B)],
                     ),
-                    BoxShadow(
-                      color: Colors.black.withAlpha(125),
-                      offset: const Offset(0, 9),
-                      blurRadius: 10,
+                    borderRadius: BorderRadius.circular(15),
+                    border: Border.all(
+                      color: const Color(0xFFFEF9C3),
+                      width: 2.2,
                     ),
-                  ],
-                ),
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Positioned(
-                      top: 3,
-                      left: 12,
-                      right: 12,
-                      height: 20,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: Colors.white.withAlpha(78),
-                          borderRadius: BorderRadius.circular(12),
+                    boxShadow: [
+                      BoxShadow(
+                        color: isAiVsAi
+                            ? const Color(0xFF581C87)
+                            : const Color(0xFF92400E),
+                        offset: const Offset(0, 4.5),
+                      ),
+                      BoxShadow(
+                        color: Colors.black.withAlpha(120),
+                        offset: const Offset(0, 7),
+                        blurRadius: 8,
+                      ),
+                    ],
+                  ),
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Positioned(
+                        top: 2.5,
+                        left: 10,
+                        right: 10,
+                        height: 14,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: Colors.white.withAlpha(78),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
                         ),
                       ),
-                    ),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          isAiVsAi
-                              ? Icons.visibility_rounded
-                              : Icons.sports_kabaddi_rounded,
-                          color: isAiVsAi
-                              ? Colors.white
-                              : const Color(0xFF451A03),
-                          size: 28,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          battleLabel,
-                          style: TextStyle(
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            isAiVsAi
+                                ? Icons.visibility_rounded
+                                : Icons.sports_kabaddi_rounded,
                             color: isAiVsAi
                                 ? Colors.white
                                 : const Color(0xFF451A03),
-                            fontSize: 22,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 1.4,
-                            shadows: [
-                              Shadow(
-                                color: isAiVsAi
-                                    ? Colors.black54
-                                    : const Color(0xFFFEF9C3),
-                                offset: const Offset(0, 1.5),
-                              ),
-                            ],
+                            size: 20,
                           ),
-                        ),
-                      ],
-                    ),
-                  ],
+                          const SizedBox(width: 6),
+                          Text(
+                            battleLabel,
+                            style: TextStyle(
+                              color: isAiVsAi
+                                  ? Colors.white
+                                  : const Color(0xFF451A03),
+                              fontSize: 16,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 1.0,
+                              shadows: [
+                                Shadow(
+                                  color: isAiVsAi
+                                      ? Colors.black54
+                                      : const Color(0xFFFEF9C3),
+                                  offset: const Offset(0, 1.2),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
           const SizedBox(height: 12),
 
-          // 5. Hàng 4 ô Rương / Truy cập nhanh đặc trưng dưới đáy (Bộ 1/2/3 + Lịch sử 10 trận)
+          // 5. Hàng 3 ô Bộ bài nhanh dưới đáy (đã xóa ô Lịch sử cạnh thẻ bài)
           Row(
-            children: [
-              ...List.generate(StorageService.deckSlotCount, (slot) {
-                final active = slot == _activeSlot;
-                final slotDeck = StorageService.instance.deckAt(slot);
-                final leadCard = CardCatalog.byId(slotDeck.first);
-                final avgE = CardCatalog.averageElixir(slotDeck);
-                return Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: _QuickChestSlot(
-                      title: 'Bộ ${slot + 1}',
-                      subtitle: '${avgE.toStringAsFixed(1)} E',
-                      active: active,
-                      imageAsset: leadCard.imageAsset,
-                      fallbackGlyph: leadCard.glyph,
-                      accent: active
-                          ? const Color(0xFFFACC15)
-                          : leadCard.frameColor,
-                      onTap: () => _selectDeckSlot(slot),
-                    ),
+            children: List.generate(StorageService.deckSlotCount, (slot) {
+              final active = slot == _activeSlot;
+              final slotDeck = StorageService.instance.deckAt(slot);
+              final leadCard = CardCatalog.byId(slotDeck.first);
+              final avgE = CardCatalog.averageElixir(slotDeck);
+              return Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    right: slot < StorageService.deckSlotCount - 1 ? 8 : 0,
                   ),
-                );
-              }),
-              Expanded(
-                child: ValueListenableBuilder<List<MatchHistoryEntry>>(
-                  valueListenable: StorageService.instance.history,
-                  builder: (context, entries, _) {
-                    return _QuickChestSlot(
-                      title: 'Lịch sử',
-                      subtitle: '${entries.length}/10 trận',
-                      active: false,
-                      icon: Icons.history_rounded,
-                      accent: const Color(0xFF38BDF8),
-                      onTap: () {
-                        _playTap();
-                        setState(() => _navTab = 2);
-                      },
-                    );
-                  },
+                  child: _QuickChestSlot(
+                    title: 'Bộ ${slot + 1}',
+                    subtitle: '${avgE.toStringAsFixed(1)} E',
+                    active: active,
+                    imageAsset: leadCard.imageAsset,
+                    fallbackGlyph: leadCard.glyph,
+                    accent: active
+                        ? const Color(0xFFFACC15)
+                        : leadCard.frameColor,
+                    onTap: () => _selectDeckSlot(slot),
+                  ),
                 ),
-              ),
-            ],
+              );
+            }),
           ),
         ],
       ),
@@ -1131,7 +1159,10 @@ class _HomeScreenState extends State<HomeScreen> {
           Expanded(
             child: ValueListenableBuilder<List<MatchHistoryEntry>>(
               valueListenable: StorageService.instance.history,
-              builder: (context, entries, _) {
+              builder: (context, rawEntries, _) {
+                final entries = rawEntries
+                    .where((e) => e.mode != GameMode.aiVsAi)
+                    .toList(growable: false);
                 if (entries.isEmpty) {
                   return Center(
                     child: Container(
@@ -1632,12 +1663,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   (Color, Color, Color) _difficultyColors(AiDifficulty diff) {
     switch (diff) {
-      case AiDifficulty.easy:
-        return (
-          const Color(0xFF22C55E),
-          const Color(0xFF15803D),
-          const Color(0xFF14532D),
-        );
       case AiDifficulty.medium:
         return (
           const Color(0xFFF59E0B),
@@ -1649,6 +1674,12 @@ class _HomeScreenState extends State<HomeScreen> {
           const Color(0xFFEF4444),
           const Color(0xFFB91C1C),
           const Color(0xFF7F1D1D),
+        );
+      case AiDifficulty.superHard:
+        return (
+          const Color(0xFFC084FC),
+          const Color(0xFF7E22CE),
+          const Color(0xFF4A044E),
         );
     }
   }
@@ -1684,19 +1715,23 @@ class _RoyalHomeBackdropPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-/// Đảo sân đấu mini hoàng gia vẽ vector 2.5D giống Clash Royale
+/// Đảo sân đấu mini hoàng gia vẽ vector 2.5D biến đổi theo chế độ 1v1 / 2v2 / AI vs AI
 class _ArenaIslandPainter extends CustomPainter {
-  const _ArenaIslandPainter();
+  final GameMode mode;
+
+  const _ArenaIslandPainter({this.mode = GameMode.oneVsOne});
 
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width;
     final h = size.height;
+    final isTwo = mode == GameMode.twoVsTwo;
+    final isSpec = mode == GameMode.aiVsAi;
 
     // Bóng đổ đáy đảo
     canvas.drawOval(
       Rect.fromLTWH(w * 0.08, h * 0.72, w * 0.84, h * 0.28),
-      Paint()..color = Colors.black.withAlpha(105),
+      Paint()..color = Colors.black.withAlpha(115),
     );
     // Thành đá dưới đảo
     final stoneRect = RRect.fromRectAndRadius(
@@ -1705,21 +1740,28 @@ class _ArenaIslandPainter extends CustomPainter {
     );
     canvas.drawRRect(
       stoneRect,
-      Paint()..color = const Color(0xFF475569),
+      Paint()
+        ..color = isSpec ? const Color(0xFF312E81) : const Color(0xFF475569),
     );
-    // Mặt cỏ xanh 2 làn
+    // Mặt cỏ / sân đấu đổi tông màu theo chế độ
     final grassRect = RRect.fromRectAndRadius(
       Rect.fromLTWH(w * 0.10, h * 0.16, w * 0.80, h * 0.50),
       const Radius.circular(18),
     );
     canvas.drawRRect(
       grassRect,
-      Paint()..color = const Color(0xFF22C55E),
+      Paint()
+        ..color = isTwo
+            ? const Color(0xFF16A34A)
+            : isSpec
+                ? const Color(0xFF0E7490)
+                : const Color(0xFF22C55E),
     );
-    // Sông xanh giữa sân
+    // Sông giữa sân
     canvas.drawRect(
       Rect.fromLTWH(w * 0.10, h * 0.36, w * 0.80, h * 0.11),
-      Paint()..color = const Color(0xFF38BDF8),
+      Paint()
+        ..color = isSpec ? const Color(0xFFC084FC) : const Color(0xFF38BDF8),
     );
     // Hai cầu gỗ đặc trưng Clash Royale
     final bridgePaint = Paint()..color = const Color(0xFFB45309);
@@ -1737,25 +1779,36 @@ class _ArenaIslandPainter extends CustomPainter {
       ),
       bridgePaint,
     );
-    // Trụ đỏ (trên) & trụ xanh (dưới)
+    // Trụ đỏ (trên) & trụ xanh (dưới) — ở 2v2 vẽ thêm đôi trụ vua nổi bật
     final redPaint = Paint()..color = const Color(0xFFEF4444);
-    final bluePaint = Paint()..color = const Color(0xFF2563EB);
+    final bluePaint = Paint()
+      ..color = isSpec ? const Color(0xFF38BDF8) : const Color(0xFF2563EB);
     canvas.drawCircle(Offset(w * 0.29, h * 0.25), 6.5, redPaint);
     canvas.drawCircle(Offset(w * 0.71, h * 0.25), 6.5, redPaint);
     canvas.drawCircle(Offset(w * 0.29, h * 0.56), 6.5, bluePaint);
     canvas.drawCircle(Offset(w * 0.71, h * 0.56), 6.5, bluePaint);
-    // Viền vàng quanh đảo
+    if (isTwo) {
+      final goldPaint = Paint()..color = const Color(0xFFFDE047);
+      canvas.drawCircle(Offset(w * 0.44, h * 0.22), 5.5, redPaint);
+      canvas.drawCircle(Offset(w * 0.56, h * 0.22), 5.5, redPaint);
+      canvas.drawCircle(Offset(w * 0.44, h * 0.59), 5.5, bluePaint);
+      canvas.drawCircle(Offset(w * 0.56, h * 0.59), 5.5, bluePaint);
+      canvas.drawCircle(Offset(w * 0.50, h * 0.415), 4.0, goldPaint);
+    }
+    // Viền vàng/cyan quanh đảo
     canvas.drawRRect(
       grassRect,
       Paint()
-        ..color = const Color(0xFFFDE047).withAlpha(200)
+        ..color = (isSpec ? const Color(0xFF67E8F9) : const Color(0xFFFDE047))
+            .withAlpha(220)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.4,
+        ..strokeWidth = 2.6,
     );
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _ArenaIslandPainter oldDelegate) =>
+      oldDelegate.mode != mode;
 }
 
 class _TopResourcePill extends StatelessWidget {

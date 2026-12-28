@@ -65,11 +65,11 @@ class AiController {
 
   void reset(AiCharacter newCharacter) {
     character = newCharacter;
-    final base = difficulty == AiDifficulty.hard
-        ? 0.30
-        : difficulty == AiDifficulty.medium
-            ? 0.55
-            : 1.05;
+    final base = difficulty == AiDifficulty.superHard
+        ? 0.20
+        : difficulty == AiDifficulty.hard
+            ? 0.34
+            : 0.58;
     _decisionTimer = base + initialDelay;
   }
 
@@ -122,62 +122,13 @@ class AiController {
     }
 
     switch (difficulty) {
-      case AiDifficulty.easy:
-        return _playEasy(engine, deck, currentElixir, playCard);
       case AiDifficulty.medium:
         return _playMedium(engine, deck, currentElixir, playCard);
       case AiDifficulty.hard:
         return _playHard(engine, deck, currentElixir, playCard);
+      case AiDifficulty.superHard:
+        return _playSuperHard(engine, deck, currentElixir, playCard);
     }
-  }
-
-  bool _playEasy(
-    GameEngine engine,
-    DeckManager deck,
-    double currentElixir,
-    bool Function(int handIndex, double x, double y) playCard,
-  ) {
-    final leftThreat = _computeLaneThreat(engine, 0);
-    final rightThreat = _computeLaneThreat(engine, 2);
-    final maxThreat = max(leftThreat, rightThreat);
-
-    final affordable = <int>[];
-    for (var i = 0; i < 4; i++) {
-      final c = deck.cardAt(i);
-      if (c.elixir <= currentElixir && (!c.isSpell || c.damage > 0)) {
-        affordable.add(i);
-      }
-    }
-    if (affordable.isEmpty) return false;
-
-    if (maxThreat <= 0.8 &&
-        character.waitsForPlayerFirst &&
-        currentElixir < 9.5) {
-      return false;
-    }
-
-    if (maxThreat <= 0.8 && currentElixir < 6.5 && _rng.nextDouble() < 0.30) {
-      return false;
-    }
-
-    final lane = maxThreat > 0.8
-        ? (leftThreat >= rightThreat ? 0 : 2)
-        : (_rng.nextBool() ? 0 : 2);
-    final handIndex = affordable[_rng.nextInt(affordable.length)];
-    final card = deck.cardAt(handIndex);
-
-    if (card.isSpell) {
-      final cluster = _findBestCluster(engine, _enemyTeam, card.spellRadius);
-      if (cluster != null && cluster.count >= 2) {
-        return playCard(handIndex, cluster.x, cluster.y);
-      }
-      return false;
-    }
-
-    final pt = maxThreat > 0.8
-        ? _pickDefensePoint(engine, lane, card)
-        : _pickPushPoint(lane, card);
-    return playCard(handIndex, pt.$1, pt.$2);
   }
 
   bool _playMedium(
@@ -215,8 +166,28 @@ class AiController {
       deck,
       currentElixir,
       playCard,
-      aggressiveness: 1.0,
+      aggressiveness: 0.94,
       jitter: 4.5,
+    );
+  }
+
+  bool _playSuperHard(
+    GameEngine engine,
+    DeckManager deck,
+    double currentElixir,
+    bool Function(int handIndex, double x, double y) playCard,
+  ) {
+    final finish = _findSpellFinisher(engine, deck, currentElixir);
+    if (finish != null) {
+      return playCard(finish.handIndex, finish.x, finish.y);
+    }
+    return _playSmart(
+      engine,
+      deck,
+      currentElixir,
+      playCard,
+      aggressiveness: 1.0,
+      jitter: 1.8,
     );
   }
 

@@ -23,10 +23,10 @@ import 'sound_manager.dart';
 enum HapticKind { dropCard, towerDown, spellHit, phaseAlert }
 
 class GameEngine extends ChangeNotifier {
-  static const int _maxFloatingTexts = 42;
-  static const int _maxEffects = 84;
-  static const int _maxDecals = 28;
-  static const int _maxParticles = 220;
+  static const int _maxFloatingTexts = 44;
+  static const int _maxEffects = 100;
+  static const int _maxDecals = 30;
+  static const int _maxParticles = 260;
   static const double _playerEmoteCooldownSec = 2.5;
   static const double _aiEmoteCooldownSec = 4.5;
 
@@ -93,6 +93,9 @@ class GameEngine extends ChangeNotifier {
   double matchTime = 0.0;
   double screenShakeTimer = 0.0;
   double screenShakeIntensity = 0.0;
+  double impactFlashTimer = 0.0;
+  Color impactFlashColor = const Color(0xFFFFFFFF);
+  double _dustTimer = 0.0;
 
   MatchPhase phase = MatchPhase.regular;
   MatchResult? result;
@@ -152,8 +155,8 @@ class GameEngine extends ChangeNotifier {
       currentAllyDeckIds = _pickAiDeckIds(ally);
       allyDeck = DeckManager(currentAllyDeckIds, _rng);
       _allyAi = AiController(
-        difficulty: (!isAiVsAi && difficulty == AiDifficulty.easy)
-            ? AiDifficulty.medium
+        difficulty: difficulty == AiDifficulty.superHard
+            ? AiDifficulty.hard
             : difficulty,
         character: ally,
         rng: _rng,
@@ -205,6 +208,7 @@ class GameEngine extends ChangeNotifier {
       ..addAll(ArenaConstants.createInitialTowers(
         hpMultiplier:
             isTwoVsTwo ? ArenaConstants.twoVsTwoTowerHpMultiplier : 1.0,
+        aiHpMultiplier: isAiVsAi ? 1.0 : difficulty.enemyTowerHpMultiplier,
       ));
     units.clear();
     projectiles.clear();
@@ -257,6 +261,8 @@ class GameEngine extends ChangeNotifier {
     matchTime = 0.0;
     screenShakeTimer = 0.0;
     screenShakeIntensity = 0.0;
+    impactFlashTimer = 0.0;
+    _dustTimer = 0.0;
 
     phase = MatchPhase.regular;
     result = null;
@@ -821,6 +827,33 @@ class GameEngine extends ChangeNotifier {
 
     if (screenShakeTimer > 0.0) {
       screenShakeTimer = max(0.0, screenShakeTimer - dt);
+    }
+    if (impactFlashTimer > 0.0) {
+      impactFlashTimer = max(0.0, impactFlashTimer - dt);
+    }
+    _dustTimer += dt;
+    if (_dustTimer >= 0.18) {
+      _dustTimer = 0.0;
+      for (final u in units) {
+        if (u.isDead || u.isDeploying || u.isFlying || u.isFrozen) continue;
+        if (u.isCharged ||
+            u.unitCode == 'giant' ||
+            u.unitCode == 'mini_golem' ||
+            u.unitCode == 'pekka' ||
+            u.unitCode == 'hog_rider') {
+          _spawnBurst(
+            u.x,
+            u.y + u.radius * 0.35,
+            count: u.isCharged ? 2 : 1,
+            color: u.isCharged
+                ? const Color(0xFFFDE047)
+                : const Color(0xFFE7E5E4),
+            speed: u.isCharged ? 2.2 : 1.1,
+            shape: ParticleShape.circle,
+            size: u.isCharged ? 2.8 : 2.2,
+          );
+        }
+      }
     }
 
     if (_bannerTimer > 0.0) {
@@ -1560,6 +1593,7 @@ class GameEngine extends ChangeNotifier {
       _damageTower(towerTarget, hitDamage);
       onUnitAttackSfx?.call(u, u.team == Team.player, true);
       _triggerShake(0.24, 4.2);
+      _triggerImpactFlash(const Color(0xFFFDE047), 0.16);
       _addEffect(SpellEffectModel(
         kind: EffectKind.fireExplosion,
         x: tx,
@@ -1645,7 +1679,10 @@ class GameEngine extends ChangeNotifier {
         shape: ParticleShape.spark,
         size: isBig ? 3.5 : 2.8,
       );
-      if (isBig) _triggerShake(0.12, 2.2);
+      if (isBig) {
+        _triggerShake(0.12, 2.2);
+        _triggerImpactFlash(const Color(0xFFE879F9), 0.12);
+      }
     } else if (u.unitCode == 'giant' ||
         u.unitCode == 'mini_golem' ||
         u.unitCode == 'hog_rider') {
@@ -1935,6 +1972,11 @@ class GameEngine extends ChangeNotifier {
 
     if (!isArrows) {
       _triggerShake(isZap ? 0.16 : 0.28, isZap ? 3.0 : 5.6);
+      if (!isZap) {
+        _triggerImpactFlash(const Color(0xFFF97316), 0.18);
+      } else {
+        _triggerImpactFlash(const Color(0xFF7DD3FC), 0.12);
+      }
       onSfx?.call(
         isZap ? SfxKind.spellZap : SfxKind.spellFireball,
         p.team == Team.player ? 1.0 : 0.74,
@@ -2539,6 +2581,11 @@ class GameEngine extends ChangeNotifier {
   void _triggerShake(double duration, double intensity) {
     if (duration > screenShakeTimer) screenShakeTimer = duration;
     if (intensity > screenShakeIntensity) screenShakeIntensity = intensity;
+  }
+
+  void _triggerImpactFlash(Color color, double duration) {
+    impactFlashColor = color;
+    if (duration > impactFlashTimer) impactFlashTimer = duration;
   }
 
   void _showBanner(String text, double duration) {
