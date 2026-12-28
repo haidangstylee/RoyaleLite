@@ -382,10 +382,10 @@ class GameEngine extends ChangeNotifier {
   }
 
   bool isValidPlacement(Team team, CardModel card, double x, double y) {
-    if (x < 0.6 ||
-        x > ArenaConstants.width - 0.6 ||
-        y < 0.6 ||
-        y > ArenaConstants.height - 0.6) {
+    if (x < 0.1 ||
+        x > ArenaConstants.width - 0.1 ||
+        y < 0.1 ||
+        y > ArenaConstants.height - 0.1) {
       return false;
     }
 
@@ -1370,9 +1370,9 @@ class GameEngine extends ChangeNotifier {
       }
 
       if (u.knockbackVx.abs() > 0.05 || u.knockbackVy.abs() > 0.05) {
-        u.x = (u.x + u.knockbackVx * dt).clamp(0.6, ArenaConstants.width - 0.6);
+        u.x = (u.x + u.knockbackVx * dt).clamp(0.35, ArenaConstants.width - 0.35);
         u.y =
-            (u.y + u.knockbackVy * dt).clamp(0.6, ArenaConstants.height - 0.6);
+            (u.y + u.knockbackVy * dt).clamp(0.35, ArenaConstants.height - 0.35);
         final damp = pow(0.04, dt).toDouble();
         u.knockbackVx *= damp;
         u.knockbackVy *= damp;
@@ -1422,9 +1422,9 @@ class GameEngine extends ChangeNotifier {
           final effSpeed = u.effectiveMoveSpeed;
           final step = effSpeed * dt;
           u.x = (u.x + (mdx / mlen) * step)
-              .clamp(0.55, ArenaConstants.width - 0.55);
+              .clamp(0.35, ArenaConstants.width - 0.35);
           u.y = (u.y + (mdy / mlen) * step)
-              .clamp(0.55, ArenaConstants.height - 0.55);
+              .clamp(0.35, ArenaConstants.height - 0.35);
           u.walkPhase += dt * (effSpeed * 5.2);
 
           // Bụi bước chân lính nặng, tia lửa đột kích, hào quang cuồng nộ & hạt nguyên tố
@@ -1921,10 +1921,10 @@ class GameEngine extends ChangeNotifier {
           final overlap = (minDist - dist) * 0.5;
           final push = overlap * min(1.0, dt * 11.0);
 
-          a.x = (a.x - nx * push).clamp(0.55, ArenaConstants.width - 0.55);
-          a.y = (a.y - ny * push).clamp(0.55, ArenaConstants.height - 0.55);
-          b.x = (b.x + nx * push).clamp(0.55, ArenaConstants.width - 0.55);
-          b.y = (b.y + ny * push).clamp(0.55, ArenaConstants.height - 0.55);
+          a.x = (a.x - nx * push).clamp(0.35, ArenaConstants.width - 0.35);
+          a.y = (a.y - ny * push).clamp(0.35, ArenaConstants.height - 0.35);
+          b.x = (b.x + nx * push).clamp(0.35, ArenaConstants.width - 0.35);
+          b.y = (b.y + ny * push).clamp(0.35, ArenaConstants.height - 0.35);
         }
       }
 
@@ -1946,8 +1946,8 @@ class GameEngine extends ChangeNotifier {
         final nx = dist > 0.001 ? dx / dist : 0.0;
         final ny =
             dist > 0.001 ? dy / dist : (u.team == Team.player ? -1.0 : 1.0);
-        u.x = (t.x + nx * minDist).clamp(0.55, ArenaConstants.width - 0.55);
-        u.y = (t.y + ny * minDist).clamp(0.55, ArenaConstants.height - 0.55);
+        u.x = (t.x + nx * minDist).clamp(0.35, ArenaConstants.width - 0.35);
+        u.y = (t.y + ny * minDist).clamp(0.35, ArenaConstants.height - 0.35);
       }
     }
   }

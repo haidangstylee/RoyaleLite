@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/card_catalog.dart';
@@ -6,21 +9,43 @@ import '../models/game_state.dart';
 import '../models/match_history_model.dart';
 import '../models/tower_skin.dart';
 
+class CharacterStats {
+  final int wins;
+  final int losses;
+  final int draws;
+
+  const CharacterStats({
+    this.wins = 0,
+    this.losses = 0,
+    this.draws = 0,
+  });
+
+  int get total => wins + losses + draws;
+  double get winRate => total > 0 ? (wins / total) * 100.0 : 0.0;
+
+  Map<String, dynamic> toJson() => {'w': wins, 'l': losses, 'd': draws};
+
+  static CharacterStats fromJson(dynamic raw) {
+    if (raw is! Map<String, dynamic>) return const CharacterStats();
+    return CharacterStats(
+      wins: (raw['w'] as int?) ?? 0,
+      losses: (raw['l'] as int?) ?? 0,
+      draws: (raw['d'] as int?) ?? 0,
+    );
+  }
+}
+
 class PlayerStats {
   final int wins;
   final int losses;
   final int draws;
-  final int totalCrowns;
-  final int currentStreak;
-  final int bestStreak;
+  final Map<String, CharacterStats> byCharacter;
 
   const PlayerStats({
     this.wins = 0,
     this.losses = 0,
     this.draws = 0,
-    this.totalCrowns = 0,
-    this.currentStreak = 0,
-    this.bestStreak = 0,
+    this.byCharacter = const {},
   });
 
   int get totalMatches => wins + losses + draws;
@@ -28,8 +53,8 @@ class PlayerStats {
       totalMatches > 0 ? (wins / totalMatches) * 100.0 : 0.0;
 }
 
-/// Lưu trữ offline toàn bộ tiến trình người chơi:
-/// 3 ô bộ bài, độ khó AI, âm lượng BGM/SFX và thống kê trận đấu.
+/// Lưu trữ offline toàn bộ dữ liệu người chơi:
+/// 3 ô bộ bài, kiểu tháp, độ khó AI, âm thanh, chế độ toàn màn hình & thống kê theo nhân vật.
 class StorageService {
   StorageService._();
 
@@ -88,9 +113,11 @@ class StorageService {
   double sfxVolume = 0.90;
   bool bgmEnabled = true;
   bool sfxEnabled = true;
+  bool fullScreen = false;
   String playerTowerSkinId = TowerSkinCatalog.defaultPlayerId;
   String opponentTowerSkinId = TowerSkinCatalog.defaultOpponentId;
 
+  final ValueNotifier<bool> fullScreenNotifier = ValueNotifier<bool>(false);
   final ValueNotifier<PlayerStats> stats =
       ValueNotifier<PlayerStats>(const PlayerStats());
   final ValueNotifier<List<MatchHistoryEntry>> history =
@@ -126,6 +153,9 @@ class StorageService {
     sfxVolume = (p.getDouble('sfx_volume') ?? 0.90).clamp(0.0, 1.0);
     bgmEnabled = p.getBool('bgm_enabled') ?? true;
     sfxEnabled = p.getBool('sfx_enabled') ?? true;
+    fullScreen = p.getBool('full_screen') ?? false;
+    fullScreenNotifier.value = fullScreen;
+
     final pSkin = p.getString('player_tower_skin');
     if (pSkin != null && TowerSkinCatalog.isValidId(pSkin)) {
       playerTowerSkinId = pSkin;
@@ -135,13 +165,22 @@ class StorageService {
       opponentTowerSkinId = oSkin;
     }
 
+    final byChar = <String, CharacterStats>{};
+    final rawCharStats = p.getString('stats_by_char_v1');
+    if (rawCharStats != null && rawCharStats.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(rawCharStats) as Map<String, dynamic>;
+        decoded.forEach((key, value) {
+          byChar[key] = CharacterStats.fromJson(value);
+        });
+      } catch (_) {}
+    }
+
     stats.value = PlayerStats(
       wins: p.getInt('stats_wins') ?? 0,
       losses: p.getInt('stats_losses') ?? 0,
       draws: p.getInt('stats_draws') ?? 0,
-      totalCrowns: p.getInt('stats_crowns') ?? 0,
-      currentStreak: p.getInt('stats_streak') ?? 0,
-      bestStreak: p.getInt('stats_best_streak') ?? 0,
+      byCharacter: Map<String, CharacterStats>.unmodifiable(byChar),
     );
 
     final rawHist = p.getStringList('match_history_v1') ?? const [];
@@ -158,6 +197,23 @@ class StorageService {
       }
     }
     history.value = parsed.take(maxHistoryCount).toList(growable: false);
+  }
+
+  void applySystemUiMode() {
+    if (fullScreen) {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    } else {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    }
+  }
+
+  Future<void> saveFullScreen(bool value) async {
+    fullScreen = value;
+    fullScreenNotifier.value = value;
+    applySystemUiMode();
+    try {
+      await _prefs?.setBool('full_screen', value);
+    } catch (_) {}
   }
 
   bool _isValidCardId(String id) {
@@ -238,27 +294,32 @@ class StorageService {
 
   Future<void> recordMatch(
     MatchResult result,
-    int playerCrowns, {
+    int unusedCrowns, {
     MatchHistoryEntry? historyEntry,
   }) async {
-    // Bỏ qua hoàn toàn trận AI vs AI (không cộng thống kê & không lưu vào lịch sử)
+    if (unusedCrowns < 0) return;
+    // Bỏ qua hoàn toàn trận AI vs AI (không cộng thống kê & không lưu lịch sử)
     if (historyEntry?.mode == GameMode.aiVsAi) return;
     final cur = stats.value;
     final nextWins = cur.wins + (result == MatchResult.playerWin ? 1 : 0);
     final nextLosses = cur.losses + (result == MatchResult.aiWin ? 1 : 0);
     final nextDraws = cur.draws + (result == MatchResult.draw ? 1 : 0);
-    final nextCrowns = cur.totalCrowns + playerCrowns;
-    final nextStreak =
-        result == MatchResult.playerWin ? cur.currentStreak + 1 : 0;
-    final nextBest = nextStreak > cur.bestStreak ? nextStreak : cur.bestStreak;
+
+    final nextByChar = Map<String, CharacterStats>.from(cur.byCharacter);
+    if (historyEntry != null && historyEntry.opponentId.isNotEmpty) {
+      final old = nextByChar[historyEntry.opponentId] ?? const CharacterStats();
+      nextByChar[historyEntry.opponentId] = CharacterStats(
+        wins: old.wins + (result == MatchResult.playerWin ? 1 : 0),
+        losses: old.losses + (result == MatchResult.aiWin ? 1 : 0),
+        draws: old.draws + (result == MatchResult.draw ? 1 : 0),
+      );
+    }
 
     stats.value = PlayerStats(
       wins: nextWins,
       losses: nextLosses,
       draws: nextDraws,
-      totalCrowns: nextCrowns,
-      currentStreak: nextStreak,
-      bestStreak: nextBest,
+      byCharacter: Map<String, CharacterStats>.unmodifiable(nextByChar),
     );
 
     List<MatchHistoryEntry>? updatedHistory;
@@ -274,9 +335,10 @@ class StorageService {
       await _prefs?.setInt('stats_wins', nextWins);
       await _prefs?.setInt('stats_losses', nextLosses);
       await _prefs?.setInt('stats_draws', nextDraws);
-      await _prefs?.setInt('stats_crowns', nextCrowns);
-      await _prefs?.setInt('stats_streak', nextStreak);
-      await _prefs?.setInt('stats_best_streak', nextBest);
+      await _prefs?.setString(
+        'stats_by_char_v1',
+        jsonEncode(nextByChar.map((k, v) => MapEntry(k, v.toJson()))),
+      );
       if (updatedHistory != null) {
         await _prefs?.setStringList(
           'match_history_v1',
@@ -292,6 +354,7 @@ class StorageService {
       await _prefs?.remove('stats_wins');
       await _prefs?.remove('stats_losses');
       await _prefs?.remove('stats_draws');
+      await _prefs?.remove('stats_by_char_v1');
       await _prefs?.remove('stats_crowns');
       await _prefs?.remove('stats_streak');
       await _prefs?.remove('stats_best_streak');

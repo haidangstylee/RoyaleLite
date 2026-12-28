@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../engine/storage_service.dart';
+import '../models/ai_character.dart';
 import '../models/card_catalog.dart';
 import '../models/game_state.dart';
 import '../models/match_history_model.dart';
@@ -130,50 +131,172 @@ class _StatsDialogState extends State<StatsDialog> {
   }
 
   Widget _buildStatsBody() {
-    return ValueListenableBuilder<PlayerStats>(
-      valueListenable: StorageService.instance.stats,
-      builder: (context, s, _) {
-        return GridView.count(
-          crossAxisCount: 2,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 8,
-          crossAxisSpacing: 8,
-          childAspectRatio: 1.95,
-          children: [
-            _StatCard(
-              label: 'Chiến thắng',
-              value: '${s.wins}',
-              color: const Color(0xFF4ADE80),
-            ),
-            _StatCard(
-              label: 'Thất bại',
-              value: '${s.losses}',
-              color: const Color(0xFFF87171),
-            ),
-            _StatCard(
-              label: 'Tỉ lệ thắng',
-              value: '${s.winRate.toStringAsFixed(0)}%',
-              color: const Color(0xFF38BDF8),
-            ),
-            _StatCard(
-              label: 'Tổng vương miện',
-              value: '${s.totalCrowns}',
-              color: const Color(0xFFFACC15),
-            ),
-            _StatCard(
-              label: 'Chuỗi hiện tại',
-              value: '${s.currentStreak}',
-              color: const Color(0xFFFB923C),
-            ),
-            _StatCard(
-              label: 'Kỷ lục chuỗi',
-              value: '${s.bestStreak}',
-              color: const Color(0xFFE879F9),
-            ),
-          ],
-        );
-      },
+    return Flexible(
+      child: ValueListenableBuilder<PlayerStats>(
+        valueListenable: StorageService.instance.stats,
+        builder: (context, s, _) {
+          final rows = s.byCharacter.entries.toList()
+            ..sort((a, b) => b.value.total.compareTo(a.value.total));
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: _StatCard(
+                      label: 'Chiến thắng',
+                      value: '${s.wins}',
+                      color: const Color(0xFF4ADE80),
+                    ),
+                  ),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: _StatCard(
+                      label: 'Thất bại',
+                      value: '${s.losses}',
+                      color: const Color(0xFFF87171),
+                    ),
+                  ),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: _StatCard(
+                      label: 'Tỉ lệ thắng',
+                      value: '${s.winRate.toStringAsFixed(0)}%',
+                      color: const Color(0xFF38BDF8),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'ĐỐI ĐẦU THEO NHÂN VẬT (${rows.length}/${AiCharacterCatalog.all.length})',
+                  style: const TextStyle(
+                    color: Color(0xFFFDE68A),
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
+              if (rows.isEmpty)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 20,
+                    horizontal: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0F172A).withAlpha(155),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFF334155)),
+                  ),
+                  child: const Text(
+                    'Chưa có dữ liệu đối đầu.\nHãy đấu vài trận để xem tỉ lệ thắng thua với từng nhân vật AI!',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Color(0xFF94A3B8),
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                )
+              else
+                Flexible(
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: rows.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 6),
+                    itemBuilder: (context, idx) {
+                      final entry = rows[idx];
+                      final ch = AiCharacterCatalog.byId(entry.key);
+                      final st = entry.value;
+                      return Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 7,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0F172A).withAlpha(185),
+                          borderRadius: BorderRadius.circular(11),
+                          border: Border.all(color: ch.color.withAlpha(140)),
+                        ),
+                        child: Row(
+                          children: [
+                            Text(ch.badge, style: const TextStyle(fontSize: 18)),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          ch.name,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 12.0,
+                                            fontWeight: FontWeight.w900,
+                                          ),
+                                        ),
+                                      ),
+                                      Text(
+                                        '${st.wins}W - ${st.losses}L${st.draws > 0 ? ' - ${st.draws}D' : ''}',
+                                        style: const TextStyle(
+                                          color: Color(0xFFCBD5E1),
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        '${st.winRate.toStringAsFixed(0)}%',
+                                        style: TextStyle(
+                                          color: st.winRate >= 50
+                                              ? const Color(0xFF4ADE80)
+                                              : const Color(0xFFF87171),
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w900,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 4),
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(3),
+                                    child: Container(
+                                      height: 4.5,
+                                      color: const Color(0xFF334155),
+                                      child: FractionallySizedBox(
+                                        alignment: Alignment.centerLeft,
+                                        widthFactor:
+                                            (st.winRate / 100.0).clamp(0.0, 1.0),
+                                        child: Container(
+                                          color: st.winRate >= 50
+                                              ? const Color(0xFF4ADE80)
+                                              : const Color(0xFFF87171),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
     );
   }
 

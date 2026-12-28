@@ -276,10 +276,15 @@ class _BattleScreenState extends State<BattleScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFF0F172A),
-      body: SafeArea(
-        child: ValueListenableBuilder<HudSnapshot>(
-          valueListenable: _engine.hud,
-          builder: (context, snap, _) {
+      body: ValueListenableBuilder<bool>(
+        valueListenable: StorageService.instance.fullScreenNotifier,
+        builder: (context, fullOn, _) {
+          return SafeArea(
+            top: !fullOn,
+            bottom: !fullOn,
+            child: ValueListenableBuilder<HudSnapshot>(
+              valueListenable: _engine.hud,
+              builder: (context, snap, _) {
             return Stack(
               key: _stackKey,
               children: [
@@ -676,8 +681,10 @@ class _BattleScreenState extends State<BattleScreen>
                   ),
               ],
             );
-          },
-        ),
+              },
+            ),
+          );
+        },
       ),
     );
   }

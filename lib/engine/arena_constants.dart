@@ -40,13 +40,13 @@ class ArenaConstants {
   static const double princessDamage = 68.0;
   static const double princessInterval = 0.85;
   static const double princessRange = 6.6;
-  static const double princessRadius = 1.32;
+  static const double princessRadius = 1.19;
 
   static const double kingHp = 2600.0;
   static const double kingDamage = 88.0;
   static const double kingInterval = 1.00;
   static const double kingRange = 6.6;
-  static const double kingRadius = 1.62;
+  static const double kingRadius = 1.46;
 
   static const double playerExtendedMinY = 8.2;
   static const double aiExtendedMaxY = 15.8;

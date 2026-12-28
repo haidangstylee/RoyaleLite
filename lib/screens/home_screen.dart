@@ -10,10 +10,12 @@ import '../models/card_catalog.dart';
 import '../models/card_model.dart';
 import '../models/game_state.dart';
 import '../models/match_history_model.dart';
+import '../models/tower_skin.dart';
 import '../widgets/card_art_view.dart';
 import '../widgets/card_slot_widget.dart';
 import '../widgets/settings_dialog.dart';
 import '../widgets/stats_dialog.dart';
+import '../widgets/tower_skin_picker.dart';
 import 'battle_screen.dart';
 import 'deck_screen.dart';
 
@@ -34,6 +36,7 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _selectedOpponent2Id;
 
   int _navTab = 1; // 0: Kho bài, 1: Đấu trường (mặc định), 2: Lịch sử
+  int _deckSubTab = 0; // 0: Bộ bài, 1: Kiểu tháp (ngay trên HomeScreen)
   int _pickSeat = 1; // 0: Đồng đội / AI Xanh, 1: Địch 1 / AI Đỏ, 2: Địch 2
   bool _battlePressed = false;
   bool _showSettings = false;
@@ -196,20 +199,27 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ),
-          SafeArea(
-            child: Column(
-              children: [
-                _buildTopBar(),
-                Expanded(
-                  child: _navTab == 0
-                      ? _buildDeckCollectionTab()
-                      : _navTab == 2
-                          ? _buildHistoryTab()
-                          : _buildBattleArenaTab(),
+          ValueListenableBuilder<bool>(
+            valueListenable: StorageService.instance.fullScreenNotifier,
+            builder: (context, fullOn, _) {
+              return SafeArea(
+                top: !fullOn,
+                bottom: !fullOn,
+                child: Column(
+                  children: [
+                    _buildTopBar(),
+                    Expanded(
+                      child: _navTab == 0
+                          ? _buildDeckCollectionTab()
+                          : _navTab == 2
+                              ? _buildHistoryTab()
+                              : _buildBattleArenaTab(),
+                    ),
+                    _buildBottomNavBar(),
+                  ],
                 ),
-                _buildBottomNavBar(),
-              ],
-            ),
+              );
+            },
           ),
           if (_showOpponentPicker) _buildOpponentPickerOverlay(),
           if (_showSettings)
@@ -226,11 +236,11 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  /// Thanh tài nguyên trên cùng giống Clash Royale (Cúp, Vương miện, Lịch sử, Cài đặt)
+  /// Thanh tiêu đề tối giản trên cùng (không hiện cúp/thành tích, lịch sử giữ ở tab dưới)
   Widget _buildTopBar() {
     return Container(
-      height: 50,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
+      height: 46,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
@@ -246,88 +256,16 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       child: Row(
         children: [
-          Expanded(
-            child: ValueListenableBuilder<PlayerStats>(
-              valueListenable: StorageService.instance.stats,
-              builder: (context, st, _) {
-                final trophies = st.wins * 30;
-                return Row(
-                  children: [
-                    GestureDetector(
-                      onTap: () {
-                        _playTap();
-                        setState(() {
-                          _statsModalInitialTab = 0;
-                          _showStatsModal = true;
-                        });
-                      },
-                      child: _TopResourcePill(
-                        icon: Icons.emoji_events_rounded,
-                        iconColor: const Color(0xFFFDE047),
-                        value: '$trophies',
-                        borderColor: const Color(0xFFFACC15),
-                        bgColor: const Color(0xFF1E3A8A),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    GestureDetector(
-                      onTap: () {
-                        _playTap();
-                        setState(() {
-                          _statsModalInitialTab = 0;
-                          _showStatsModal = true;
-                        });
-                      },
-                      child: _TopResourcePill(
-                        icon: Icons.military_tech_rounded,
-                        iconColor: const Color(0xFF38BDF8),
-                        value: '${st.totalCrowns}',
-                        borderColor: const Color(0xFF38BDF8),
-                        bgColor: const Color(0xFF172554),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF0B1120).withAlpha(185),
-                          borderRadius: BorderRadius.circular(9),
-                          border: Border.all(
-                            color: const Color(0xFF475569),
-                            width: 1.1,
-                          ),
-                        ),
-                        child: Text(
-                          '${st.wins}W-${st.losses}L',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Color(0xFFCBD5E1),
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                );
-              },
+          const Text(
+            'ROYALE LITE',
+            style: TextStyle(
+              color: Color(0xFFFDE047),
+              fontSize: 16,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 1.4,
             ),
           ),
-          const SizedBox(width: 6),
-          _TopIconButton(
-            icon: Icons.history_rounded,
-            color: const Color(0xFF93C5FD),
-            onTap: () {
-              _playTap();
-              setState(() => _navTab = 2);
-            },
-          ),
-          const SizedBox(width: 6),
+          const Spacer(),
           _TopIconButton(
             icon: Icons.settings_rounded,
             color: const Color(0xFFFDE047),
@@ -352,7 +290,7 @@ class _HomeScreenState extends State<HomeScreen> {
         : isAiVsAi
             ? '${_shortChar(_selectedAllyId, '🔵')}  VS  ${_shortChar(_selectedOpponentId, '🔴')}'
             : _selectedOpponentId == null
-                ? '🎲 Ngẫu nhiên (10 tướng AI)'
+                ? '🎲 Ngẫu nhiên (20 tướng AI)'
                 : '${AiCharacterCatalog.byId(_selectedOpponentId!).badge} ${AiCharacterCatalog.byId(_selectedOpponentId!).name} • ${AiCharacterCatalog.byId(_selectedOpponentId!).styleLabel}';
 
     final battleLabel = isAiVsAi
@@ -854,13 +792,114 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  /// Tab 0: Kho bài phong cách Clash Royale (Bộ 1/2/3 + lưới 4×2 lá lớn + nút chỉnh sửa)
+  /// Tab 0: Kho bài chia sẵn 2 tab con Bộ bài | Kiểu tháp (chọn trực tiếp, không phải mở màn phụ)
   Widget _buildDeckCollectionTab() {
     final avgElixir = CardCatalog.averageElixir(_deckIds);
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-      child: Column(
-        children: [
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+          child: Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              color: const Color(0xFF1E293B),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFF334155)),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () {
+                      _playTap(0.55);
+                      setState(() => _deckSubTab = 0);
+                    },
+                    child: Container(
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: _deckSubTab == 0
+                            ? const Color(0xFFF59E0B)
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.style_rounded,
+                            size: 16,
+                            color: _deckSubTab == 0
+                                ? const Color(0xFF0F172A)
+                                : Colors.white70,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            'Bộ bài (8/8)',
+                            style: TextStyle(
+                              color: _deckSubTab == 0
+                                  ? const Color(0xFF0F172A)
+                                  : Colors.white70,
+                              fontSize: 12.0,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () {
+                      _playTap(0.55);
+                      setState(() => _deckSubTab = 1);
+                    },
+                    child: Container(
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: _deckSubTab == 1
+                            ? const Color(0xFFF59E0B)
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.castle_rounded,
+                            size: 16,
+                            color: _deckSubTab == 1
+                                ? const Color(0xFF0F172A)
+                                : Colors.white70,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            'Kiểu tháp (${TowerSkinCatalog.all.length})',
+                            style: TextStyle(
+                              color: _deckSubTab == 1
+                                  ? const Color(0xFF0F172A)
+                                  : Colors.white70,
+                              fontSize: 12.0,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (_deckSubTab == 1)
+          const Expanded(child: TowerSkinPickerView())
+        else
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
+              child: Column(
+                children: [
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(12),
@@ -1094,8 +1133,11 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ),
-        ],
-      ),
+                ],
+              ),
+            ),
+          ),
+      ],
     );
   }
 
@@ -1130,10 +1172,32 @@ class _HomeScreenState extends State<HomeScreen> {
                       '${s.winRate.toStringAsFixed(0)}%',
                       const Color(0xFF38BDF8),
                     ),
-                    _MiniStat(
-                      'Chuỗi',
-                      '${s.bestStreak}',
-                      const Color(0xFFE879F9),
+                    GestureDetector(
+                      onTap: () {
+                        _playTap();
+                        setState(() {
+                          _statsModalInitialTab = 0;
+                          _showStatsModal = true;
+                        });
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF59E0B),
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                        child: const Text(
+                          'Theo tướng',
+                          style: TextStyle(
+                            color: Color(0xFF0F172A),
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -1786,52 +1850,6 @@ class _ArenaIslandPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _ArenaIslandPainter oldDelegate) =>
       oldDelegate.mode != mode;
-}
-
-class _TopResourcePill extends StatelessWidget {
-  final IconData icon;
-  final Color iconColor;
-  final String value;
-  final Color borderColor;
-  final Color bgColor;
-
-  const _TopResourcePill({
-    required this.icon,
-    required this.iconColor,
-    required this.value,
-    required this.borderColor,
-    required this.bgColor,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: borderColor, width: 1.4),
-        boxShadow: const [
-          BoxShadow(color: Colors.black45, offset: Offset(0, 2)),
-        ],
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: iconColor, size: 15),
-          const SizedBox(width: 4),
-          Text(
-            value,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 11.5,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 class _TopIconButton extends StatelessWidget {

@@ -21,8 +21,9 @@ Future<void> main() async {
     ),
   );
 
-  // Đọc dữ liệu offline (3 bộ bài, độ khó, âm lượng, thành tích) trước khung hình đầu
+  // Đọc dữ liệu offline (3 bộ bài, kiểu tháp, độ khó, âm lượng, full màn hình, thống kê)
   await StorageService.instance.init();
+  StorageService.instance.applySystemUiMode();
   SoundManager.instance.init();
 
   runApp(const RoyaleLiteApp());

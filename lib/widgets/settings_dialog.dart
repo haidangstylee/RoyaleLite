@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../engine/sound_manager.dart';
+import '../engine/storage_service.dart';
 
 class SettingsDialog extends StatelessWidget {
   final VoidCallback onClose;
@@ -36,7 +37,7 @@ class SettingsDialog extends StatelessWidget {
                 Icon(Icons.settings_rounded, color: Color(0xFFFDE047), size: 22),
                 SizedBox(width: 6),
                 Text(
-                  'CÀI ĐẶT ÂM THANH',
+                  'CÀI ĐẶT',
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 17,
@@ -45,6 +46,74 @@ class SettingsDialog extends StatelessWidget {
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 12),
+            ValueListenableBuilder<bool>(
+              valueListenable: StorageService.instance.fullScreenNotifier,
+              builder: (context, fullOn, _) {
+                return GestureDetector(
+                  onTap: () => StorageService.instance.saveFullScreen(!fullOn),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF0F172A).withAlpha(170),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: fullOn
+                            ? const Color(0xFF4ADE80)
+                            : const Color(0xFF334155),
+                        width: fullOn ? 1.5 : 1.0,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          fullOn
+                              ? Icons.fullscreen_rounded
+                              : Icons.fullscreen_exit_rounded,
+                          color: fullOn
+                              ? const Color(0xFF4ADE80)
+                              : const Color(0xFF94A3B8),
+                          size: 21,
+                        ),
+                        const SizedBox(width: 8),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Toàn màn hình',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              Text(
+                                'Ẩn thanh trạng thái khi chơi',
+                                style: TextStyle(
+                                  color: Color(0xFF94A3B8),
+                                  fontSize: 9.8,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Switch.adaptive(
+                          value: fullOn,
+                          activeTrackColor: const Color(0xFF22C55E),
+                          onChanged: (v) =>
+                              StorageService.instance.saveFullScreen(v),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
             ),
             const SizedBox(height: 16),
             ValueListenableBuilder<double>(
@@ -83,6 +152,74 @@ class SettingsDialog extends StatelessWidget {
                       onChanged: SoundManager.instance.setSfxVolume,
                     );
                   },
+                );
+              },
+            ),
+            const SizedBox(height: 12),
+            ValueListenableBuilder<bool>(
+              valueListenable: StorageService.instance.fullScreenNotifier,
+              builder: (context, fullOn, _) {
+                return GestureDetector(
+                  onTap: () => StorageService.instance.saveFullScreen(!fullOn),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF0F172A).withAlpha(170),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: fullOn
+                            ? const Color(0xFF4ADE80)
+                            : const Color(0xFF334155),
+                        width: fullOn ? 1.5 : 1.0,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          fullOn
+                              ? Icons.fullscreen_rounded
+                              : Icons.fullscreen_exit_rounded,
+                          color: fullOn
+                              ? const Color(0xFF4ADE80)
+                              : const Color(0xFF94A3B8),
+                          size: 21,
+                        ),
+                        const SizedBox(width: 8),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Toàn màn hình',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              Text(
+                                'Ẩn thanh trạng thái khi chơi',
+                                style: TextStyle(
+                                  color: Color(0xFF94A3B8),
+                                  fontSize: 9.8,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Switch.adaptive(
+                          value: fullOn,
+                          activeTrackColor: const Color(0xFF22C55E),
+                          onChanged: (v) =>
+                              StorageService.instance.saveFullScreen(v),
+                        ),
+                      ],
+                    ),
+                  ),
                 );
               },
             ),
