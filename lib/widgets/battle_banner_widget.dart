@@ -140,7 +140,7 @@ class BattleBannerPlate extends StatelessWidget {
         ],
       ),
       child: ClipOval(
-        child: CardArtView(card: card, fit: BoxFit.cover),
+        child: CardArtView(card: card),
       ),
     );
 
@@ -759,7 +759,7 @@ class _PlayerBannerDialogState extends State<PlayerBannerDialog> {
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(8.5),
-                  child: CardArtView(card: card, fit: BoxFit.cover),
+                  child: CardArtView(card: card),
                 ),
               ),
             );

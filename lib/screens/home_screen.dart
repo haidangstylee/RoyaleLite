@@ -320,7 +320,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     fit: StackFit.expand,
                     children: [
                       ClipOval(
-                        child: CardArtView(card: card, fit: BoxFit.cover),
+                        child: CardArtView(card: card),
                       ),
                       Align(
                         alignment: Alignment.bottomRight,
