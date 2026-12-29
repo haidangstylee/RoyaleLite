@@ -503,8 +503,8 @@ class ArenaPainter extends CustomPainter {
     double unitScale,
   ) {
     final theme = engine.arenaTheme;
-    // Đạo cụ trang trí dọc 2 biên tường thành theo đúng khung cảnh
-    const propYs = [1.2, 8.2, 15.8, 22.8];
+    // Đạo cụ trang trí dọc 2 biên tường thành (lùi vào trong để không chạm cờ góc)
+    const propYs = [2.2, 8.2, 15.8, 21.8];
     for (final ty in propYs) {
       _drawThemedProp(canvas, 0.52 * sx, ty * sy, unitScale * 0.58, theme);
       _drawThemedProp(
@@ -1165,24 +1165,16 @@ class ArenaPainter extends CustomPainter {
       } else if (tower.recoilTimer > 0.07) {
         final dx = cos(tower.turretAngle);
         final dy = sin(tower.turretAngle);
-        final dist = isKing ? r * 0.96 : r * 0.76;
+        final oy = isKing ? cy - r * 0.05 : cy;
+        final dist = isKing
+            ? (r * 0.88 * kingPop - recoil)
+            : (r * 0.76 - recoil);
         final mx = cx + dx * dist;
-        final my = cy + dy * dist;
+        final my = oy + dy * dist;
         _fillPaint.color = const Color(0xFFF97316).withAlpha(215);
         canvas.drawCircle(Offset(mx, my), r * (isKing ? 0.34 : 0.28), _fillPaint);
         _fillPaint.color = const Color(0xFFFEF9C3);
         canvas.drawCircle(Offset(mx, my), r * (isKing ? 0.17 : 0.14), _fillPaint);
-      }
-      if (isKingActive && tower.kingActivateTimer > 0.0) {
-        final ap = (tower.kingActivateTimer / 0.45).clamp(0.0, 1.0);
-        _strokePaint
-          ..color = const Color(0xFFFDE047).withAlpha((ap * 220).round())
-          ..strokeWidth = 2.6;
-        canvas.drawCircle(
-          Offset(cx, cy - r * 0.04),
-          r * (0.55 + (1.0 - ap) * 0.95),
-          _strokePaint,
-        );
       }
 
       if (tower.hpRatio < 0.45) {

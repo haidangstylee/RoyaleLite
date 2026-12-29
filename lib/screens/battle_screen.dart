@@ -653,8 +653,11 @@ class _BattleScreenState extends State<BattleScreen>
                   Builder(
                     builder: (_) {
                       final isCompactAlert = snap.phase != MatchPhase.ended;
+                      final isAiVsAi = snap.mode == GameMode.aiVsAi;
                       return Positioned(
-                        top: isCompactAlert ? 52 : 64,
+                        top: isCompactAlert
+                            ? (isAiVsAi ? 86 : 52)
+                            : (isAiVsAi ? 128 : 108),
                         left: 0,
                         right: 0,
                         child: IgnorePointer(

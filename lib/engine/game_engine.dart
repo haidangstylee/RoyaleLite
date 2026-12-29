@@ -151,6 +151,7 @@ class GameEngine extends ChangeNotifier {
   String? _bannerText;
   double _bannerTimer = 0.0;
   double _introTimer = 0.0;
+  bool _pendingGreetingEmote = false;
   double _hudSyncTimer = 0.0;
   int _nextUid = 1;
 
@@ -379,9 +380,8 @@ class GameEngine extends ChangeNotifier {
     _bannerText = null;
     _bannerTimer = 0.0;
     _introTimer = 2.40;
+    _pendingGreetingEmote = true;
     arenaTheme = _pickArenaTheme();
-
-    _triggerAiEmote(aiCharacter.greetingEmote, force: true);
 
     _emitHudNow();
     notifyListeners();
@@ -426,14 +426,22 @@ class GameEngine extends ChangeNotifier {
     double duration = 2.6,
   }) {
     if (!force && _aiEmoteCooldown > 0.0) return;
-    aiEmote = ActiveEmote(kind: kind, remainingSeconds: duration);
+    aiEmote = ActiveEmote(
+      kind: kind,
+      remainingSeconds: duration,
+      totalDuration: duration,
+    );
     _aiEmoteCooldown = _aiEmoteCooldownSec;
     onEmoteSfx?.call(kind, false);
     _emitHudNow();
   }
 
   void _triggerBlueAiEmote(EmoteKind kind, {double duration = 3.2}) {
-    playerEmote = ActiveEmote(kind: kind, remainingSeconds: duration);
+    playerEmote = ActiveEmote(
+      kind: kind,
+      remainingSeconds: duration,
+      totalDuration: duration,
+    );
     onEmoteSfx?.call(kind, true);
     _emitHudNow();
   }
@@ -1081,7 +1089,12 @@ class GameEngine extends ChangeNotifier {
 
     if (_introTimer > 0.0) {
       _introTimer = max(0.0, _introTimer - dt);
-      _emitHudNow();
+      if (_introTimer <= 0.0 && _pendingGreetingEmote) {
+        _pendingGreetingEmote = false;
+        _triggerAiEmote(aiCharacter.greetingEmote, force: true);
+      } else {
+        _emitHudNow();
+      }
     }
 
     if (_bannerTimer > 0.0) {
@@ -3812,8 +3825,15 @@ class GameEngine extends ChangeNotifier {
       duration: 1.25,
     ));
 
+    final willEndOvertime = phase == MatchPhase.overtime &&
+        t.type == TowerType.princess &&
+        (t.team == Team.ai ? playerCrowns + 1 : aiCrowns + 1) !=
+            (t.team == Team.ai ? aiCrowns : playerCrowns);
     final allyKing = findTowerById(t.team == Team.player ? 'p_king' : 'ai_king');
-    if (allyKing != null && !allyKing.isDestroyed && !allyKing.isActive) {
+    if (!willEndOvertime &&
+        allyKing != null &&
+        !allyKing.isDestroyed &&
+        !allyKing.isActive) {
       allyKing.isActive = true;
       _onKingTowerActivated(allyKing);
     }
@@ -4264,7 +4284,10 @@ class GameEngine extends ChangeNotifier {
     _allyIntentTimer = 0.0;
     aiIntentHandIndex = null;
     _aiIntentTimer = 0.0;
+    _pendingGreetingEmote = false;
     _postMatchTimer = 0.0;
+    _fireworkTimer = 0.55;
+    _confettiTimer = 0.45;
     if (screenShakeTimer > 3.0) {
       screenShakeTimer = 3.0;
     }
