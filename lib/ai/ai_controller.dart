@@ -59,6 +59,9 @@ class AiController {
   int _lastPushLane = 0;
   double _estimatedEnemyElixir = 0.0;
   final EnemyCycleTracker _tracker = EnemyCycleTracker();
+  String? _partnerLastCardId;
+  int? _partnerLastLane;
+  double _partnerLastTime = -99.0;
 
   AiController({
     required this.difficulty,
@@ -79,12 +82,27 @@ class AiController {
     _lastPushLane = _rng.nextBool() ? 0 : 2;
     _estimatedEnemyElixir = 0.0;
     _tracker.reset();
+    _partnerLastCardId = null;
+    _partnerLastLane = null;
+    _partnerLastTime = -99.0;
     final base = difficulty == AiDifficulty.superHard
         ? 0.18
         : difficulty == AiDifficulty.hard
             ? 0.30
             : 0.50;
     _decisionTimer = base + initialDelay;
+  }
+
+  /// Ghi nhận thẻ đồng đội VỪA THẢ xuống sân (2v2 — không nhìn trộm lá đang chọn)
+  void observePartnerCard(
+    CardModel card, {
+    required double x,
+    required double y,
+    required double matchTime,
+  }) {
+    _partnerLastCardId = card.id;
+    _partnerLastLane = ArenaConstants.laneOfX(x);
+    _partnerLastTime = matchTime;
   }
 
   /// Ước tính Elixir & theo dõi chu kỳ bài đối thủ công bằng (không nhìn bài tay bí mật)
@@ -230,20 +248,9 @@ class AiController {
     final hasAnyAlliedTank = _findForwardAlliedTank(engine) != null;
     final deckHasSwarm = List.generate(4, (i) => deck.cardAt(i))
         .any((c) => c.isSwarm);
-    String? allyIntentCardId;
-    if (engine.isTwoVsTwo && _isPlayerTeam) {
-      final selIdx = engine.selectedHandIndex;
-      if (selIdx != null && selIdx >= 0 && selIdx < 4) {
-        allyIntentCardId = engine.playerDeck.cardAt(selIdx).id;
-      } else {
-        for (final u in engine.units) {
-          if (u.team == team && !u.isDead && u.isDeploying) {
-            allyIntentCardId = u.cardId;
-            break;
-          }
-        }
-      }
-    }
+    // Chỉ phối hợp SAU KHI đồng đội đã thả bài xuống sân (không đọc lá người chơi đang chọn)
+    final String? allyIntentCardId =
+        (engine.isTwoVsTwo && partnerRecentlyPlayed) ? _partnerLastCardId : null;
     final isLatePhase = engine.isDoubleElixir ||
         engine.phase == MatchPhase.overtime ||
         engine.matchTime >= 120.0;
@@ -259,11 +266,33 @@ class AiController {
         style == AiPlaystyle.counterWait ||
         (style == AiPlaystyle.lateOvertime && !isLatePhase);
 
+    final partnerRecentlyPlayed =
+        _partnerLastCardId != null && (engine.matchTime - _partnerLastTime) <= 7.5;
     final leftEnemies = _enemiesInLane(engine, 0, dangerZoneOnly: true);
     final rightEnemies = _enemiesInLane(engine, 2, dangerZoneOnly: true);
     final leftThreat = _scoreLaneThreat(engine, 0, leftEnemies);
     final rightThreat = _scoreLaneThreat(engine, 2, rightEnemies);
-    final primaryLane = leftThreat >= rightThreat ? 0 : 2;
+    var primaryLane = leftThreat >= rightThreat ? 0 : 2;
+    // #2v2-4: Chia làn phòng thủ thông minh — nếu cả 2 làn cùng bị ép và đồng đội đã lo 1 bên thì chuyển sang làn kia
+    if (engine.isTwoVsTwo && leftThreat > 0.7 && rightThreat > 0.7) {
+      final hasAllyInLeft = engine.units.any((u) =>
+              u.team == team &&
+              !u.isDead &&
+              ArenaConstants.laneOfX(u.x) == 0 &&
+              (_isPlayerTeam ? u.y >= 12.2 : u.y <= 11.8)) ||
+          (partnerRecentlyPlayed && _partnerLastLane == 0);
+      final hasAllyInRight = engine.units.any((u) =>
+              u.team == team &&
+              !u.isDead &&
+              ArenaConstants.laneOfX(u.x) == 2 &&
+              (_isPlayerTeam ? u.y >= 12.2 : u.y <= 11.8)) ||
+          (partnerRecentlyPlayed && _partnerLastLane == 2);
+      if (primaryLane == 0 && hasAllyInLeft && !hasAllyInRight) {
+        primaryLane = 2;
+      } else if (primaryLane == 2 && hasAllyInRight && !hasAllyInLeft) {
+        primaryLane = 0;
+      }
+    }
     final primaryEnemies = primaryLane == 0 ? leftEnemies : rightEnemies;
     final primaryThreat = max(leftThreat, rightThreat);
 
@@ -552,6 +581,18 @@ class AiController {
           primaryThreat: primaryThreat,
           deckHasSwarm: deckHasSwarm,
           allyIntentCardId: allyIntentCardId,
+        );
+        score += ProTactics.twoVsTwoScoreDelta(
+          engine: engine,
+          card: card,
+          team: team,
+          isDefense: true,
+          targetLane: primaryLane,
+          primaryThreat: primaryThreat,
+          skill: skill,
+          partnerLastCardId: _partnerLastCardId,
+          partnerLastLane: _partnerLastLane,
+          partnerRecentlyPlayed: partnerRecentlyPlayed,
         );
 
         // Học từ lối chơi đối thủ: giữ & ưu tiên thẻ khắc chế bộ bài bạn hay dùng
@@ -874,6 +915,18 @@ class AiController {
           primaryThreat: primaryThreat,
           deckHasSwarm: deckHasSwarm,
           allyIntentCardId: allyIntentCardId,
+        );
+        score += ProTactics.twoVsTwoScoreDelta(
+          engine: engine,
+          card: card,
+          team: team,
+          isDefense: false,
+          targetLane: chosenLane,
+          primaryThreat: primaryThreat,
+          skill: skill,
+          partnerLastCardId: _partnerLastCardId,
+          partnerLastLane: _partnerLastLane,
+          partnerRecentlyPlayed: partnerRecentlyPlayed,
         );
         // Kỹ năng #20: Đặt sẵn Tesla khi dẫn trước hoặc rảnh ở cuối trận
         if (card.id == 'tesla' &&

@@ -33,7 +33,7 @@ Game chiến thuật thẻ bài 2D offline phong cách đấu trường 2 làn �
 
 ### 3 Chế độ đấu
 - **`1v1`**: Đấu đơn đối đầu **1 trong 20 nhân vật AI** (chọn ngẫu nhiên hoặc tự chọn).
-- **`2v2`**: **Bạn + 1 Đồng đội AI** đấu **2 AI đối thủ** (máu tháp **`+45%`**, Elixir **`0.85×`/người**). Bạn thấy trực tiếp 4 lá bài của đồng đội — lá bài đồng đội sắp đánh sẽ **nhô lên & phát sáng vàng** trước khi thả.
+- **`2v2`**: **Bạn + 1 Đồng đội AI** đấu **2 AI đối thủ** (máu tháp **`+45%`**, Elixir **`0.85×`/người**). Bạn thấy trực tiếp 4 lá bài của đồng đội — lá bài đồng đội sắp đánh sẽ **nhô lên & phát sáng vàng** trước khi thả. Cả **Đồng đội AI lẫn 2 AI địch** đều có **8 kỹ năng phối hợp `2v2`** (phân vai Tank ↔ Support, tránh chồng tháp/bầy, bảo kê Win-Con bằng phép, chia làn thủ, chống Over-defend, combo đôi kinh điển, chia sẻ bài đã thả nội bộ phe địch, và tự học **`duoSynergyBonus`** — chỉ phản ứng sau khi đồng đội đã thả bài xuống sân).
 - **`AI vs AI`**: Khán đài xem **2 nhân vật AI tự động đấu nhau** công bằng (**cả 2 AI ngang trình `Siêu khó` với đủ 58 kỹ năng Pro**, hồi dầu `1.0×` hai bên, có nút tua **`1× / 2×`**); hiển thị **thẻ bài cả 2 bên AI nhô lên trên khay** ~`0.95s` trước khi rơi. Hai AI vẫn **tự học kinh nghiệm chiến thuật** (phép trúng/trượt, tháp hụt tầm, lính hiệu quả) mà không ghi đè thói quen chọn bài/làn của riêng bạn.
 
 ### 3 Mức độ khó

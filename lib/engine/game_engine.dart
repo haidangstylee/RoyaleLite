@@ -93,6 +93,14 @@ class GameEngine extends ChangeNotifier {
   final List<FloatingTextModel> floatingTexts = [];
   final List<TowerModel> _pendingChainTowers = [];
   final List<double> _pendingChainDelays = [];
+  final List<(String, String)> _blueDuoPairs = <(String, String)>[];
+  final List<(String, String)> _redDuoPairs = <(String, String)>[];
+  String? _lastPlayerDroppedCardId;
+  double _lastPlayerDroppedTime = -99.0;
+  String? _lastAi1DroppedCardId;
+  double _lastAi1DroppedTime = -99.0;
+  String? _lastAi2DroppedCardId;
+  double _lastAi2DroppedTime = -99.0;
   double _fireworkTimer = 0.0;
   double _confettiTimer = 0.0;
   bool _postMatchTauntSwapped = false;
@@ -307,6 +315,14 @@ class GameEngine extends ChangeNotifier {
     floatingTexts.clear();
     _pendingChainTowers.clear();
     _pendingChainDelays.clear();
+    _blueDuoPairs.clear();
+    _redDuoPairs.clear();
+    _lastPlayerDroppedCardId = null;
+    _lastPlayerDroppedTime = -99.0;
+    _lastAi1DroppedCardId = null;
+    _lastAi1DroppedTime = -99.0;
+    _lastAi2DroppedCardId = null;
+    _lastAi2DroppedTime = -99.0;
     _fireworkTimer = 0.0;
     _confettiTimer = 0.0;
     _postMatchTauntSwapped = false;
@@ -558,6 +574,16 @@ class GameEngine extends ChangeNotifier {
     if (!isAiVsAi) {
       AiMemory.instance.recordEnemyCard(card.id, ArenaConstants.laneOfX(x));
     }
+    if (isTwoVsTwo) {
+      _lastPlayerDroppedCardId = card.id;
+      _lastPlayerDroppedTime = matchTime;
+      _allyAi?.observePartnerCard(
+        card,
+        x: x,
+        y: y,
+        matchTime: matchTime,
+      );
+    }
     // Độ trễ phản ứng theo độ khó: Trung bình 1.10s, Khó 0.80s, Siêu khó 0.55s
     final cDelay = difficulty.counterDeployDelay;
     _aiTeamDeployCooldown = max(_aiTeamDeployCooldown, cDelay);
@@ -642,6 +668,43 @@ class GameEngine extends ChangeNotifier {
       }
     }
     deck.playCardAt(handIndex);
+    if (isTwoVsTwo) {
+      if (isAlly) {
+        if (_lastPlayerDroppedCardId != null &&
+            (matchTime - _lastPlayerDroppedTime) <= 7.5 &&
+            _blueDuoPairs.length < 32) {
+          _blueDuoPairs.add((_lastPlayerDroppedCardId!, card.id));
+        }
+      } else if (seatIndex == 2) {
+        if (_lastAi1DroppedCardId != null &&
+            (matchTime - _lastAi1DroppedTime) <= 7.5 &&
+            _redDuoPairs.length < 32) {
+          _redDuoPairs.add((_lastAi1DroppedCardId!, card.id));
+        }
+        _lastAi2DroppedCardId = card.id;
+        _lastAi2DroppedTime = matchTime;
+        _ai.observePartnerCard(
+          card,
+          x: clampedX,
+          y: clampedY,
+          matchTime: matchTime,
+        );
+      } else {
+        if (_lastAi2DroppedCardId != null &&
+            (matchTime - _lastAi2DroppedTime) <= 7.5 &&
+            _redDuoPairs.length < 32) {
+          _redDuoPairs.add((_lastAi2DroppedCardId!, card.id));
+        }
+        _lastAi1DroppedCardId = card.id;
+        _lastAi1DroppedTime = matchTime;
+        _ai2?.observePartnerCard(
+          card,
+          x: clampedX,
+          y: clampedY,
+          matchTime: matchTime,
+        );
+      }
+    }
     if (isAlly) {
       _ai.observeEnemyCard(
         card,
@@ -4383,6 +4446,24 @@ class GameEngine extends ChangeNotifier {
     result = matchResult;
     resultReason = reason;
     // Tự học chiến thuật ở cả trận người chơi lẫn AI vs AI (riêng AI vs AI không ghi đè thói quen chọn bài/làn của người chơi)
+    if (isTwoVsTwo && matchResult != MatchResult.draw) {
+      final blueReward = matchResult == MatchResult.playerWin ? 1.2 : -0.45;
+      final redReward = matchResult == MatchResult.aiWin ? 1.2 : -0.45;
+      for (final pair in _blueDuoPairs) {
+        AiMemory.instance.recordDuoSynergy(
+          pair.$1,
+          pair.$2,
+          reward: blueReward,
+        );
+      }
+      for (final pair in _redDuoPairs) {
+        AiMemory.instance.recordDuoSynergy(
+          pair.$1,
+          pair.$2,
+          reward: redReward,
+        );
+      }
+    }
     AiMemory.instance.finishMatch(aiWon: matchResult == MatchResult.aiWin);
     StorageService.instance.saveAiMemory(AiMemory.instance.toJsonString());
     selectedHandIndex = null;

@@ -8,6 +8,7 @@ import '../models/game_state.dart';
 import '../models/spell_effect_model.dart';
 import '../models/tower_model.dart';
 import '../models/unit_model.dart';
+import 'ai_memory.dart';
 
 /// Theo dõi chu kỳ bài & tài nguyên đối thủ HOÀN TOÀN CÔNG BẰNG
 /// (chỉ quan sát thẻ đã đánh ra trên sân, không nhìn trộm bài trên tay bí mật).
@@ -918,6 +919,151 @@ class ProTactics {
         !tracker.resetOutOfCycle &&
         (card.id == 'inferno_dragon' || card.id == 'inferno_tower')) {
       delta -= 8.0 * skill;
+    }
+
+    return delta;
+  }
+
+  /// 8 kỹ năng phối hợp 2v2 (chỉ phản ứng SAU KHI đồng đội đã thả bài xuống sân, không nhìn bài cầm tay)
+  static double twoVsTwoScoreDelta({
+    required GameEngine engine,
+    required CardModel card,
+    required Team team,
+    required bool isDefense,
+    required int targetLane,
+    required double primaryThreat,
+    required double skill,
+    required String? partnerLastCardId,
+    required int? partnerLastLane,
+    required bool partnerRecentlyPlayed,
+  }) {
+    if (!engine.isTwoVsTwo) return 0.0;
+    var delta = 0.0;
+
+    // Đếm công trình / bầy đàn / lính thủ đồng đội đang ở làn mục tiêu
+    var hasAllyBuildingInLane = false;
+    var allySwarmCountInLane = 0;
+    var hasStrongAllyDefender = false;
+    var hasAllyWinConForward = false;
+    for (final u in engine.units) {
+      if (u.team != team || u.isDead) continue;
+      final uLane = ArenaConstants.laneOfX(u.x);
+      if (uLane == targetLane) {
+        if (u.isBuilding && u.damage > 0.0) hasAllyBuildingInLane = true;
+        if (u.isSwarmMember) allySwarmCountInLane++;
+        if (!u.isBuilding && u.maxHp >= 450) {
+          final isHome = team == Team.player ? u.y >= 12.2 : u.y <= 11.8;
+          if (isHome) hasStrongAllyDefender = true;
+        }
+      }
+      final isWinCon = u.cardId == 'hog_rider' ||
+          u.cardId == 'battle_ram' ||
+          u.cardId == 'balloon' ||
+          u.cardId == 'giant' ||
+          u.cardId == 'ram_rider' ||
+          u.cardId == 'royal_giant';
+      if (isWinCon) {
+        final forward = team == Team.player ? u.y <= 12.5 : u.y >= 11.5;
+        if (forward) hasAllyWinConForward = true;
+      }
+    }
+
+    // #2v2-1: Phân vai Tank <-> Support sau khi đồng đội vừa thả bài
+    if (partnerRecentlyPlayed && partnerLastCardId != null) {
+      final partnerIsTank = partnerLastCardId == 'golem' ||
+          partnerLastCardId == 'giant' ||
+          partnerLastCardId == 'pekka' ||
+          partnerLastCardId == 'mega_knight' ||
+          partnerLastCardId == 'electro_giant' ||
+          partnerLastCardId == 'lava_hound' ||
+          partnerLastCardId == 'giant_skeleton';
+      final partnerIsSupport = partnerLastCardId == 'wizard' ||
+          partnerLastCardId == 'ice_wizard' ||
+          partnerLastCardId == 'musketeer' ||
+          partnerLastCardId == 'baby_dragon' ||
+          partnerLastCardId == 'executioner' ||
+          partnerLastCardId == 'firecracker' ||
+          partnerLastCardId == 'dart_goblin';
+      if (partnerIsTank) {
+        if (card.category == CardCategory.ranged ||
+            card.category == CardCategory.flying ||
+            card.spellKind == SpellKind.rage) {
+          delta += 22.0 * skill;
+        } else if (card.category == CardCategory.tank ||
+            card.id == 'pekka' ||
+            card.id == 'mega_knight') {
+          delta -= 18.0 * skill;
+        }
+      } else if (partnerIsSupport && !isDefense) {
+        if (card.category == CardCategory.tank ||
+            card.id == 'knight' ||
+            card.id == 'ice_golem' ||
+            card.id == 'pekka') {
+          delta += 20.0 * skill;
+        }
+      }
+
+      // #2v2-6: Combo đôi kinh điển
+      if (partnerLastCardId == 'tornado' &&
+          (card.id == 'executioner' ||
+              card.id == 'wizard' ||
+              card.id == 'firecracker' ||
+              card.id == 'baby_dragon')) {
+        delta += 20.0 * skill;
+      } else if (partnerLastCardId == 'lumberjack' &&
+          (card.id == 'balloon' ||
+              card.id == 'giant' ||
+              card.id == 'hog_rider')) {
+        delta += 20.0 * skill;
+      } else if ((partnerLastCardId == 'electro_giant' ||
+              partnerLastCardId == 'golem') &&
+          (card.id == 'tornado' || card.id == 'baby_dragon')) {
+        delta += 18.0 * skill;
+      }
+
+      // #2v2-7: Tránh thả trùng đúng lá đồng đội vừa đánh
+      if (partnerLastCardId == card.id) {
+        delta -= 24.0 * skill;
+      }
+
+      // #2v2-8: Học combo đôi ăn ý (AiMemory.duoSynergyBonus)
+      delta += AiMemory.instance.duoScoreFor(partnerLastCardId, card.id) * 0.85;
+    }
+
+    // #2v2-2: Không chồng 2 tháp phòng thủ hoặc dồn 2 bầy đàn cùng làn
+    if (isDefense && card.isBuilding && hasAllyBuildingInLane) {
+      delta -= 34.0 * skill;
+    }
+    if (card.isSwarm && allySwarmCountInLane >= 3) {
+      delta -= 24.0 * skill;
+    }
+
+    // #2v2-3: Bảo kê Win-Condition đồng đội bằng phép hỗ trợ
+    if (hasAllyWinConForward && card.isSpell) {
+      if (card.spellKind == SpellKind.freeze ||
+          card.spellKind == SpellKind.rage ||
+          card.spellKind == SpellKind.zap ||
+          card.spellKind == SpellKind.log ||
+          card.spellKind == SpellKind.arrows ||
+          card.spellKind == SpellKind.fireball) {
+        delta += 18.0 * skill;
+      }
+    }
+
+    // #2v2-5: Chống Over-defend — đồng đội đã đủ sức thủ làn nhỏ thì giữ dầu
+    if (isDefense &&
+        primaryThreat < 2.2 &&
+        (hasStrongAllyDefender || allySwarmCountInLane >= 3) &&
+        !card.isSpell) {
+      delta -= 26.0 * skill;
+    }
+
+    // Nếu đồng đội vừa đánh làn kia và không phải phòng thủ khẩn -> có thể hỗ trợ đúng làn công của đồng đội
+    if (!isDefense &&
+        partnerRecentlyPlayed &&
+        partnerLastLane != null &&
+        partnerLastLane == targetLane) {
+      delta += 6.0 * skill;
     }
 
     return delta;

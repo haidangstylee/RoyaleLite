@@ -18,6 +18,7 @@ class AiMemory {
   final Map<String, double> counterBonus = <String, double>{};
   final Map<String, Map<String, double>> charCounterBonus =
       <String, Map<String, double>>{};
+  final Map<String, double> duoSynergyBonus = <String, double>{};
   double buildingOffsetBias = 0.0;
 
   static const Set<String> _swarmIds = {
@@ -133,6 +134,25 @@ class AiMemory {
     );
   }
 
+  void recordDuoSynergy(
+    String partnerCardId,
+    String myCardId, {
+    required double reward,
+  }) {
+    if (partnerCardId.isEmpty || myCardId.isEmpty) return;
+    final key = '$partnerCardId|$myCardId';
+    final cur = duoSynergyBonus[key] ?? 0.0;
+    duoSynergyBonus[key] = (cur + reward).clamp(-12.0, 14.0);
+    if (duoSynergyBonus.length > 140) {
+      duoSynergyBonus.removeWhere((_, v) => v.abs() < 0.8);
+    }
+  }
+
+  double duoScoreFor(String? partnerCardId, String myCardId) {
+    if (partnerCardId == null || partnerCardId.isEmpty) return 0.0;
+    return duoSynergyBonus['$partnerCardId|$myCardId'] ?? 0.0;
+  }
+
   double scoreBonusFor(
     String cardId, {
     Iterable<String>? threatCardIds,
@@ -188,6 +208,7 @@ class AiMemory {
         'bonus': cardBonus,
         'counter': counterBonus,
         'cCounter': charCounterBonus,
+        'duo': duoSynergyBonus,
         'bBias': buildingOffsetBias,
       });
 
@@ -242,6 +263,13 @@ class AiMemory {
           }
         });
       }
+      duoSynergyBonus.clear();
+      final duo = decoded['duo'];
+      if (duo is Map<String, dynamic>) {
+        duo.forEach((k, v) {
+          if (v is num) duoSynergyBonus[k] = v.toDouble().clamp(-12.0, 14.0);
+        });
+      }
     } catch (_) {}
   }
 
@@ -253,6 +281,7 @@ class AiMemory {
     cardBonus.clear();
     counterBonus.clear();
     charCounterBonus.clear();
+    duoSynergyBonus.clear();
     buildingOffsetBias = 0.0;
   }
 }
