@@ -1949,7 +1949,8 @@ class GameEngine extends ChangeNotifier {
 
       if (inAttackRange) {
         if (u.rampDamage) {
-          u.beamChargeTime = min(3.0, u.beamChargeTime + dt);
+          final maxCharge = u.unitCode == 'inferno_dragon' ? 4.5 : 3.0;
+          u.beamChargeTime = min(maxCharge, u.beamChargeTime + dt);
           u.hasActiveBeam = true;
           u.beamTargetX = tx;
           u.beamTargetY = ty;
@@ -2582,16 +2583,28 @@ class GameEngine extends ChangeNotifier {
       return;
     }
 
-    // Tia đốt tăng dần theo thời gian (Inferno Tower / Inferno Dragon)
+    // Tia đốt tăng dần theo thời gian (Inferno Dragon mượt 0.8x→5.0x / 4.5s; Inferno Tower giữ 3 nấc)
     if (u.rampDamage) {
-      final mult = u.beamChargeTime >= 2.4
-          ? 5.2
-          : u.beamChargeTime >= 1.0
-              ? 2.6
-              : 1.0;
+      final isDragon = u.unitCode == 'inferno_dragon';
+      final double mult;
+      if (isDragon) {
+        final p = (u.beamChargeTime / 4.5).clamp(0.0, 1.0);
+        mult = 0.8 + 4.2 * p * p;
+      } else {
+        mult = u.beamChargeTime >= 2.4
+            ? 5.2
+            : u.beamChargeTime >= 1.0
+                ? 2.6
+                : 1.0;
+      }
       final dmg = u.damage * mult;
       if (unitTarget != null) {
-        _damageUnit(unitTarget, dmg, showNumber: mult >= 2.5, isCrit: mult >= 5.0);
+        _damageUnit(
+          unitTarget,
+          dmg,
+          showNumber: mult >= (isDragon ? 2.2 : 2.5),
+          isCrit: mult >= (isDragon ? 4.4 : 5.0),
+        );
       } else if (towerTarget != null) {
         _damageTower(towerTarget, dmg);
       }

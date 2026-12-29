@@ -90,7 +90,7 @@ Game chiến thuật thẻ bài 2D offline phong cách đấu trường 2 làn �
 - **Cổ điển**: `Minions`, `Mega Minion`, `Bats`, `Baby Dragon` *(phun lửa lan)*, `Balloon` *(chết **rơi bom `1.5s`**)*.
 - **Mới**:
   - `Lava Hound`: Tank bay cực trâu, chết tách **4 Bats**.
-  - `Inferno Dragon`: rồng bay **tia lửa tăng sát thương dần** (`1.0× → 2.6× → 5.2×`, tầm `2.45` ô, đổi mục tiêu hoặc rời tầm reset tia).
+  - `Inferno Dragon`: rồng bay **tia năng lượng tăng mượt liên tục** (`0.8× → 5.0×` trong `4.5s`, tầm `2.45` ô, đổi mục tiêu hoặc rời tầm reset tia).
 
 ### 12 Công trình & Tháp phòng thủ
 - **Pháo thủ & phòng thủ**: `Cannon`, `Tesla` *(tự thụt xuống đất tàng hình khi rảnh)*, `Inferno Tower` *(tia đốt Tank tăng sát thương dần, tầm `4.0` ô)*, `Bomb Tower` *(bắn bom lan, vỡ **rơi bom `1.5s`**)*.

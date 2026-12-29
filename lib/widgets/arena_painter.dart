@@ -1313,16 +1313,38 @@ class ArenaPainter extends CustomPainter {
 
       // Tia lửa tăng dần trực tiếp của Inferno Tower / Inferno Dragon
       if (u.hasActiveBeam && u.rampDamage && !u.isDead && !u.isFrozen && !u.isStunned) {
-        final tierColor = u.beamChargeTime >= 2.4
-            ? const Color(0xFFFEF08A)
-            : u.beamChargeTime >= 1.0
-                ? const Color(0xFFF97316)
-                : const Color(0xFFFB923C);
-        final beamW = u.beamChargeTime >= 2.4
-            ? 5.6
-            : u.beamChargeTime >= 1.0
-                ? 3.8
-                : 2.2;
+        final isDragon = u.unitCode == 'inferno_dragon';
+        final Color tierColor;
+        final double beamW;
+        double chargeP = 0.0;
+        if (isDragon) {
+          chargeP = (u.beamChargeTime / 4.5).clamp(0.0, 1.0);
+          tierColor = chargeP < 0.55
+              ? (Color.lerp(
+                    const Color(0xFFFB923C),
+                    const Color(0xFFF97316),
+                    chargeP / 0.55,
+                  ) ??
+                  const Color(0xFFF97316))
+              : (Color.lerp(
+                    const Color(0xFFF97316),
+                    const Color(0xFFFEF08A),
+                    (chargeP - 0.55) / 0.45,
+                  ) ??
+                  const Color(0xFFFEF08A));
+          beamW = 2.0 + chargeP * 4.8;
+        } else {
+          tierColor = u.beamChargeTime >= 2.4
+              ? const Color(0xFFFEF08A)
+              : u.beamChargeTime >= 1.0
+                  ? const Color(0xFFF97316)
+                  : const Color(0xFFFB923C);
+          beamW = u.beamChargeTime >= 2.4
+              ? 5.6
+              : u.beamChargeTime >= 1.0
+                  ? 3.8
+                  : 2.2;
+        }
         final src = Offset(cx, groundCy - r * 1.15);
         final dst = Offset(u.beamTargetX * sx, u.beamTargetY * sy);
         _strokePaint
@@ -1334,6 +1356,17 @@ class ArenaPainter extends CustomPainter {
           ..color = Colors.white.withAlpha(235)
           ..strokeWidth = beamW * 0.55;
         canvas.drawLine(src, dst, _strokePaint);
+
+        if (isDragon) {
+          // Điểm sáng tụ năng lượng tại mục tiêu phình dần theo charge
+          final pulse = 0.90 + 0.16 * sin(engine.matchTime * 18.0);
+          final orbR = (3.4 + chargeP * 6.8) * pulse;
+          _fillPaint.color =
+              tierColor.withAlpha((140 + chargeP * 85).round().clamp(0, 255));
+          canvas.drawCircle(dst, orbR, _fillPaint);
+          _fillPaint.color = Colors.white.withAlpha(235);
+          canvas.drawCircle(dst, orbR * 0.48, _fillPaint);
+        }
       }
 
       // Thanh máu LUÔN hiển thị để phân biệt rõ 2 phe (xanh / đỏ), ẩn khi Tesla đang lặn
