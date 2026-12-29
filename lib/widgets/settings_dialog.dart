@@ -4,6 +4,7 @@ import '../ai/ai_memory.dart';
 import '../engine/sound_manager.dart';
 import '../engine/storage_service.dart';
 import '../models/arena_theme.dart';
+import 'ai_memory_dialog.dart';
 
 class SettingsDialog extends StatelessWidget {
   final VoidCallback onClose;
@@ -245,53 +246,97 @@ class SettingsDialog extends StatelessWidget {
                       width: 1.0,
                     ),
                   ),
-                  child: Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Icon(
-                        Icons.psychology_rounded,
-                        color: Color(0xFFC084FC),
-                        size: 21,
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.psychology_rounded,
+                            color: Color(0xFFC084FC),
+                            size: 21,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Trí nhớ AI học hỏi',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12.2,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                Text(
+                                  'Đã học từ $learnedCount trận đấu',
+                                  style: const TextStyle(
+                                    color: Color(0xFF94A3B8),
+                                    fontSize: 9.8,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Trí nhớ AI học hỏi',
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () {
+                                showDialog<void>(
+                                  context: context,
+                                  builder: (_) => const AiMemoryDialog(),
+                                );
+                              },
+                              icon: const Icon(
+                                Icons.insights_rounded,
+                                size: 14,
+                              ),
+                              label: const Text(
+                                'Chi tiết',
+                                style: TextStyle(
+                                  fontSize: 10.8,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: const Color(0xFFD8B4FE),
+                                side: BorderSide(
+                                  color: const Color(0xFFC084FC).withAlpha(130),
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 4,
+                                ),
+                                minimumSize: const Size(0, 28),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          TextButton(
+                            onPressed: learnedCount == 0
+                                ? null
+                                : () => StorageService.instance.resetAiMemory(),
+                            style: TextButton.styleFrom(
+                              foregroundColor: const Color(0xFFFCA5A5),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 10),
+                              minimumSize: const Size(0, 28),
+                            ),
+                            child: const Text(
+                              'Đặt lại',
                               style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 12.2,
+                                fontSize: 11.0,
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
-                            Text(
-                              'Đã học từ $learnedCount trận đấu',
-                              style: const TextStyle(
-                                color: Color(0xFF94A3B8),
-                                fontSize: 9.8,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: learnedCount == 0
-                            ? null
-                            : () => StorageService.instance.resetAiMemory(),
-                        style: TextButton.styleFrom(
-                          foregroundColor: const Color(0xFFFCA5A5),
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          minimumSize: const Size(0, 28),
-                        ),
-                        child: const Text(
-                          'Đặt lại',
-                          style: TextStyle(
-                            fontSize: 11.2,
-                            fontWeight: FontWeight.w800,
                           ),
-                        ),
+                        ],
                       ),
                     ],
                   ),
