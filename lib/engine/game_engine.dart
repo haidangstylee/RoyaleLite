@@ -146,7 +146,7 @@ class GameEngine extends ChangeNotifier {
   bool get isAiVsAi => mode == GameMode.aiVsAi;
   bool get _hasBlueAi => isTwoVsTwo || isAiVsAi;
   bool get _showResultOverlay =>
-      phase == MatchPhase.ended && _postMatchTimer >= 4.5;
+      phase == MatchPhase.ended && _postMatchTimer >= 7.5;
 
   final List<TowerModel> towers = [];
   final List<UnitModel> units = [];
@@ -171,6 +171,7 @@ class GameEngine extends ChangeNotifier {
   double _confettiTimer = 0.0;
   bool _postMatchTauntSwapped = false;
   bool _victoryPulseDone = false;
+  int _finalePulseStage = 0;
   static const double sandDissolveDuration = 1.25;
   bool _sandDissolveStarted = false;
   double sandDissolveProgress = 0.0;
@@ -411,6 +412,7 @@ class GameEngine extends ChangeNotifier {
     _confettiTimer = 0.0;
     _postMatchTauntSwapped = false;
     _victoryPulseDone = false;
+    _finalePulseStage = 0;
     _sandDissolveStarted = false;
     sandDissolveProgress = 0.0;
     _sandEmitTimer = 0.0;
@@ -1287,13 +1289,14 @@ class GameEngine extends ChangeNotifier {
         }
       }
 
-      // Ăn mừng cho phe chiến thắng (cả người chơi lẫn đối thủ AI / AI vs AI)
+      // Ăn mừng cho phe chiến thắng (kéo dài hết 7.5s với đại tiệc pháo hoa đôi từ 4.5s)
       if ((result == MatchResult.playerWin || result == MatchResult.aiWin) &&
-          _postMatchTimer <= 4.5) {
+          _postMatchTimer <= 7.5) {
         final aiWon = result == MatchResult.aiWin;
+        final isFinale = _postMatchTimer >= 4.5;
         _fireworkTimer -= dt;
         if (_fireworkTimer <= 0.0) {
-          _fireworkTimer = 0.36;
+          _fireworkTimer = isFinale ? 0.42 : 0.36;
           final fy = aiWon
               ? 2.8 + _rng.nextDouble() * 9.5
               : 8.5 + _rng.nextDouble() * 10.5;
@@ -1302,14 +1305,30 @@ class GameEngine extends ChangeNotifier {
             fy,
             aiTheme: aiWon,
           );
+          if (isFinale) {
+            final fy2 = aiWon
+                ? 2.4 + _rng.nextDouble() * 10.0
+                : 7.8 + _rng.nextDouble() * 11.2;
+            _spawnFireworksBurst(
+              2.6 + _rng.nextDouble() * (ArenaConstants.width - 5.2),
+              fy2,
+              aiTheme: aiWon,
+            );
+          }
         }
         _confettiTimer -= dt;
         if (_confettiTimer <= 0.0) {
-          _confettiTimer = 0.18;
+          _confettiTimer = isFinale ? 0.13 : 0.18;
           _spawnConfettiBurst(aiTheme: aiWon);
         }
         if (!_victoryPulseDone && _postMatchTimer >= 1.15) {
           _victoryPulseDone = true;
+          _spawnWinnerTeamCelebration(aiWon ? Team.ai : Team.player);
+        } else if (_finalePulseStage == 0 && _postMatchTimer >= 4.8) {
+          _finalePulseStage = 1;
+          _spawnWinnerTeamCelebration(aiWon ? Team.ai : Team.player);
+        } else if (_finalePulseStage == 1 && _postMatchTimer >= 6.2) {
+          _finalePulseStage = 2;
           _spawnWinnerTeamCelebration(aiWon ? Team.ai : Team.player);
         }
       }
@@ -1321,11 +1340,11 @@ class GameEngine extends ChangeNotifier {
           final secondTaunt = aiEmote?.kind == EmoteKind.laugh
               ? EmoteKind.cry
               : EmoteKind.laugh;
-          _triggerAiEmote(secondTaunt, force: true, duration: 2.0);
+          _triggerAiEmote(secondTaunt, force: true, duration: 3.6);
         } else if (isAiVsAi &&
             result == MatchResult.playerWin &&
             allyCharacter != null) {
-          _triggerBlueAiEmote(EmoteKind.laugh, duration: 2.0);
+          _triggerBlueAiEmote(EmoteKind.laugh, duration: 3.6);
         }
       }
 

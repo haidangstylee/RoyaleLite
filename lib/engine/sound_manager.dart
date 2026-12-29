@@ -164,7 +164,10 @@ class SoundManager {
   String _currentBgmFile = '';
   int _bgmGen = 0;
   bool _bgmDucked = false;
+  bool _bgmPausedByMatch = false;
   bool _initialized = false;
+
+  bool get isAnyAudioOn => enabled.value || bgmEnabled.value;
 
   Future<void> init() async {
     if (_initialized) return;
@@ -232,16 +235,23 @@ class SoundManager {
 
   /// Phát nhạc nền riêng theo từng khung cảnh trong 10 đấu trường
   Future<void> playArenaBgm(String arenaThemeId) async {
+    _bgmPausedByMatch = false;
     final file = _arenaBgmIds.contains(arenaThemeId)
         ? 'bgm/bgm_arena_$arenaThemeId.wav'
         : 'bgm/bgm_battle.wav';
-    if (_currentBgm == BgmTrack.battle && _currentBgmFile == file) return;
+    if (_currentBgm == BgmTrack.battle && _currentBgmFile == file) {
+      if (bgmEnabled.value && _bgmPlayer?.state != PlayerState.playing) {
+        await _startBgmFile(file);
+      }
+      return;
+    }
     _currentBgm = BgmTrack.battle;
     _currentBgmFile = file;
     await _startBgmFile(file);
   }
 
   Future<void> playBgm(BgmTrack track) async {
+    _bgmPausedByMatch = false;
     if (track == BgmTrack.none) {
       _currentBgm = BgmTrack.none;
       _currentBgmFile = '';
@@ -302,8 +312,20 @@ class SoundManager {
     } catch (_) {}
   }
 
+  void pauseMatchBgm() {
+    _bgmPausedByMatch = true;
+    pauseBgm();
+  }
+
+  void resumeMatchBgm() {
+    _bgmPausedByMatch = false;
+    resumeBgm();
+  }
+
   void resumeBgm() {
-    if (!bgmEnabled.value || _currentBgm == BgmTrack.none) return;
+    if (_bgmPausedByMatch || !bgmEnabled.value || _currentBgm == BgmTrack.none) {
+      return;
+    }
     final player = _bgmPlayer;
     if (player == null) return;
     try {
@@ -326,10 +348,12 @@ class SoundManager {
   void toggleBgm() {
     bgmEnabled.value = !bgmEnabled.value;
     if (bgmEnabled.value) {
-      if (_currentBgmFile.isNotEmpty) {
-        _startBgmFile(_currentBgmFile);
-      } else if (_currentBgm != BgmTrack.none) {
-        _startBgmInternal(_currentBgm);
+      if (!_bgmPausedByMatch) {
+        if (_currentBgmFile.isNotEmpty) {
+          _startBgmFile(_currentBgmFile);
+        } else if (_currentBgm != BgmTrack.none) {
+          _startBgmInternal(_currentBgm);
+        }
       }
     } else {
       _bgmGen++;
@@ -340,17 +364,44 @@ class SoundManager {
     _persistAudio();
   }
 
+  /// Tắt/bật toàn bộ cả nhạc nền (BGM) lẫn hiệu ứng (SFX) từ nút loa trên HUD trận đấu
+  void toggleMasterMute() {
+    if (isAnyAudioOn) {
+      enabled.value = false;
+      bgmEnabled.value = false;
+      _bgmGen++;
+      try {
+        _bgmPlayer?.stop();
+      } catch (_) {}
+    } else {
+      enabled.value = true;
+      bgmEnabled.value = true;
+      if (!_bgmPausedByMatch) {
+        if (_currentBgmFile.isNotEmpty) {
+          _startBgmFile(_currentBgmFile);
+        } else if (_currentBgm != BgmTrack.none) {
+          _startBgmInternal(_currentBgm);
+        }
+      }
+      play(SfxKind.uiSelect, volume: 0.72);
+    }
+    _persistAudio();
+  }
+
   void setBgmVolume(double v) {
     final clamped = v.clamp(0.0, 1.0);
     bgmVolume.value = clamped;
     if (clamped > 0.001 && !bgmEnabled.value) {
       bgmEnabled.value = true;
-      if (_currentBgmFile.isNotEmpty) {
-        _startBgmFile(_currentBgmFile);
-      } else if (_currentBgm != BgmTrack.none) {
-        _startBgmInternal(_currentBgm);
+      if (!_bgmPausedByMatch) {
+        if (_currentBgmFile.isNotEmpty) {
+          _startBgmFile(_currentBgmFile);
+        } else if (_currentBgm != BgmTrack.none) {
+          _startBgmInternal(_currentBgm);
+        }
       }
     } else if (clamped > 0.001 &&
+        !_bgmPausedByMatch &&
         _bgmPlayer?.state != PlayerState.playing &&
         _currentBgmFile.isNotEmpty) {
       _startBgmFile(_currentBgmFile);

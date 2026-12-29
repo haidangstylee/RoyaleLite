@@ -429,8 +429,77 @@ class ArenaPainter extends CustomPainter {
       final spotColor = spotColors[i % spotColors.length];
       final wag = sin(engine.matchTime * (7.5 + i * 0.9) + i * 1.7) * fWid * 0.55;
 
-      // Vòng gợn sóng nhỏ thỉnh thoảng quanh cá (chỉ 2 con, ngoài băng)
-      if (!underIce && i < 2) {
+      // Cảnh cá nhảy vòng cung lên mặt nước (chỉ ở sông nước mở, tránh nhảy xuyên gầm cầu)
+      var leapHeight = 0.0;
+      var leapPitch = 0.0;
+      var nearBridge = false;
+      for (final bx in ArenaConstants.bridgeXs) {
+        if ((ax - bx).abs() < ArenaConstants.bridgeHalfWidth + 0.75) {
+          nearBridge = true;
+          break;
+        }
+      }
+      if (!underIce && !nearBridge && (i == 0 || i == 3)) {
+        final period = i == 0 ? 4.6 : 5.7;
+        final offsetT = i == 0 ? 1.2 : 3.4;
+        final cycleT = (engine.matchTime + offsetT) % period;
+        const jumpDur = 0.78;
+        if (cycleT < jumpDur) {
+          final lp = cycleT / jumpDur;
+          leapHeight = sin(lp * pi) * (height * 0.68);
+          leapPitch = -cos(lp * pi) * 0.62;
+          // Bọt nước văng khi bật lên và khi rơi xuống mặt sông
+          if (lp < 0.28) {
+            final sp = lp / 0.28;
+            _strokePaint
+              ..color = Colors.white.withAlpha(((1.0 - sp) * 200).round())
+              ..strokeWidth = 1.4;
+            canvas.drawCircle(
+              Offset(fx - dir * fLen * 0.25, fy),
+              fLen * (0.45 + sp * 1.15),
+              _strokePaint,
+            );
+            _fillPaint.color =
+                Colors.white.withAlpha(((1.0 - sp) * 215).round());
+            for (var d = 0; d < 3; d++) {
+              final ang = -pi * 0.25 - d * 0.72;
+              canvas.drawCircle(
+                Offset(
+                  fx + cos(ang) * fLen * (0.5 + sp * 0.9),
+                  fy + sin(ang) * fLen * (0.4 + sp * 0.8),
+                ),
+                1.5,
+                _fillPaint,
+              );
+            }
+          }
+        } else if (cycleT < jumpDur + 0.48) {
+          final lp = (cycleT - jumpDur) / 0.48;
+          _strokePaint
+            ..color = Colors.white.withAlpha(((1.0 - lp) * 210).round())
+            ..strokeWidth = 1.6 * (1.0 - lp * 0.5);
+          canvas.drawCircle(
+            Offset(fx, fy),
+            fLen * (0.4 + lp * 1.55),
+            _strokePaint,
+          );
+          _fillPaint.color = Colors.white.withAlpha(((1.0 - lp) * 200).round());
+          for (var d = 0; d < 4; d++) {
+            final ang = -pi * (0.18 + d * 0.22);
+            canvas.drawCircle(
+              Offset(
+                fx + cos(ang) * fLen * (0.6 + lp * 1.15),
+                fy + sin(ang) * fLen * (0.5 + lp * 1.0),
+              ),
+              1.6 * (1.0 - lp * 0.45),
+              _fillPaint,
+            );
+          }
+        }
+      }
+
+      // Vòng gợn sóng nhỏ thỉnh thoảng quanh cá (chỉ 2 con, ngoài băng, lúc đang bơi)
+      if (!underIce && leapHeight <= 0.5 && i < 2) {
         final rip = (engine.matchTime * 0.55 + i * 0.47) % 1.0;
         if (rip < 0.65) {
           final rp = rip / 0.65;
@@ -441,17 +510,28 @@ class ArenaPainter extends CustomPainter {
         }
       }
 
-      canvas.save();
-      canvas.translate(fx, fy);
-      if (dir < 0) canvas.scale(-1.0, 1.0);
-      canvas.rotate(cos(engine.matchTime * 1.9 + i * 2.1) * 0.10);
-
-      // Bóng cá dưới đáy sông
-      _fillPaint.color = const Color(0xFF0F172A).withAlpha(underIce ? 26 : 55);
+      // Bóng cá nằm lại trên mặt nước (thu nhỏ & mờ dần khi cá nhảy cao)
+      final leapNorm = (leapHeight / max(1.0, height * 0.68)).clamp(0.0, 1.0);
+      final shScale = 1.0 - leapNorm * 0.42;
+      _fillPaint.color =
+          const Color(0xFF0F172A).withAlpha(((underIce ? 26 : 58) * (1.0 - leapNorm * 0.45)).round());
       canvas.drawOval(
-        Rect.fromCenter(center: Offset(1.0, 2.2), width: fLen, height: fWid),
+        Rect.fromCenter(
+          center: Offset(fx + 1.0, fy + 2.2),
+          width: fLen * shScale,
+          height: fWid * shScale,
+        ),
         _fillPaint,
       );
+
+      final fishScale = 1.0 + leapNorm * 0.28;
+      canvas.save();
+      canvas.translate(fx, fy - leapHeight);
+      if (dir < 0) canvas.scale(-1.0, 1.0);
+      canvas.scale(fishScale, fishScale);
+      canvas.rotate(leapHeight > 0.5
+          ? leapPitch
+          : cos(engine.matchTime * 1.9 + i * 2.1) * 0.10);
 
       // Đuôi tam giác vẫy
       final tail = Path()
@@ -463,11 +543,24 @@ class ArenaPainter extends CustomPainter {
       canvas.drawPath(tail, _fillPaint);
 
       // Thân cá
-      _fillPaint.color = bodyColor.withAlpha(baseAlpha);
+      _fillPaint.color = bodyColor.withAlpha(leapHeight > 0.5 ? 250 : baseAlpha);
       canvas.drawOval(
         Rect.fromCenter(center: Offset.zero, width: fLen, height: fWid),
         _fillPaint,
       );
+
+      // Ánh sáng lấp lánh trên lưng cá khi vọt khỏi mặt nước
+      if (leapHeight > 0.5) {
+        _fillPaint.color = Colors.white.withAlpha(190);
+        canvas.drawOval(
+          Rect.fromCenter(
+            center: Offset(0, -fWid * 0.22),
+            width: fLen * 0.65,
+            height: fWid * 0.28,
+          ),
+          _fillPaint,
+        );
+      }
 
       // Đốm Koi / vây lưng sáng
       if (i != 2 || theme.id == 'sakura_grove' || theme.id == 'jade_temple') {

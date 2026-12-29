@@ -1964,146 +1964,318 @@ class Unit25dPainter {
   }
 
   double _drawBombTowerBld(Canvas canvas, double s, double swing, bool hit, double matchTime) {
-    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.56), width: s * 1.22, height: s * 0.98), Radius.circular(s * 0.20)), _c(_steelDark, hit));
-    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.96), width: s * 1.32, height: s * 0.26), Radius.circular(s * 0.08)), _c(_steel, hit));
-    _outlinedCircle(canvas, Offset(0, -s * 1.30), s * 0.32, _c(_bone, hit), strokeW: 1.0);
-    _outlinedCircle(canvas, Offset(s * 0.38, -s * 1.28 - swing * s * 0.18), s * 0.24, _c(const Color(0xFF1E293B), hit));
+    // Thân đá xây tầng + dây đai sắt + ụ đầu lâu + bom ngòi cháy
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.54), width: s * 1.26, height: s * 1.00), Radius.circular(s * 0.22)), _c(const Color(0xFF475569), hit));
+    _fill.color = _c(const Color(0xFF334155), hit);
+    canvas.drawRect(Rect.fromCenter(center: Offset(0, -s * 0.56), width: s * 1.18, height: s * 0.12), _fill);
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.98), width: s * 1.38, height: s * 0.28), Radius.circular(s * 0.08)), _c(_steel, hit));
+    // Lỗ châu mai 3 răng trên ban công
+    for (var i = -1; i <= 1; i++) {
+      _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(i * s * 0.44, -s * 1.14), width: s * 0.24, height: s * 0.18), Radius.circular(s * 0.04)), _c(_steelDark, hit));
+    }
+    _outlinedCircle(canvas, Offset(-s * 0.08, -s * 1.34), s * 0.30, _c(_bone, hit), strokeW: 1.0);
+    _drawEyes(canvas, -s * 0.02, -s * 1.36, s, sep: 0.11, r: 0.055);
+    final bombOff = Offset(s * 0.42, -s * 1.32 - swing * s * 0.20);
+    _outlinedCircle(canvas, bombOff, s * 0.26, _c(const Color(0xFF0F172A), hit));
+    _fill.color = Colors.white.withAlpha(110);
+    canvas.drawCircle(bombOff.translate(-s * 0.08, -s * 0.08), s * 0.07, _fill);
+    _stroke..color = _c(_woodLight, hit)..strokeWidth = 1.6;
+    canvas.drawLine(bombOff.translate(0, -s * 0.24), bombOff.translate(s * 0.10, -s * 0.36), _stroke);
     _fill.color = sin(matchTime * 18.0) > 0 ? const Color(0xFFFDE047) : const Color(0xFFF97316);
-    canvas.drawCircle(Offset(s * 0.44, -s * 1.54 - swing * s * 0.18), s * 0.10, _fill);
-    return s * 1.68;
+    canvas.drawCircle(bombOff.translate(s * 0.12, -s * 0.38), s * 0.11, _fill);
+    return s * 1.72;
   }
 
   double _drawMortarBld(Canvas canvas, double s, double swing, bool hit) {
-    _outlinedOval(canvas, Rect.fromCenter(center: Offset(0, -s * 0.22), width: s * 1.50, height: s * 0.72), _c(_wood, hit));
-    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(s * 0.08, -s * 0.74 - swing * s * 0.12), width: s * 0.88, height: s * 0.88), Radius.circular(s * 0.24)), _c(const Color(0xFF1E293B), hit));
-    _outlinedOval(canvas, Rect.fromCenter(center: Offset(s * 0.08, -s * 1.12 - swing * s * 0.12), width: s * 0.82, height: s * 0.34), _c(_steelDark, hit));
-    return s * 1.38;
+    // Bệ gỗ nẹp đinh + nòng pháo cối tròn dày viền đồng
+    _outlinedOval(canvas, Rect.fromCenter(center: Offset(0, -s * 0.22), width: s * 1.56, height: s * 0.76), _c(_wood, hit));
+    _fill.color = _c(_woodLight, hit);
+    canvas.drawRect(Rect.fromCenter(center: Offset(0, -s * 0.22), width: s * 1.15, height: s * 0.14), _fill);
+    _outlinedCircle(canvas, Offset(-s * 0.48, -s * 0.22), s * 0.12, _c(_steel, hit), strokeW: 1.0);
+    _outlinedCircle(canvas, Offset(s * 0.48, -s * 0.22), s * 0.12, _c(_steel, hit), strokeW: 1.0);
+    final barrelY = -s * 0.72 - swing * s * 0.14;
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(s * 0.06, barrelY), width: s * 0.96, height: s * 0.90), Radius.circular(s * 0.28)), _c(const Color(0xFF1E293B), hit));
+    // Đai đồng quanh nòng cối
+    _stroke..color = _c(_gold, hit)..strokeWidth = max(2.0, s * 0.11);
+    canvas.drawLine(Offset(-s * 0.40, barrelY + s * 0.12), Offset(s * 0.52, barrelY + s * 0.12), _stroke);
+    _outlinedOval(canvas, Rect.fromCenter(center: Offset(s * 0.06, barrelY - s * 0.40), width: s * 0.88, height: s * 0.36), _c(_steelDark, hit));
+    _fill.color = const Color(0xFF020617);
+    canvas.drawOval(Rect.fromCenter(center: Offset(s * 0.06, barrelY - s * 0.40), width: s * 0.62, height: s * 0.22), _fill);
+    return s * 1.44;
   }
 
   double _drawXbowBld(Canvas canvas, double s, double swing, bool hit) {
-    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.36), width: s * 1.32, height: s * 0.56), Radius.circular(s * 0.16)), _c(_wood, hit));
-    _stroke..color = _c(const Color(0xFF7E22CE), hit)..strokeWidth = max(2.6, s * 0.18)..strokeCap = StrokeCap.round;
-    canvas.drawArc(Rect.fromCenter(center: Offset(s * 0.22, -s * 0.86), width: s * 0.65, height: s * 1.24), -pi * 0.45, pi * 0.9, false, _stroke);
-    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(s * 0.12 - swing * s * 0.10, -s * 0.86), width: s * 1.22, height: s * 0.28), Radius.circular(s * 0.10)), _c(_gold, hit));
-    return s * 1.54;
+    // Đế gỗ bọc sắt + bánh răng + cánh cung tím kéo dây + tên vàng
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.34), width: s * 1.38, height: s * 0.58), Radius.circular(s * 0.16)), _c(_wood, hit));
+    _outlinedCircle(canvas, Offset(-s * 0.46, -s * 0.34), s * 0.18, _c(_steelDark, hit), strokeW: 1.0);
+    _outlinedCircle(canvas, Offset(s * 0.46, -s * 0.34), s * 0.18, _c(_steelDark, hit), strokeW: 1.0);
+    _stroke..color = _c(const Color(0xFF7E22CE), hit)..strokeWidth = max(2.8, s * 0.20)..strokeCap = StrokeCap.round;
+    canvas.drawArc(Rect.fromCenter(center: Offset(s * 0.18, -s * 0.88), width: s * 0.72, height: s * 1.30), -pi * 0.46, pi * 0.92, false, _stroke);
+    // Dây cung trắng kéo căng
+    _stroke..color = const Color(0xFFE2E8F0)..strokeWidth = 1.4;
+    canvas.drawLine(Offset(s * 0.26, -s * 1.50), Offset(-s * 0.24 - swing * s * 0.12, -s * 0.88), _stroke);
+    canvas.drawLine(Offset(s * 0.26, -s * 0.26), Offset(-s * 0.24 - swing * s * 0.12, -s * 0.88), _stroke);
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(s * 0.14 - swing * s * 0.12, -s * 0.88), width: s * 1.24, height: s * 0.26), Radius.circular(s * 0.10)), _c(_gold, hit));
+    // Mũi tên thép
+    final tip = Path()..moveTo(s * 0.94 - swing * s * 0.12, -s * 0.88)..lineTo(s * 0.68 - swing * s * 0.12, -s * 1.04)..lineTo(s * 0.68 - swing * s * 0.12, -s * 0.72)..close();
+    _outlinedPath(canvas, tip, _c(_steel, hit), strokeW: 1.0);
+    return s * 1.60;
   }
 
   double _drawTombstoneBld(Canvas canvas, double s, bool hit) {
-    _outlinedOval(canvas, Rect.fromCenter(center: Offset(0, -s * 0.14), width: s * 1.36, height: s * 0.62), _c(const Color(0xFF334155), hit));
-    final stone = Path()..moveTo(-s * 0.50, -s * 0.18)..lineTo(-s * 0.50, -s * 0.96)..quadraticBezierTo(0, -s * 1.48, s * 0.50, -s * 0.96)..lineTo(s * 0.50, -s * 0.18)..close();
+    // Đáy đất xám + rêu xanh + bia đá nứt + chữ thập + bàn tay xương
+    _outlinedOval(canvas, Rect.fromCenter(center: Offset(0, -s * 0.14), width: s * 1.42, height: s * 0.64), _c(const Color(0xFF334155), hit));
+    final stone = Path()..moveTo(-s * 0.52, -s * 0.18)..lineTo(-s * 0.52, -s * 0.96)..quadraticBezierTo(0, -s * 1.54, s * 0.52, -s * 0.96)..lineTo(s * 0.52, -s * 0.18)..close();
     _outlinedPath(canvas, stone, _c(const Color(0xFF94A3B8), hit));
+    // Rêu xanh góc bia
+    _fill.color = _c(const Color(0xFF4D7C0F), hit);
+    canvas.drawCircle(Offset(-s * 0.36, -s * 0.34), s * 0.16, _fill);
+    canvas.drawCircle(Offset(s * 0.34, -s * 0.26), s * 0.14, _fill);
+    // Vết nứt đá
+    _stroke..color = _c(const Color(0xFF334155), hit)..strokeWidth = 1.4;
+    canvas.drawLine(Offset(s * 0.22, -s * 1.20), Offset(s * 0.08, -s * 0.98), _stroke);
+    canvas.drawLine(Offset(s * 0.08, -s * 0.98), Offset(s * 0.26, -s * 0.84), _stroke);
     _fill.color = _c(_ink, hit);
-    canvas.drawRect(Rect.fromCenter(center: Offset(0, -s * 0.68), width: s * 0.16, height: s * 0.48), _fill);
-    canvas.drawRect(Rect.fromCenter(center: Offset(0, -s * 0.78), width: s * 0.42, height: s * 0.14), _fill);
-    return s * 1.40;
+    canvas.drawRect(Rect.fromCenter(center: Offset(0, -s * 0.68), width: s * 0.16, height: s * 0.50), _fill);
+    canvas.drawRect(Rect.fromCenter(center: Offset(0, -s * 0.78), width: s * 0.44, height: s * 0.14), _fill);
+    // Bàn tay xương nhỏ trồi bên cạnh
+    _outlinedCircle(canvas, Offset(s * 0.56, -s * 0.24), s * 0.12, _c(_bone, hit), strokeW: 1.0);
+    return s * 1.48;
   }
 
   double _drawGoblinHutBld(Canvas canvas, double s, bool hit) {
-    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.54), width: s * 1.30, height: s * 0.92), Radius.circular(s * 0.18)), _c(_woodLight, hit));
-    final roof = Path()..moveTo(-s * 0.80, -s * 0.86)..lineTo(0, -s * 1.48)..lineTo(s * 0.80, -s * 0.86)..close();
+    // Nhà tre lá cọ + mái rơm xanh lá + cọc tre xiên & lá cờ vàng nhỏ
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.50), width: s * 1.28, height: s * 0.86), Radius.circular(s * 0.18)), _c(const Color(0xFFD9B875), hit));
+    _stroke..color = _c(const Color(0xFF92662C), hit)..strokeWidth = 1.5;
+    for (var i = -2; i <= 2; i++) {
+      canvas.drawLine(Offset(i * s * 0.24, -s * 0.90), Offset(i * s * 0.24, -s * 0.10), _stroke);
+    }
+    final roof = Path()..moveTo(-s * 0.88, -s * 0.80)..quadraticBezierTo(0, -s * 1.62, s * 0.88, -s * 0.80)..close();
     _outlinedPath(canvas, roof, _c(const Color(0xFF15803D), hit));
-    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.30), width: s * 0.46, height: s * 0.46), Radius.circular(s * 0.14)), _c(_ink, hit));
-    return s * 1.54;
+    final tuft = Path()..moveTo(-s * 0.62, -s * 0.82)..lineTo(0, -s * 1.38)..lineTo(s * 0.62, -s * 0.82)..close();
+    _fill.color = _c(const Color(0xFF22C55E), hit);
+    canvas.drawPath(tuft, _fill);
+    // Giáo tre cắm chéo cạnh mái
+    _stroke..color = _c(_wood, hit)..strokeWidth = 2.0;
+    canvas.drawLine(Offset(s * 0.52, -s * 0.18), Offset(s * 0.78, -s * 1.36), _stroke);
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.28), width: s * 0.44, height: s * 0.42), Radius.circular(s * 0.18)), _c(_ink, hit));
+    return s * 1.58;
   }
 
   double _drawBarbarianHutBld(Canvas canvas, double s, bool hit) {
-    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.60), width: s * 1.46, height: s * 1.04), Radius.circular(s * 0.18)), _c(_leather, hit));
-    final roof = Path()..moveTo(-s * 0.88, -s * 0.96)..lineTo(0, -s * 1.58)..lineTo(s * 0.88, -s * 0.96)..close();
-    _outlinedPath(canvas, roof, _c(const Color(0xFFD97706), hit));
-    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.32), width: s * 0.52, height: s * 0.50), Radius.circular(s * 0.14)), _c(_ink, hit));
-    return s * 1.64;
+    // Pháo đài gỗ dày + mái ngói đỏ cam + 2 sừng Viking khổng lồ
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.58), width: s * 1.52, height: s * 1.04), Radius.circular(s * 0.18)), _c(const Color(0xFF6B3A1E), hit));
+    final roof = Path()..moveTo(-s * 0.94, -s * 0.94)..lineTo(-s * 0.34, -s * 1.58)..lineTo(s * 0.34, -s * 1.58)..lineTo(s * 0.94, -s * 0.94)..close();
+    _outlinedPath(canvas, roof, _c(const Color(0xFFB45309), hit));
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 1.24), width: s * 1.40, height: s * 0.14), Radius.circular(s * 0.05)), _c(const Color(0xFFF59E0B), hit), strokeW: 1.0);
+    // 2 sừng Viking 2 bên cửa
+    final lHorn = Path()..moveTo(-s * 0.46, -s * 0.68)..quadraticBezierTo(-s * 0.88, -s * 0.86, -s * 0.74, -s * 1.26)..quadraticBezierTo(-s * 0.56, -s * 0.96, -s * 0.36, -s * 0.84)..close();
+    final rHorn = Path()..moveTo(s * 0.46, -s * 0.68)..quadraticBezierTo(s * 0.88, -s * 0.86, s * 0.74, -s * 1.26)..quadraticBezierTo(s * 0.56, -s * 0.96, s * 0.36, -s * 0.84)..close();
+    _outlinedPath(canvas, lHorn, _c(_bone, hit), strokeW: 1.0);
+    _outlinedPath(canvas, rHorn, _c(_bone, hit), strokeW: 1.0);
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.32), width: s * 0.54, height: s * 0.52), Radius.circular(s * 0.14)), _c(_ink, hit));
+    return s * 1.66;
   }
 
   double _drawFurnaceBld(Canvas canvas, double s, bool hit, double matchTime) {
-    _outlinedOval(canvas, Rect.fromCenter(center: Offset(0, -s * 0.66), width: s * 1.38, height: s * 1.18), _c(const Color(0xFF57534E), hit));
-    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 1.24), width: s * 0.52, height: s * 0.40), Radius.circular(s * 0.10)), _c(const Color(0xFF292524), hit));
-    final fl = s * (0.34 + 0.06 * sin(matchTime * 11.0));
+    // Lò nung gạch gang + ống khói + lưới sắt trước cửa lửa
+    _outlinedOval(canvas, Rect.fromCenter(center: Offset(0, -s * 0.64), width: s * 1.44, height: s * 1.20), _c(const Color(0xFF44403C), hit));
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 1.28), width: s * 0.54, height: s * 0.48), Radius.circular(s * 0.10)), _c(const Color(0xFF1C1917), hit));
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 1.48), width: s * 0.66, height: s * 0.16), Radius.circular(s * 0.05)), _c(_steelDark, hit), strokeW: 1.0);
+    final smokeY = -s * 1.62 - ((matchTime * 0.9) % 0.45) * s;
+    _fill.color = const Color(0xFF78716C).withAlpha(130);
+    canvas.drawCircle(Offset(sin(matchTime * 4.0) * s * 0.12, smokeY), s * 0.22, _fill);
+    final fl = s * (0.36 + 0.06 * sin(matchTime * 11.0));
     _outlinedCircle(canvas, Offset(0, -s * 0.46), fl, _c(const Color(0xFFF97316), hit));
     _fill.color = const Color(0xFFFEF08A);
     canvas.drawCircle(Offset(0, -s * 0.42), fl * 0.54, _fill);
-    return s * 1.50;
+    // Song sắt lò nung
+    _stroke..color = _c(const Color(0xFF1C1917), hit)..strokeWidth = 1.6;
+    canvas.drawLine(Offset(-s * 0.14, -s * 0.78), Offset(-s * 0.14, -s * 0.14), _stroke);
+    canvas.drawLine(Offset(s * 0.14, -s * 0.78), Offset(s * 0.14, -s * 0.14), _stroke);
+    return s * 1.66;
   }
 
   double _drawElixirCollectorBld(Canvas canvas, double s, bool hit, double matchTime) {
-    final fillH = s * (0.48 + 0.24 * (0.5 + 0.5 * sin(matchTime * 3.0)));
-    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.30), width: s * 1.32, height: s * 0.52), Radius.circular(s * 0.14)), _c(_wood, hit));
-    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.90), width: s * 0.78, height: s * 1.02), Radius.circular(s * 0.28)), _c(const Color(0xFFE0F2FE), hit));
+    final fillH = s * (0.46 + 0.28 * (0.5 + 0.5 * sin(matchTime * 3.0)));
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.28), width: s * 1.38, height: s * 0.52), Radius.circular(s * 0.14)), _c(_wood, hit));
+    // Ống dẫn đồng 2 bên
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(-s * 0.52, -s * 0.86), width: s * 0.18, height: s * 0.82), Radius.circular(s * 0.06)), _c(_goldDark, hit), strokeW: 1.0);
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(s * 0.52, -s * 0.86), width: s * 0.18, height: s * 0.82), Radius.circular(s * 0.06)), _c(_goldDark, hit), strokeW: 1.0);
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.90), width: s * 0.80, height: s * 1.04), Radius.circular(s * 0.28)), _c(const Color(0xFFE0F2FE), hit));
     _fill.color = _c(const Color(0xFFD946EF), hit);
     canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(-s * 0.32, -s * 0.46 - fillH, s * 0.64, fillH), Radius.circular(s * 0.16)), _fill);
-    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 1.44), width: s * 0.88, height: s * 0.24), Radius.circular(s * 0.08)), _c(_gold, hit));
-    return s * 1.62;
+    // Bọt Elixir sủi lên
+    _fill.color = const Color(0xFFF5D0FE).withAlpha(220);
+    final b1 = (matchTime * 1.5) % 1.0;
+    canvas.drawCircle(Offset(-s * 0.10, -s * 0.48 - b1 * fillH * 0.85), s * 0.08, _fill);
+    canvas.drawCircle(Offset(s * 0.14, -s * 0.48 - ((b1 + 0.45) % 1.0) * fillH * 0.85), s * 0.06, _fill);
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 1.46), width: s * 0.94, height: s * 0.26), Radius.circular(s * 0.08)), _c(_gold, hit));
+    return s * 1.66;
   }
 
   double _drawGoblinCageBld(Canvas canvas, double s, bool hit) {
-    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.64), width: s * 1.24, height: s * 1.06), Radius.circular(s * 0.18)), _c(const Color(0xFF15803D), hit));
-    _stroke..color = _c(_steel, hit)..strokeWidth = max(2.0, s * 0.12);
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.64), width: s * 1.30, height: s * 1.08), Radius.circular(s * 0.18)), _c(const Color(0xFF14532D), hit));
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 1.16), width: s * 1.38, height: s * 0.18), Radius.circular(s * 0.06)), _c(_wood, hit), strokeW: 1.0);
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.14), width: s * 1.38, height: s * 0.18), Radius.circular(s * 0.06)), _c(_wood, hit), strokeW: 1.0);
+    _stroke..color = _c(_steel, hit)..strokeWidth = max(2.2, s * 0.12);
     for (var i = -2; i <= 2; i++) {
-      canvas.drawLine(Offset(i * s * 0.22, -s * 1.12), Offset(i * s * 0.22, -s * 0.16), _stroke);
+      canvas.drawLine(Offset(i * s * 0.24, -s * 1.10), Offset(i * s * 0.24, -s * 0.20), _stroke);
     }
-    _drawEyes(canvas, 0, -s * 0.64, s, color: const Color(0xFFFEF08A), sep: 0.18, r: 0.09);
-    return s * 1.24;
+    // Ổ khóa vàng giữa lồng
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(s * 0.14, -s * 0.42), width: s * 0.26, height: s * 0.22), Radius.circular(s * 0.06)), _c(_gold, hit), strokeW: 1.0);
+    _drawEyes(canvas, -s * 0.06, -s * 0.72, s, color: const Color(0xFFFEF08A), sep: 0.20, r: 0.095);
+    return s * 1.30;
   }
 
   // ===================== 18 NEW TROOPS =====================
 
   double _drawGiantSkeleton(Canvas canvas, double s, double stride, double swing, bool hit) {
     _drawLegs(canvas, s, stride * 0.9, _boneDark, spread: 0.26, legW: 0.26, legH: 0.42, hit: hit);
-    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.80), width: s * 1.04, height: s * 0.86), Radius.circular(s * 0.28)), _c(_bone, hit));
-    _outlinedCircle(canvas, Offset(0, -s * 1.48), s * 0.44, _c(_bone, hit));
-    _drawEyes(canvas, s * 0.08, -s * 1.50, s, sep: 0.16, r: 0.11);
-    _outlinedCircle(canvas, Offset(s * 0.60, -s * 0.88 + swing * s * 0.18), s * 0.34, _c(const Color(0xFF1E293B), hit));
-    return s * 1.98;
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.80), width: s * 1.06, height: s * 0.86), Radius.circular(s * 0.28)), _c(const Color(0xFF44403C), hit));
+    // Khung xương sườn trắng nổi trên áo đen
+    _stroke..color = _c(_bone, hit)..strokeWidth = max(2.0, s * 0.10)..strokeCap = StrokeCap.round;
+    for (var i = 0; i < 3; i++) {
+      final ry = -s * (0.98 - i * 0.18);
+      canvas.drawLine(Offset(-s * 0.30, ry), Offset(s * 0.30, ry), _stroke);
+    }
+    // Mũ cướp biển/cơ trưởng đen trên đầu lâu
+    _outlinedCircle(canvas, Offset(0, -s * 1.48), s * 0.45, _c(_bone, hit));
+    _outlinedOval(canvas, Rect.fromCenter(center: Offset(0, -s * 1.84), width: s * 0.96, height: s * 0.30), _c(const Color(0xFF0F172A), hit));
+    _outlinedCircle(canvas, Offset(s * 0.06, -s * 1.84), s * 0.09, _c(_gold, hit), strokeW: 0.8);
+    _drawEyes(canvas, s * 0.08, -s * 1.46, s, sep: 0.16, r: 0.11);
+    // Quả bom khổng lồ có ngòi cháy tí tách
+    final bombOff = Offset(s * 0.62, -s * 0.92 + swing * s * 0.20);
+    _outlinedCircle(canvas, bombOff, s * 0.36, _c(const Color(0xFF0F172A), hit));
+    _fill.color = Colors.white.withAlpha(110);
+    canvas.drawCircle(bombOff.translate(-s * 0.10, -s * 0.10), s * 0.10, _fill);
+    _stroke..color = _c(_woodLight, hit)..strokeWidth = 1.6;
+    canvas.drawLine(bombOff.translate(0, -s * 0.34), bombOff.translate(s * 0.14, -s * 0.48), _stroke);
+    _fill.color = const Color(0xFFFDE047);
+    canvas.drawCircle(bombOff.translate(s * 0.16, -s * 0.50), s * 0.11, _fill);
+    return s * 2.08;
   }
 
   double _drawElectroGiant(Canvas canvas, double s, double stride, double swing, bool hit, double matchTime) {
     final zap = Color.lerp(const Color(0xFF38BDF8), const Color(0xFFFDE047), 0.5 + 0.5 * sin(matchTime * 12.0))!;
-    _stroke..color = zap.withAlpha(190)..strokeWidth = 2.0;
-    canvas.drawCircle(Offset(0, -s * 0.88), s * 0.92, _stroke);
+    // Balô 2 cuộn Tesla sau vai phát điện xanh
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(-s * 0.48, -s * 1.38), width: s * 0.26, height: s * 0.72), Radius.circular(s * 0.08)), _c(_steelDark, hit));
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(s * 0.48, -s * 1.38), width: s * 0.26, height: s * 0.72), Radius.circular(s * 0.08)), _c(_steelDark, hit));
+    _fill.color = zap;
+    canvas.drawCircle(Offset(-s * 0.48, -s * 1.78), s * 0.16, _fill);
+    canvas.drawCircle(Offset(s * 0.48, -s * 1.78), s * 0.16, _fill);
+    _stroke..color = zap.withAlpha(205)..strokeWidth = 1.8;
+    canvas.drawLine(Offset(-s * 0.48, -s * 1.78), Offset(0, -s * 1.92), _stroke);
+    canvas.drawLine(Offset(s * 0.48, -s * 1.78), Offset(0, -s * 1.92), _stroke);
+
     _drawLegs(canvas, s, stride * 0.85, const Color(0xFF0369A1), spread: 0.28, legW: 0.32, legH: 0.42, hit: hit);
-    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.86), width: s * 1.24, height: s * 0.96), Radius.circular(s * 0.32)), _c(const Color(0xFF0284C7), hit));
-    _outlinedCircle(canvas, Offset(s * 0.64 + swing * s * 0.28, -s * 0.80), s * 0.28, _c(_gold, hit));
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.86), width: s * 1.26, height: s * 0.96), Radius.circular(s * 0.32)), _c(const Color(0xFF0284C7), hit));
+    // Nắm đấm đồng tích điện
+    _outlinedCircle(canvas, Offset(s * 0.68 + swing * s * 0.28, -s * 0.80), s * 0.30, _c(_gold, hit));
     _outlinedCircle(canvas, Offset(0, -s * 1.52), s * 0.42, _c(_skin, hit));
-    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(s * 0.08, -s * 1.54), width: s * 0.58, height: s * 0.20), Radius.circular(s * 0.08)), _c(zap, hit));
-    return s * 2.00;
+    // Kính bảo hộ phát sáng xanh vàng
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(s * 0.08, -s * 1.54), width: s * 0.62, height: s * 0.22), Radius.circular(s * 0.09)), _c(zap, hit));
+    _fill.color = Colors.white.withAlpha(185);
+    canvas.drawCircle(Offset(-s * 0.04, -s * 1.56), s * 0.06, _fill);
+    canvas.drawCircle(Offset(s * 0.20, -s * 1.56), s * 0.06, _fill);
+    return s * 2.08;
   }
 
   double _drawGolem(Canvas canvas, double s, double stride, double swing, bool hit, double matchTime) {
-    final p = _drawMiniGolem(canvas, s * 1.06, stride * 0.85, swing, hit, matchTime);
-    _fill.color = const Color(0xFFE879F9);
-    canvas.drawCircle(Offset(-s * 0.36, -s * 1.52), s * 0.16, _fill);
-    canvas.drawCircle(Offset(s * 0.36, -s * 1.50), s * 0.16, _fill);
-    return p;
+    // Tách biệt hoàn toàn với Mini Golem: khối đá góc cạnh lớn, khe nứt tím phát sáng, cụm tinh thể 2 vai
+    final glow = Color.lerp(const Color(0xFFA855F7), const Color(0xFFF0ABFC), 0.5 + 0.5 * sin(matchTime * 5.0))!;
+    _drawLegs(canvas, s, stride * 0.72, const Color(0xFF334155), spread: 0.32, legW: 0.38, legH: 0.44, hit: hit);
+    final body = Path()
+      ..moveTo(-s * 0.76, -s * 0.44)
+      ..lineTo(-s * 0.84, -s * 1.18)
+      ..lineTo(-s * 0.36, -s * 1.56)
+      ..lineTo(s * 0.36, -s * 1.56)
+      ..lineTo(s * 0.84, -s * 1.18)
+      ..lineTo(s * 0.76, -s * 0.44)
+      ..close();
+    _outlinedPath(canvas, body, _c(const Color(0xFF475569), hit));
+    // Khe nứt năng lượng tím trên ngực
+    _stroke..color = glow..strokeWidth = 2.0..strokeCap = StrokeCap.round;
+    canvas.drawLine(Offset(-s * 0.24, -s * 0.62), Offset(0, -s * 0.96), _stroke);
+    canvas.drawLine(Offset(0, -s * 0.96), Offset(s * 0.28, -s * 0.72), _stroke);
+    // Cụm pha lê tím nhọn mọc trên 2 vai
+    final lCry = Path()..moveTo(-s * 0.76, -s * 1.18)..lineTo(-s * 0.96, -s * 1.72)..lineTo(-s * 0.50, -s * 1.44)..close();
+    final rCry = Path()..moveTo(s * 0.76, -s * 1.18)..lineTo(s * 0.98, -s * 1.74)..lineTo(s * 0.50, -s * 1.44)..close();
+    _outlinedPath(canvas, lCry, _c(glow, hit), strokeW: 1.0);
+    _outlinedPath(canvas, rCry, _c(glow, hit), strokeW: 1.0);
+    // Tay đá nặng
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(s * 0.84 + swing * s * 0.24, -s * 0.72), width: s * 0.46, height: s * 0.64), Radius.circular(s * 0.14)), _c(const Color(0xFF64748B), hit));
+    // Đầu đá & đôi mắt tím sáng
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 1.48), width: s * 0.76, height: s * 0.52), Radius.circular(s * 0.16)), _c(const Color(0xFF64748B), hit));
+    _drawEyes(canvas, s * 0.06, -s * 1.46, s, color: glow, sep: 0.18, r: 0.085);
+    return s * 2.02;
   }
 
   double _drawRamRider(Canvas canvas, double s, double stride, double swing, bool hit) {
     _drawLegs(canvas, s, stride * 1.25, const Color(0xFF451A03), spread: 0.36, legW: 0.18, legH: 0.38, hit: hit);
-    _outlinedOval(canvas, Rect.fromCenter(center: Offset(0, -s * 0.56), width: s * 1.46, height: s * 0.72), _c(const Color(0xFF78350F), hit));
-    _outlinedCircle(canvas, Offset(s * 0.62, -s * 0.66), s * 0.26, _c(const Color(0xFFFDE68A), hit));
-    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(-s * 0.04, -s * 1.08), width: s * 0.64, height: s * 0.58), Radius.circular(s * 0.20)), _c(const Color(0xFF0284C7), hit));
-    _outlinedCircle(canvas, Offset(0, -s * 1.50), s * 0.32, _c(const Color(0xFF8D5524), hit));
-    _stroke..color = _c(const Color(0xFF7DD3FC), hit)..strokeWidth = 2.0;
-    canvas.drawCircle(Offset(s * 0.52 + swing * s * 0.22, -s * 1.32), s * 0.24, _stroke);
-    return s * 1.90;
+    // Thân dê phủ lông nâu sáng + cặp sừng cong đặc trưng
+    _outlinedOval(canvas, Rect.fromCenter(center: Offset(0, -s * 0.58), width: s * 1.50, height: s * 0.76), _c(const Color(0xFF78350F), hit));
+    _outlinedCircle(canvas, Offset(s * 0.64, -s * 0.68), s * 0.28, _c(const Color(0xFFFDE68A), hit));
+    _stroke..color = _c(const Color(0xFFB45309), hit)..strokeWidth = max(2.2, s * 0.14)..strokeCap = StrokeCap.round;
+    canvas.drawArc(Rect.fromCenter(center: Offset(s * 0.54, -s * 0.90), width: s * 0.44, height: s * 0.34), -pi * 0.95, pi * 1.15, false, _stroke);
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(-s * 0.06, -s * 1.10), width: s * 0.66, height: s * 0.58), Radius.circular(s * 0.20)), _c(const Color(0xFF0284C7), hit));
+    _outlinedCircle(canvas, Offset(-s * 0.04, -s * 1.52), s * 0.33, _c(const Color(0xFF8D5524), hit));
+    _fill.color = _c(const Color(0xFFFACC15), hit);
+    canvas.drawCircle(Offset(-s * 0.04, -s * 1.72), s * 0.18, _fill);
+    // Dây Bola xanh băng lấp lánh quay trên đầu
+    _stroke..color = _c(const Color(0xFF38BDF8), hit)..strokeWidth = 2.2;
+    canvas.drawCircle(Offset(s * 0.56 + swing * s * 0.24, -s * 1.38), s * 0.24, _stroke);
+    _fill.color = const Color(0xFFE0F2FE);
+    canvas.drawCircle(Offset(s * 0.78 + swing * s * 0.24, -s * 1.38), s * 0.08, _fill);
+    return s * 1.96;
   }
 
   double _drawBandit(Canvas canvas, double s, double stride, double swing, bool hit) {
+    // Áo choàng mũ trùm xanh ngọc + khăn bịt mặt + gậy bóng chày gỗ
     _drawLegs(canvas, s, stride * 1.35, const Color(0xFF064E3B), spread: 0.22, legW: 0.20, legH: 0.36, hit: hit);
-    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.74), width: s * 0.72, height: s * 0.64), Radius.circular(s * 0.20)), _c(const Color(0xFF047857), hit));
-    _outlinedCircle(canvas, Offset(0, -s * 1.32), s * 0.36, _c(_skin, hit));
+    final cloak = Path()..moveTo(-s * 0.42, -s * 0.42)..lineTo(-s * 0.58, -s * 0.96)..lineTo(s * 0.34, -s * 1.04)..lineTo(s * 0.36, -s * 0.42)..close();
+    _outlinedPath(canvas, cloak, _c(const Color(0xFF059669), hit));
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.74), width: s * 0.70, height: s * 0.62), Radius.circular(s * 0.20)), _c(const Color(0xFF047857), hit));
+    // Mũ trùm tam giác + mặt nạ đen
+    final hood = Path()..moveTo(-s * 0.44, -s * 1.28)..quadraticBezierTo(-s * 0.06, -s * 1.92, s * 0.42, -s * 1.28)..close();
+    _outlinedPath(canvas, hood, _c(const Color(0xFF047857), hit));
+    _outlinedCircle(canvas, Offset(s * 0.04, -s * 1.32), s * 0.30, _c(_skin, hit));
     _fill.color = _c(_ink, hit);
-    canvas.drawRect(Rect.fromCenter(center: Offset(s * 0.08, -s * 1.32), width: s * 0.58, height: s * 0.16), _fill);
-    _drawSword(canvas, Offset(s * 0.44 + swing * s * 0.28, -s * 0.78), 0.45 + swing * 1.2, s * 0.92, s * 0.18, _gold, _wood, hit: hit);
-    return s * 1.76;
+    canvas.drawRect(Rect.fromCenter(center: Offset(s * 0.08, -s * 1.32), width: s * 0.52, height: s * 0.16), _fill);
+    _drawEyes(canvas, s * 0.14, -s * 1.32, s, color: const Color(0xFF6EE7B7), sep: 0.11, r: 0.045);
+    // Gậy gỗ bóng chày (thay cho kiếm thường)
+    canvas.save();
+    canvas.translate(s * 0.38 + swing * s * 0.24, -s * 0.78);
+    canvas.rotate(0.45 + swing * 1.35);
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.42), width: s * 0.22, height: s * 0.88), Radius.circular(s * 0.10)), _c(_woodLight, hit));
+    canvas.restore();
+    return s * 1.86;
   }
 
   double _drawLumberjack(Canvas canvas, double s, double stride, double swing, bool hit) {
+    // Râu nâu rậm + áo caro đỏ đen + mũ lông + bình Rage tím + rìu thép
     _drawLegs(canvas, s, stride * 1.30, const Color(0xFF1E293B), spread: 0.22, legW: 0.22, legH: 0.36, hit: hit);
-    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.74), width: s * 0.80, height: s * 0.66), Radius.circular(s * 0.22)), _c(const Color(0xFFDC2626), hit));
-    _outlinedCircle(canvas, Offset(-s * 0.42, -s * 0.74), s * 0.20, _c(const Color(0xFFD946EF), hit));
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.74), width: s * 0.82, height: s * 0.66), Radius.circular(s * 0.22)), _c(const Color(0xFFDC2626), hit));
+    // Sọc caro đen trên áo
+    _stroke..color = const Color(0xFF1E293B)..strokeWidth = 1.6;
+    canvas.drawLine(Offset(-s * 0.36, -s * 0.74), Offset(s * 0.36, -s * 0.74), _stroke);
+    canvas.drawLine(Offset(0, -s * 1.04), Offset(0, -s * 0.44), _stroke);
+    // Bình Rage tím có nút gỗ sau lưng
+    _outlinedCircle(canvas, Offset(-s * 0.44, -s * 0.78), s * 0.22, _c(const Color(0xFFD946EF), hit));
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(-s * 0.44, -s * 1.04), width: s * 0.16, height: s * 0.12), Radius.circular(s * 0.04)), _c(_woodLight, hit), strokeW: 0.8);
+    // Đầu + râu nâu + mũ lông
     _outlinedCircle(canvas, Offset(0, -s * 1.34), s * 0.36, _c(_skin, hit));
-    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 1.66), width: s * 0.68, height: s * 0.24), Radius.circular(s * 0.08)), _c(const Color(0xFF1E293B), hit));
-    _drawSword(canvas, Offset(s * 0.46, -s * 0.76), 0.32 + swing * 1.5, s * 0.98, s * 0.20, _steel, _wood, hit: hit);
-    return s * 1.84;
+    _outlinedOval(canvas, Rect.fromCenter(center: Offset(s * 0.04, -s * 1.18), width: s * 0.56, height: s * 0.30), _c(const Color(0xFF78350F), hit));
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 1.64), width: s * 0.74, height: s * 0.26), Radius.circular(s * 0.10)), _c(const Color(0xFF1E293B), hit));
+    // Rìu tiều phu (cán gỗ + lưỡi thép cong)
+    canvas.save();
+    canvas.translate(s * 0.44, -s * 0.76);
+    canvas.rotate(0.28 + swing * 1.55);
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.42), width: s * 0.14, height: s * 0.92), Radius.circular(s * 0.05)), _c(_wood, hit), strokeW: 1.0);
+    final axe = Path()..moveTo(0, -s * 0.86)..quadraticBezierTo(s * 0.44, -s * 0.78, s * 0.38, -s * 0.42)..lineTo(0, -s * 0.56)..close();
+    _outlinedPath(canvas, axe, _c(_steel, hit), strokeW: 1.1);
+    canvas.restore();
+    return s * 1.90;
   }
 
   double _drawRoyalGhost(
@@ -2160,24 +2332,51 @@ class Unit25dPainter {
   }
 
   double _drawMegaKnight(Canvas canvas, double s, double stride, double swing, bool hit) {
+    // Giáp đen vai nhọn viền đỏ + 2 chùy gai tròn khổng lồ
     _drawLegs(canvas, s, stride * 0.95, const Color(0xFF0F172A), spread: 0.28, legW: 0.32, legH: 0.42, hit: hit);
-    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.86), width: s * 1.24, height: s * 0.96), Radius.circular(s * 0.30)), _c(const Color(0xFF1E293B), hit));
-    _outlinedCircle(canvas, Offset(-s * 0.68, -s * 0.80 - swing * s * 0.20), s * 0.36, _c(_steelDark, hit));
-    _outlinedCircle(canvas, Offset(s * 0.68 + swing * s * 0.28, -s * 0.80), s * 0.38, _c(_steel, hit));
-    _outlinedCircle(canvas, Offset(0, -s * 1.52), s * 0.42, _c(const Color(0xFF0F172A), hit));
-    _fill.color = _c(_gold, hit);
-    canvas.drawRect(Rect.fromCenter(center: Offset(s * 0.08, -s * 1.52), width: s * 0.54, height: s * 0.14), _fill);
-    return s * 2.00;
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.86), width: s * 1.28, height: s * 0.98), Radius.circular(s * 0.30)), _c(const Color(0xFF1E293B), hit));
+    // Đai ngực đỏ đậm
+    _fill.color = _c(const Color(0xFF991B1B), hit);
+    canvas.drawRect(Rect.fromCenter(center: Offset(0, -s * 0.68), width: s * 1.18, height: s * 0.20), _fill);
+    // 2 vai giáp nhọn
+    final lPauldron = Path()..moveTo(-s * 0.46, -s * 1.26)..lineTo(-s * 0.90, -s * 1.44)..lineTo(-s * 0.74, -s * 0.96)..close();
+    final rPauldron = Path()..moveTo(s * 0.46, -s * 1.26)..lineTo(s * 0.90, -s * 1.44)..lineTo(s * 0.74, -s * 0.96)..close();
+    _outlinedPath(canvas, lPauldron, _c(_steelDark, hit), strokeW: 1.0);
+    _outlinedPath(canvas, rPauldron, _c(_steelDark, hit), strokeW: 1.0);
+    // 2 chùy gai tròn khổng lồ
+    final lMace = Offset(-s * 0.74, -s * 0.80 - swing * s * 0.22);
+    final rMace = Offset(s * 0.74 + swing * s * 0.30, -s * 0.80);
+    _outlinedCircle(canvas, lMace, s * 0.38, _c(_steelDark, hit));
+    _outlinedCircle(canvas, rMace, s * 0.40, _c(_steel, hit));
+    _fill.color = _c(_steel, hit);
+    canvas.drawCircle(lMace.translate(-s * 0.26, -s * 0.14), s * 0.09, _fill);
+    canvas.drawCircle(rMace.translate(s * 0.28, -s * 0.16), s * 0.10, _fill);
+    canvas.drawCircle(rMace.translate(s * 0.24, s * 0.20), s * 0.09, _fill);
+    _outlinedCircle(canvas, Offset(0, -s * 1.54), s * 0.42, _c(const Color(0xFF0F172A), hit));
+    _fill.color = _c(const Color(0xFFFACC15), hit);
+    canvas.drawRect(Rect.fromCenter(center: Offset(s * 0.08, -s * 1.54), width: s * 0.56, height: s * 0.15), _fill);
+    return s * 2.04;
   }
 
   double _drawGoblinBrawler(Canvas canvas, double s, double stride, double swing, bool hit) {
-    _drawLegs(canvas, s, stride * 1.2, _goblinDark, spread: 0.24, legW: 0.24, legH: 0.38, hit: hit);
-    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.74), width: s * 0.88, height: s * 0.70), Radius.circular(s * 0.22)), _c(_goblinGreen, hit));
-    _outlinedCircle(canvas, Offset(s * 0.52 + swing * s * 0.32, -s * 0.78), s * 0.26, _c(_goblinGreen, hit));
-    _outlinedCircle(canvas, Offset(0, -s * 1.34), s * 0.38, _c(_goblinGreen, hit));
-    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 1.66), width: s * 0.48, height: s * 0.24), Radius.circular(s * 0.06)), _c(_gold, hit));
-    _drawEyes(canvas, s * 0.08, -s * 1.34, s, color: const Color(0xFFFEF08A), sep: 0.14, r: 0.08);
-    return s * 1.84;
+    // Cơ bắp xanh lá + tai nhọn + băng quấn tay trắng + tóc dựng vàng
+    _drawLegs(canvas, s, stride * 1.2, _goblinDark, spread: 0.26, legW: 0.26, legH: 0.38, hit: hit);
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.74), width: s * 0.96, height: s * 0.72), Radius.circular(s * 0.24)), _c(_goblinGreen, hit));
+    // Đai lưng nâu
+    _fill.color = _c(const Color(0xFF451A03), hit);
+    canvas.drawRect(Rect.fromCenter(center: Offset(0, -s * 0.50), width: s * 0.92, height: s * 0.16), _fill);
+    // Nắm đấm quấn băng trắng
+    _outlinedCircle(canvas, Offset(-s * 0.54, -s * 0.76), s * 0.24, _c(const Color(0xFFF8FAFC), hit));
+    _outlinedCircle(canvas, Offset(s * 0.58 + swing * s * 0.34, -s * 0.78), s * 0.28, _c(const Color(0xFFF8FAFC), hit));
+    // Tai nhọn Goblin
+    final lEar = Path()..moveTo(-s * 0.34, -s * 1.38)..lineTo(-s * 0.66, -s * 1.56)..lineTo(-s * 0.32, -s * 1.22)..close();
+    final rEar = Path()..moveTo(s * 0.34, -s * 1.38)..lineTo(s * 0.66, -s * 1.56)..lineTo(s * 0.32, -s * 1.22)..close();
+    _outlinedPath(canvas, lEar, _c(_goblinGreen, hit), strokeW: 1.0);
+    _outlinedPath(canvas, rEar, _c(_goblinGreen, hit), strokeW: 1.0);
+    _outlinedCircle(canvas, Offset(0, -s * 1.34), s * 0.39, _c(_goblinGreen, hit));
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 1.68), width: s * 0.50, height: s * 0.26), Radius.circular(s * 0.06)), _c(_gold, hit));
+    _drawEyes(canvas, s * 0.08, -s * 1.34, s, color: const Color(0xFFFEF08A), sep: 0.15, r: 0.085);
+    return s * 1.88;
   }
 
   double _drawFirecracker(Canvas canvas, double s, double stride, double swing, bool hit) {
@@ -2202,22 +2401,39 @@ class Unit25dPainter {
   }
 
   double _drawHunter(Canvas canvas, double s, double stride, double swing, bool hit) {
+    // Áo khoác da + râu nâu dày + mũ lông thợ săn + súng shotgun 2 nòng ngắn
     _drawLegs(canvas, s, stride, const Color(0xFF451A03), spread: 0.22, legW: 0.22, legH: 0.38, hit: hit);
-    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.74), width: s * 0.80, height: s * 0.68), Radius.circular(s * 0.22)), _c(_leather, hit));
-    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(s * 0.50 - swing * s * 0.18, -s * 0.76), width: s * 0.90, height: s * 0.26), Radius.circular(s * 0.08)), _c(_steelDark, hit));
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.74), width: s * 0.84, height: s * 0.68), Radius.circular(s * 0.22)), _c(_leather, hit));
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.98), width: s * 0.88, height: s * 0.18), Radius.circular(s * 0.08)), _c(const Color(0xFFFEF3C7), hit), strokeW: 1.0);
+    // Súng shotgun 2 nòng + lóe lửa đầu nòng khi bắn
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(s * 0.50 - swing * s * 0.18, -s * 0.76), width: s * 0.92, height: s * 0.28), Radius.circular(s * 0.08)), _c(_steelDark, hit));
+    _fill.color = _c(_wood, hit);
+    canvas.drawRect(Rect.fromCenter(center: Offset(s * 0.24 - swing * s * 0.18, -s * 0.72), width: s * 0.36, height: s * 0.16), _fill);
+    if (swing > 0.10) {
+      _fill.color = const Color(0xFFFDE047);
+      canvas.drawCircle(Offset(s * 1.00, -s * 0.76), s * 0.20, _fill);
+    }
     _outlinedCircle(canvas, Offset(0, -s * 1.36), s * 0.36, _c(_skin, hit));
-    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 1.66), width: s * 0.76, height: s * 0.28), Radius.circular(s * 0.08)), _c(const Color(0xFF92400E), hit));
-    _drawEyes(canvas, s * 0.08, -s * 1.36, s, sep: 0.13, r: 0.06);
-    return s * 1.86;
+    _outlinedOval(canvas, Rect.fromCenter(center: Offset(s * 0.06, -s * 1.20), width: s * 0.58, height: s * 0.26), _c(const Color(0xFF451A03), hit));
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 1.66), width: s * 0.84, height: s * 0.28), Radius.circular(s * 0.10)), _c(const Color(0xFF92400E), hit));
+    _drawEyes(canvas, s * 0.08, -s * 1.38, s, sep: 0.13, r: 0.06);
+    return s * 1.90;
   }
 
   double _drawExecutioner(Canvas canvas, double s, double stride, double swing, bool hit) {
+    // Mũ trùm tím xám + giáp vai thép + rìu Boomerang 2 lưỡi cầm ngang
     _drawLegs(canvas, s, stride, const Color(0xFF1E1B4B), spread: 0.24, legW: 0.24, legH: 0.38, hit: hit);
-    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.76), width: s * 0.92, height: s * 0.74), Radius.circular(s * 0.24)), _c(const Color(0xFF3B0764), hit));
-    _outlinedCircle(canvas, Offset(0, -s * 1.38), s * 0.38, _c(const Color(0xFF1E1B4B), hit));
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.76), width: s * 0.94, height: s * 0.74), Radius.circular(s * 0.24)), _c(const Color(0xFF3B0764), hit));
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.52), width: s * 0.96, height: s * 0.16), Radius.circular(s * 0.06)), _c(_goldDark, hit), strokeW: 1.0);
+    _outlinedCircle(canvas, Offset(-s * 0.44, -s * 0.94), s * 0.20, _c(_steelDark, hit), strokeW: 1.0);
+    _outlinedCircle(canvas, Offset(0, -s * 1.38), s * 0.39, _c(const Color(0xFF1E1B4B), hit));
     _drawEyes(canvas, s * 0.08, -s * 1.38, s, color: Colors.white, sep: 0.13, r: 0.065);
-    _outlinedCircle(canvas, Offset(s * 0.56 + swing * s * 0.35, -s * 0.80), s * 0.30, _c(_steel, hit));
-    return s * 1.84;
+    // Rìu Boomerang 2 lưỡi
+    final axPos = Offset(s * 0.58 + swing * s * 0.38, -s * 0.80);
+    _outlinedOval(canvas, Rect.fromCenter(center: axPos, width: s * 0.30, height: s * 0.68), _c(_steel, hit));
+    _outlinedOval(canvas, Rect.fromCenter(center: axPos, width: s * 0.66, height: s * 0.24), _c(_steel, hit));
+    _outlinedCircle(canvas, axPos, s * 0.14, _c(_wood, hit), strokeW: 1.0);
+    return s * 1.88;
   }
 
   double _drawSparky(Canvas canvas, double s, double swing, bool hit, double matchTime) {

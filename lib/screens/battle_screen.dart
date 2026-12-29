@@ -141,8 +141,8 @@ class _BattleScreenState extends State<BattleScreen>
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.inactive) {
       _engine.setPaused(true);
-      SoundManager.instance.pauseBgm();
-    } else if (state == AppLifecycleState.resumed) {
+      SoundManager.instance.pauseMatchBgm();
+    } else if (state == AppLifecycleState.resumed && !_engine.isPaused) {
       SoundManager.instance.resumeBgm();
     }
   }
@@ -295,18 +295,24 @@ class _BattleScreenState extends State<BattleScreen>
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    ValueListenableBuilder<bool>(
-                      valueListenable: SoundManager.instance.enabled,
-                      builder: (context, soundOn, _) {
+                    ListenableBuilder(
+                      listenable: Listenable.merge([
+                        SoundManager.instance.enabled,
+                        SoundManager.instance.bgmEnabled,
+                      ]),
+                      builder: (context, _) {
                         return HudOverlay(
                           snapshot: snap,
                           difficulty: widget.difficulty,
-                          soundEnabled: soundOn,
-                          onToggleSound: SoundManager.instance.toggleEnabled,
+                          soundEnabled: SoundManager.instance.isAnyAudioOn,
+                          onToggleSound: SoundManager.instance.toggleMasterMute,
                           onPauseTap: () {
                             _engine.togglePause();
-                            SoundManager.instance
-                                .setBgmDucked(_engine.isPaused);
+                            if (_engine.isPaused) {
+                              SoundManager.instance.pauseMatchBgm();
+                            } else {
+                              SoundManager.instance.resumeMatchBgm();
+                            }
                           },
                         );
                       },
@@ -701,6 +707,7 @@ class _BattleScreenState extends State<BattleScreen>
                     onResume: () {
                       _engine.togglePause();
                       SoundManager.instance.setBgmDucked(false);
+                      SoundManager.instance.resumeMatchBgm();
                     },
                     onOpenSettings: () => setState(() => _showSettings = true),
                     onRestart: () {
@@ -713,7 +720,10 @@ class _BattleScreenState extends State<BattleScreen>
                       SoundManager.instance
                           .playArenaBgm(_engine.arenaTheme.id);
                     },
-                    onExitHome: () => Navigator.of(context).pop(),
+                    onExitHome: () {
+                      SoundManager.instance.setBgmDucked(false);
+                      Navigator.of(context).pop();
+                    },
                   ),
                 if (_showSettings)
                   SettingsDialog(
