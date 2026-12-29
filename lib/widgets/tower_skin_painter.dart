@@ -118,7 +118,7 @@ class TowerSkinPainter {
           canvas.drawPath(spike, fill);
         }
       }
-    } else if (skin.motif == TowerMotif.cyber || skin.motif == TowerMotif.obsidian) {
+    } else if (skin.motif == TowerMotif.cyber) {
       // Dải đèn neon 4 góc
       canvas.drawRRect(
         RRect.fromRectAndRadius(
@@ -153,7 +153,7 @@ class TowerSkinPainter {
         ),
         fill,
       );
-    } else if (skin.motif == TowerMotif.steampunk || skin.motif == TowerMotif.golden) {
+    } else if (skin.motif == TowerMotif.golden) {
       // Trụ tròn / đinh đồng 4 góc
       for (final ox in const [-0.76, 0.76]) {
         for (final oy in const [-0.72, 0.72]) {
@@ -203,20 +203,6 @@ class TowerSkinPainter {
         ..color = skin.merlonColor.withAlpha(190)
         ..strokeWidth = max(1.0, r * 0.06);
       canvas.drawRRect(innerRect.deflate(r * 0.08), stroke);
-    } else if (skin.motif == TowerMotif.pirate) {
-      stroke
-        ..color = const Color(0xFF451A03)
-        ..strokeWidth = max(1.0, r * 0.06);
-      canvas.drawLine(
-        Offset(cx - r * 0.88, cy - r * 0.22),
-        Offset(cx + r * 0.88, cy - r * 0.22),
-        stroke,
-      );
-      canvas.drawLine(
-        Offset(cx - r * 0.88, cy + r * 0.22),
-        Offset(cx + r * 0.88, cy + r * 0.22),
-        stroke,
-      );
     }
 
     if (isKing) {
@@ -241,13 +227,9 @@ class TowerSkinPainter {
       canvas.drawPath(crownPath, stroke);
       fill.color = skin.motif == TowerMotif.sakura
           ? const Color(0xFFF472B6)
-          : skin.motif == TowerMotif.emerald
-              ? const Color(0xFF10B981)
-              : skin.motif == TowerMotif.obsidian
-                  ? const Color(0xFFE879F9)
-                  : isPlayer
-                      ? const Color(0xFF38BDF8)
-                      : const Color(0xFFFB7185);
+          : isPlayer
+              ? const Color(0xFF38BDF8)
+              : const Color(0xFFFB7185);
       canvas.drawCircle(Offset(cx, cy - r * 0.05), r * 0.11, fill);
     } else {
       final dx = cos(turretAngle);

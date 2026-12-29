@@ -15,6 +15,7 @@ import '../models/match_history_model.dart';
 import '../models/projectile_model.dart';
 import '../models/spell_effect_model.dart';
 import '../models/tower_model.dart';
+import '../models/tower_skin.dart';
 import '../models/unit_model.dart';
 import '../models/vfx_model.dart';
 import 'arena_constants.dart';
@@ -38,6 +39,8 @@ class GameEngine extends ChangeNotifier {
   final String? preferredAllyId;
   final String? preferredOpponentId;
   final String? preferredOpponent2Id;
+  final QueenTowerMode playerQueenMode;
+  final QueenTowerMode opponentQueenMode;
   final void Function(HapticKind kind)? onHaptic;
   final void Function(SfxKind kind, double volume)? onSfx;
   final void Function(CardModel card, bool isPlayer)? onCardDeploySfx;
@@ -139,6 +142,8 @@ class GameEngine extends ChangeNotifier {
     this.preferredAllyId,
     this.preferredOpponentId,
     this.preferredOpponent2Id,
+    this.playerQueenMode = QueenTowerMode.classic,
+    this.opponentQueenMode = QueenTowerMode.classic,
     this.onHaptic,
     this.onSfx,
     this.onCardDeploySfx,
@@ -220,6 +225,8 @@ class GameEngine extends ChangeNotifier {
         hpMultiplier:
             isTwoVsTwo ? ArenaConstants.twoVsTwoTowerHpMultiplier : 1.0,
         aiHpMultiplier: isAiVsAi ? 1.0 : difficulty.enemyTowerHpMultiplier,
+        playerQueenMode: playerQueenMode,
+        opponentQueenMode: opponentQueenMode,
       ));
     units.clear();
     projectiles.clear();
@@ -1493,7 +1500,11 @@ class GameEngine extends ChangeNotifier {
           projectiles.add(ProjectileModel(
             uid: _nextUid++,
             team: tower.team,
-            kind: ProjectileKind.towerShot,
+            kind: tower.queenMode == QueenTowerMode.cannon
+                ? ProjectileKind.cannonBall
+                : tower.queenMode == QueenTowerMode.rapid
+                    ? ProjectileKind.xbowBolt
+                    : ProjectileKind.towerShot,
             color: tower.team == Team.player
                 ? const Color(0xFF93C5FD)
                 : const Color(0xFFFCA5A5),
@@ -1501,7 +1512,11 @@ class GameEngine extends ChangeNotifier {
             startY: tower.y - 0.35,
             targetX: target.x,
             targetY: target.y,
-            speed: 14.5,
+            speed: tower.queenMode == QueenTowerMode.cannon
+                ? 13.0
+                : tower.queenMode == QueenTowerMode.rapid
+                    ? 17.5
+                    : 14.5,
             damage: tower.damage,
             targetUid: target.uid,
             sourceTowerId: tower.id,
@@ -1704,7 +1719,7 @@ class GameEngine extends ChangeNotifier {
           final ldx = targetX - u.x;
           final ldy = targetY - u.y;
           final ld = sqrt(ldx * ldx + ldy * ldy);
-          final maxDist = u.jumpMaxRange + 2.0;
+          final maxDist = u.jumpMaxRange + 1.6;
           var landDist = max(0.0, ld - stopRadius);
           if (landDist > maxDist) landDist = maxDist;
           if (ld > 0.001) {

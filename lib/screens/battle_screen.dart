@@ -68,6 +68,8 @@ class _BattleScreenState extends State<BattleScreen>
       preferredAllyId: widget.preferredAllyId,
       preferredOpponentId: widget.preferredOpponentId,
       preferredOpponent2Id: widget.preferredOpponent2Id,
+      playerQueenMode: StorageService.instance.playerQueenMode,
+      opponentQueenMode: StorageService.instance.opponentQueenMode,
       onHaptic: _handleHaptic,
       onSfx: (kind, vol) => SoundManager.instance.play(kind, volume: vol),
       onCardDeploySfx: (card, isPlayer) =>

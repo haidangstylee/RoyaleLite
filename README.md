@@ -58,7 +58,7 @@ Game chiến thuật thẻ bài 2D offline phong cách đấu trường 2 làn �
 - **Cổ điển**: `Giant`, `Hog Rider`, `Mini Golem`, `Battle Ram` *(đột kích x2, vỡ bung 2 Barbarian)*, `Royal Giant` *(pháo tầm xa)*, `Ice Golem` *(chết nổ sương làm chậm)*.
 - **Mới**:
   - `Giant Skeleton`: chết **rơi bom xuống đất, `1.5s` sau nổ lớn `460`**.
-  - `Electro Giant`: vòng điện **`2.85` ô** quanh người, **phản giật sét `68` (+ choáng `0.25s`)** lên mọi kẻ tấn công (cận chiến, tầm xa & trụ) đứng trong vòng.
+  - `Electro Giant`: vòng điện **`2.28` ô** quanh người, **phản giật sét `68` (+ choáng `0.25s`)** lên mọi kẻ tấn công (cận chiến, tầm xa & trụ) đứng trong vòng.
   - `Golem`: siêu Tank chết nổ lan và tách thành **2 Mini Golem**.
   - `Ram Rider`: lao nhanh húc công trình.
 
@@ -68,7 +68,7 @@ Game chiến thuật thẻ bài 2D offline phong cách đấu trường 2 làn �
   - `Bandit`: trong **`3.0–5.2` ô** tụ lực **`0.65s`** rồi **phóng lướt `0.28s` bất tử & miễn bị chọn làm mục tiêu**, chém **`2×` (`280`)**.
   - `Lumberjack`: hy sinh làm rơi bình **`Rage`** ngay tại chỗ.
   - `Royal Ghost`: **chém lan đa mục tiêu (`1.45` ô)**, vào trận **tàng hình** & tự tàng hình lại sau **`1.6s`** ngừng đánh *(miễn bị chọn mục tiêu, vẫn trúng phép/nổ lan)*.
-  - `Mega Knight`: đáp đất nổ **`380`**, gặp địch mặt đất cách **`3.2–5.2` ô** sẽ **gồng nhảy vòng cung rồi giậm nổ lan `380`**.
+  - `Mega Knight`: đáp đất nổ **`380`**, gặp địch mặt đất cách **`2.6–4.2` ô** sẽ **gồng nhảy vòng cung rồi giậm nổ lan `380`**.
   - `Goblin Brawler`: đấu sĩ nhanh khỏe (cũng bung ra khi `Goblin Cage` vỡ).
 
 ### Tầm xa
@@ -107,7 +107,11 @@ Game chiến thuật thẻ bài 2D offline phong cách đấu trường 2 làn �
 
 ## Tùy biến, Bộ bài & Tiện ích
 - **3 ô Bộ bài (`Bộ 1 / 2 / 3`)**: chạm ô thẻ bài bên trái nút **`BATTLE`** ở màn chính để xem trọn 8 lá bài, chuyển nhanh hoặc sửa bộ bài; có nút **Chọn ngẫu nhiên 8 lá** và bộ lọc theo vai trò (gồm cả **`Công trình`**).
-- **10 kiểu tháp 2.5D tùy chỉnh** (`Cổ điển`, `Hoàng kim`, `Băng giá`, `Hỏa ngục`, `Lục bảo`, `Bóng đêm`, `Anh đào`, `Cơ khí`, `Công nghệ`, `Hải tặc`) — chọn riêng cho **Tháp của bạn** và **Tháp đối thủ**.
+- **3 chế độ Tháp Queen** (chọn riêng cho **Tháp của bạn** và **Tháp đối thủ** trong tab **`Kiểu tháp`**):
+  - **`Cổ điển`**: `68` sát thương / `0.85s` (`80 DPS`), cân bằng mọi tình huống.
+  - **`Đại bác`**: `128` sát thương / `1.60s` (`80 DPS`), đạn pháo nặng khắc Tank & đấu sĩ, chậm khi gặp bầy đàn.
+  - **`Liên thanh`**: `36` sát thương / `0.45s` (`80 DPS`), bắn nhanh dọn sạch bầy đàn, yếu trước giáp & Tank.
+- **6 kiểu tháp 2.5D tùy chỉnh** (`Cổ điển`, `Hoàng kim`, `Băng giá`, `Hỏa ngục`, `Anh đào`, `Công nghệ`) — chọn riêng cho **Tháp của bạn** và **Tháp đối thủ**.
 - **Emoji trong trận**: 8 biểu cảm trực quan (không kèm âm thanh), đối thủ thả emoji tương tác theo diễn biến trận; cuối trận có **3 giây** xem trụ nổ & emoji rồi mới hiện bảng kết quả.
 - **Thống kê & Lịch sử đấu**: lưu **10 trận gần nhất** (xem lại bộ 8 lá của đối thủ/đồng đội) và bảng **tỉ lệ thắng/thua theo từng nhân vật AI**.
 - **Cài đặt**: chỉnh âm lượng **BGM / SFX** riêng, bật/tắt **Toàn màn hình**, và nút **Đặt lại trí nhớ AI**.

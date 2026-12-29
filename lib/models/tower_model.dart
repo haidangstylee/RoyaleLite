@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'card_model.dart';
+import 'tower_skin.dart';
 
 enum TowerType { princess, king }
 
@@ -16,6 +17,7 @@ class TowerModel {
   final double damage;
   final double attackInterval;
   final double range;
+  final QueenTowerMode queenMode;
 
   double hp;
   bool isActive;
@@ -44,6 +46,7 @@ class TowerModel {
     required this.attackInterval,
     required this.range,
     required this.isActive,
+    this.queenMode = QueenTowerMode.classic,
   })  : hp = maxHp,
         attackCooldown = 0.0,
         hitFlashTimer = 0.0,

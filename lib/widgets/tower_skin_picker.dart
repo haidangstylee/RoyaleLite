@@ -6,7 +6,7 @@ import '../engine/storage_service.dart';
 import '../models/tower_skin.dart';
 import 'tower_skin_painter.dart';
 
-/// Giao diện chọn 10 kiểu tháp 2.5D cho cả Bạn & Đối thủ (tự động lưu offline).
+/// Giao diện chọn 6 kiểu tháp 2.5D & 3 chế độ Tháp Queen cho Bạn & Đối thủ.
 /// Dùng trực tiếp trên tab Kho bài ở HomeScreen lẫn trong DeckScreen.
 class TowerSkinPickerView extends StatefulWidget {
   final Widget? bottomAction;
@@ -24,12 +24,33 @@ class _TowerSkinPickerViewState extends State<TowerSkinPickerView> {
   bool _editingOpponentTower = false;
   late String _playerTowerSkinId;
   late String _opponentTowerSkinId;
+  late QueenTowerMode _playerQueenMode;
+  late QueenTowerMode _opponentQueenMode;
 
   @override
   void initState() {
     super.initState();
     _playerTowerSkinId = StorageService.instance.playerTowerSkinId;
     _opponentTowerSkinId = StorageService.instance.opponentTowerSkinId;
+    _playerQueenMode = StorageService.instance.playerQueenMode;
+    _opponentQueenMode = StorageService.instance.opponentQueenMode;
+  }
+
+  void _selectQueenMode(QueenTowerMode mode) {
+    HapticFeedback.selectionClick();
+    SoundManager.instance.play(SfxKind.uiSelect, volume: 0.55);
+    setState(() {
+      if (_editingOpponentTower) {
+        _opponentQueenMode = mode;
+      } else {
+        _playerQueenMode = mode;
+      }
+    });
+    if (_editingOpponentTower) {
+      StorageService.instance.saveOpponentQueenMode(mode);
+    } else {
+      StorageService.instance.savePlayerQueenMode(mode);
+    }
   }
 
   void _selectTowerSkin(String skinId) {
@@ -77,6 +98,81 @@ class _TowerSkinPickerViewState extends State<TowerSkinPickerView> {
                 ),
               ),
             ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+          child: Row(
+            children: List.generate(QueenTowerMode.values.length, (i) {
+              final qm = QueenTowerMode.values[i];
+              final curMode = _editingOpponentTower
+                  ? _opponentQueenMode
+                  : _playerQueenMode;
+              final active = curMode == qm;
+              return Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    right: i < QueenTowerMode.values.length - 1 ? 6 : 0,
+                  ),
+                  child: GestureDetector(
+                    onTap: () => _selectQueenMode(qm),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: active
+                              ? const [Color(0xFFFACC15), Color(0xFFD97706)]
+                              : const [Color(0xFF1E293B), Color(0xFF0F172A)],
+                        ),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: active
+                              ? const Color(0xFFFEF08A)
+                              : const Color(0xFF475569),
+                          width: active ? 1.8 : 1.0,
+                        ),
+                      ),
+                      child: Column(
+                        children: [
+                          Text(
+                            qm.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: active
+                                  ? const Color(0xFF451A03)
+                                  : Colors.white,
+                              fontSize: 10.6,
+                              fontWeight: FontWeight.w900,
+                              height: 1.05,
+                            ),
+                          ),
+                          const SizedBox(height: 1),
+                          Text(
+                            qm.tagline,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: active
+                                  ? const Color(0xFF78350F)
+                                  : const Color(0xFF94A3B8),
+                              fontSize: 8.2,
+                              fontWeight: FontWeight.w700,
+                              height: 1.1,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }),
           ),
         ),
         Expanded(

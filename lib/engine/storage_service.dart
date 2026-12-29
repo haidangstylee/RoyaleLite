@@ -117,6 +117,8 @@ class StorageService {
   bool fullScreen = false;
   String playerTowerSkinId = TowerSkinCatalog.defaultPlayerId;
   String opponentTowerSkinId = TowerSkinCatalog.defaultOpponentId;
+  QueenTowerMode playerQueenMode = QueenTowerMode.classic;
+  QueenTowerMode opponentQueenMode = QueenTowerMode.classic;
 
   final ValueNotifier<bool> fullScreenNotifier = ValueNotifier<bool>(false);
   final ValueNotifier<PlayerStats> stats =
@@ -165,6 +167,9 @@ class StorageService {
     if (oSkin != null && TowerSkinCatalog.isValidId(oSkin)) {
       opponentTowerSkinId = oSkin;
     }
+    playerQueenMode = QueenTowerModeX.fromName(p.getString('player_queen_mode'));
+    opponentQueenMode =
+        QueenTowerModeX.fromName(p.getString('opponent_queen_mode'));
 
     final byChar = <String, CharacterStats>{};
     final rawCharStats = p.getString('stats_by_char_v1');
@@ -273,6 +278,20 @@ class StorageService {
     opponentTowerSkinId = skinId;
     try {
       await _prefs?.setString('opponent_tower_skin', skinId);
+    } catch (_) {}
+  }
+
+  Future<void> savePlayerQueenMode(QueenTowerMode mode) async {
+    playerQueenMode = mode;
+    try {
+      await _prefs?.setString('player_queen_mode', mode.name);
+    } catch (_) {}
+  }
+
+  Future<void> saveOpponentQueenMode(QueenTowerMode mode) async {
+    opponentQueenMode = mode;
+    try {
+      await _prefs?.setString('opponent_queen_mode', mode.name);
     } catch (_) {}
   }
 

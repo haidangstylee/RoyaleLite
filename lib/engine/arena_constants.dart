@@ -1,5 +1,6 @@
 import '../models/card_model.dart';
 import '../models/tower_model.dart';
+import '../models/tower_skin.dart';
 
 class ArenaConstants {
   ArenaConstants._();
@@ -58,6 +59,8 @@ class ArenaConstants {
   static List<TowerModel> createInitialTowers({
     double hpMultiplier = 1.0,
     double aiHpMultiplier = 1.0,
+    QueenTowerMode playerQueenMode = QueenTowerMode.classic,
+    QueenTowerMode opponentQueenMode = QueenTowerMode.classic,
   }) {
     final pHp = princessHp * hpMultiplier;
     final kHp = kingHp * hpMultiplier;
@@ -87,10 +90,11 @@ class ArenaConstants {
         y: princessY,
         radius: princessRadius,
         maxHp: ePHp,
-        damage: princessDamage,
-        attackInterval: princessInterval,
+        damage: opponentQueenMode.damage,
+        attackInterval: opponentQueenMode.attackInterval,
         range: princessRange,
         isActive: true,
+        queenMode: opponentQueenMode,
       ),
       TowerModel(
         id: 'ai_right',
@@ -101,10 +105,11 @@ class ArenaConstants {
         y: princessY,
         radius: princessRadius,
         maxHp: ePHp,
-        damage: princessDamage,
-        attackInterval: princessInterval,
+        damage: opponentQueenMode.damage,
+        attackInterval: opponentQueenMode.attackInterval,
         range: princessRange,
         isActive: true,
+        queenMode: opponentQueenMode,
       ),
       TowerModel(
         id: 'p_left',
@@ -115,10 +120,11 @@ class ArenaConstants {
         y: height - princessY,
         radius: princessRadius,
         maxHp: pHp,
-        damage: princessDamage,
-        attackInterval: princessInterval,
+        damage: playerQueenMode.damage,
+        attackInterval: playerQueenMode.attackInterval,
         range: princessRange,
         isActive: true,
+        queenMode: playerQueenMode,
       ),
       TowerModel(
         id: 'p_right',
@@ -129,10 +135,11 @@ class ArenaConstants {
         y: height - princessY,
         radius: princessRadius,
         maxHp: pHp,
-        damage: princessDamage,
-        attackInterval: princessInterval,
+        damage: playerQueenMode.damage,
+        attackInterval: playerQueenMode.attackInterval,
         range: princessRange,
         isActive: true,
+        queenMode: playerQueenMode,
       ),
       TowerModel(
         id: 'p_king',

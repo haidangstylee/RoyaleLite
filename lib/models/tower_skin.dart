@@ -1,16 +1,67 @@
 import 'package:flutter/material.dart';
 
+enum QueenTowerMode { classic, cannon, rapid }
+
+extension QueenTowerModeX on QueenTowerMode {
+  String get label {
+    switch (this) {
+      case QueenTowerMode.classic:
+        return 'Cổ điển';
+      case QueenTowerMode.cannon:
+        return 'Đại bác';
+      case QueenTowerMode.rapid:
+        return 'Liên thanh';
+    }
+  }
+
+  String get tagline {
+    switch (this) {
+      case QueenTowerMode.classic:
+        return '68 ST • 0.85s';
+      case QueenTowerMode.cannon:
+        return '128 ST • 1.60s';
+      case QueenTowerMode.rapid:
+        return '36 ST • 0.45s';
+    }
+  }
+
+  double get damage {
+    switch (this) {
+      case QueenTowerMode.classic:
+        return 68.0;
+      case QueenTowerMode.cannon:
+        return 128.0;
+      case QueenTowerMode.rapid:
+        return 36.0;
+    }
+  }
+
+  double get attackInterval {
+    switch (this) {
+      case QueenTowerMode.classic:
+        return 0.85;
+      case QueenTowerMode.cannon:
+        return 1.60;
+      case QueenTowerMode.rapid:
+        return 0.45;
+    }
+  }
+
+  static QueenTowerMode fromName(String? raw) {
+    for (final m in QueenTowerMode.values) {
+      if (m.name == raw) return m;
+    }
+    return QueenTowerMode.classic;
+  }
+}
+
 enum TowerMotif {
   classic,
   golden,
   frost,
   inferno,
-  emerald,
-  obsidian,
   sakura,
-  steampunk,
   cyber,
-  pirate,
 }
 
 class TowerSkin {
@@ -107,34 +158,6 @@ class TowerSkinCatalog {
       barrelTrim: Color(0xFFF97316),
     ),
     TowerSkin(
-      id: 'emerald',
-      name: 'Lục bảo',
-      tagline: 'Thành đá rêu rừng cổ',
-      motif: TowerMotif.emerald,
-      stoneTop: Color(0xFFA7F3D0),
-      stoneWall: Color(0xFF065F46),
-      archColor: Color(0xFF022C22),
-      merlonColor: Color(0xFF34D399),
-      trimColor: Color(0xFF064E3B),
-      emblemColor: Color(0xFFFDE047),
-      barrelColor: Color(0xFF064E3B),
-      barrelTrim: Color(0xFF6EE7B7),
-    ),
-    TowerSkin(
-      id: 'obsidian',
-      name: 'Bóng đêm',
-      tagline: 'Hắc thành cổ tự tím',
-      motif: TowerMotif.obsidian,
-      stoneTop: Color(0xFF475569),
-      stoneWall: Color(0xFF1E1B4B),
-      archColor: Color(0xFF581C87),
-      merlonColor: Color(0xFFC084FC),
-      trimColor: Color(0xFF0F172A),
-      emblemColor: Color(0xFFE879F9),
-      barrelColor: Color(0xFF0F172A),
-      barrelTrim: Color(0xFFE879F9),
-    ),
-    TowerSkin(
       id: 'sakura',
       name: 'Anh đào',
       tagline: 'Cổ tháp Á Đông hồng phấn',
@@ -149,20 +172,6 @@ class TowerSkinCatalog {
       barrelTrim: Color(0xFFFBCFE8),
     ),
     TowerSkin(
-      id: 'steampunk',
-      name: 'Cơ khí',
-      tagline: 'Động cơ đồng & bánh răng',
-      motif: TowerMotif.steampunk,
-      stoneTop: Color(0xFFFDBA74),
-      stoneWall: Color(0xFF78350F),
-      archColor: Color(0xFF451A03),
-      merlonColor: Color(0xFFD97706),
-      trimColor: Color(0xFF292524),
-      emblemColor: Color(0xFFFEF08A),
-      barrelColor: Color(0xFF44403C),
-      barrelTrim: Color(0xFFF59E0B),
-    ),
-    TowerSkin(
       id: 'cyber',
       name: 'Công nghệ',
       tagline: 'Lõi titan đèn neon xanh',
@@ -175,20 +184,6 @@ class TowerSkinCatalog {
       emblemColor: Color(0xFF67E8F9),
       barrelColor: Color(0xFF1E293B),
       barrelTrim: Color(0xFF22D3EE),
-    ),
-    TowerSkin(
-      id: 'pirate',
-      name: 'Hải tặc',
-      tagline: 'Pháo đài gỗ mũi tàu',
-      motif: TowerMotif.pirate,
-      stoneTop: Color(0xFFD97706),
-      stoneWall: Color(0xFF713F12),
-      archColor: Color(0xFF1C1917),
-      merlonColor: Color(0xFFFDE68A),
-      trimColor: Color(0xFF451A03),
-      emblemColor: Color(0xFFF8FAFC),
-      barrelColor: Color(0xFF1C1917),
-      barrelTrim: Color(0xFFFACC15),
     ),
   ];
 
