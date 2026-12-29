@@ -419,13 +419,25 @@ class _BattleScreenState extends State<BattleScreen>
                             ),
                           ),
                         ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            // Khay thẻ nhỏ đi 30% (100pt → 70pt) để nhường tối đa không gian sân đấu
-                            SizedBox(
-                              height: 70,
-                              child: Row(
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth:
+                                  MediaQuery.sizeOf(context).shortestSide >= 600.0
+                                      ? 640
+                                      : double.infinity,
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                // Khay thẻ tự phóng rộng hơn trên iPad mini 6 (104pt) và giữ gọn trên iPhone 6s (70pt)
+                                SizedBox(
+                                  height:
+                                      MediaQuery.sizeOf(context).shortestSide >=
+                                              600.0
+                                          ? 104
+                                          : 70,
+                                  child: Row(
                                 children: [
                                   NextCardWidget(
                                     card: CardCatalog.byId(snap.nextCardId),
@@ -548,6 +560,8 @@ class _BattleScreenState extends State<BattleScreen>
                               ],
                             ),
                           ],
+                            ),
+                          ),
                         ),
                       ),
                   ],

@@ -4,6 +4,7 @@ import '../ai/ai_memory.dart';
 import '../engine/sound_manager.dart';
 import '../engine/storage_service.dart';
 import '../models/arena_theme.dart';
+import '../models/game_state.dart';
 import 'ai_memory_dialog.dart';
 
 class SettingsDialog extends StatelessWidget {
@@ -13,12 +14,19 @@ class SettingsDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isTablet = MediaQuery.sizeOf(context).shortestSide >= 600.0;
     return Container(
       color: Colors.black.withAlpha(165),
       alignment: Alignment.center,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 18),
+      padding: EdgeInsets.symmetric(
+        horizontal: isTablet ? 28 : 14,
+        vertical: isTablet ? 26 : 18,
+      ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 306, maxHeight: 560),
+        constraints: BoxConstraints(
+          maxWidth: isTablet ? 480 : 306,
+          maxHeight: isTablet ? 760 : 560,
+        ),
         child: Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
@@ -337,6 +345,114 @@ class SettingsDialog extends StatelessWidget {
                             ),
                           ),
                         ],
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 12),
+            ValueListenableBuilder<GraphicsQuality>(
+              valueListenable: StorageService.instance.graphicsQualityNotifier,
+              builder: (context, quality, _) {
+                return Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 9,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0F172A).withAlpha(170),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: const Color(0xFF334155),
+                      width: 1.0,
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Row(
+                        children: [
+                          Icon(
+                            Icons.auto_awesome_rounded,
+                            color: Color(0xFF38BDF8),
+                            size: 19,
+                          ),
+                          SizedBox(width: 7),
+                          Text(
+                            'Chất lượng đồ họa',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 12.2,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 7),
+                      Row(
+                        children: GraphicsQuality.values.map((q) {
+                          final selected = quality == q;
+                          final accent = q == GraphicsQuality.ultra
+                              ? const Color(0xFFC084FC)
+                              : q == GraphicsQuality.high
+                                  ? const Color(0xFF38BDF8)
+                                  : const Color(0xFF34D399);
+                          return Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 2.5),
+                              child: GestureDetector(
+                                onTap: () {
+                                  SoundManager.instance.play(
+                                    SfxKind.uiSelect,
+                                    volume: 0.55,
+                                  );
+                                  StorageService.instance.saveGraphicsQuality(q);
+                                },
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 6,
+                                    horizontal: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: selected
+                                        ? accent.withAlpha(65)
+                                        : const Color(0xFF1E293B),
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(
+                                      color: selected
+                                          ? accent
+                                          : const Color(0xFF334155),
+                                      width: selected ? 1.4 : 0.9,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    q.label,
+                                    textAlign: TextAlign.center,
+                                    maxLines: 1,
+                                    style: TextStyle(
+                                      color: selected
+                                          ? Colors.white
+                                          : const Color(0xFFCBD5E1),
+                                      fontSize: 10.6,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        quality.hint,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: Color(0xFF94A3B8),
+                          fontSize: 9.6,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ],
                   ),

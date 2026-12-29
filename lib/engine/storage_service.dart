@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../ai/ai_memory.dart';
@@ -117,6 +118,8 @@ class StorageService {
   bool bgmEnabled = true;
   bool sfxEnabled = true;
   bool fullScreen = false;
+  GraphicsQuality graphicsQuality =
+      kBuildForIpadMini6 ? GraphicsQuality.ultra : GraphicsQuality.standard;
   String playerTowerSkinId = TowerSkinCatalog.defaultPlayerId;
   String opponentTowerSkinId = TowerSkinCatalog.defaultOpponentId;
   QueenTowerMode playerQueenMode = QueenTowerMode.classic;
@@ -125,6 +128,10 @@ class StorageService {
   PlayerBannerConfig playerBanner = PlayerBannerCatalog.defaultConfig;
 
   final ValueNotifier<bool> fullScreenNotifier = ValueNotifier<bool>(false);
+  final ValueNotifier<GraphicsQuality> graphicsQualityNotifier =
+      ValueNotifier<GraphicsQuality>(
+    kBuildForIpadMini6 ? GraphicsQuality.ultra : GraphicsQuality.standard,
+  );
   final ValueNotifier<String> arenaThemeIdNotifier =
       ValueNotifier<String>(ArenaThemeCatalog.randomId);
   final ValueNotifier<PlayerBannerConfig> playerBannerNotifier =
@@ -166,6 +173,20 @@ class StorageService {
     sfxEnabled = p.getBool('sfx_enabled') ?? true;
     fullScreen = p.getBool('full_screen') ?? false;
     fullScreenNotifier.value = fullScreen;
+
+    final savedGfx = p.getInt('graphics_quality');
+    if (savedGfx != null) {
+      graphicsQuality = GraphicsQuality
+          .values[savedGfx.clamp(0, GraphicsQuality.values.length - 1)];
+    } else {
+      final view = WidgetsBinding.instance.platformDispatcher.views.first;
+      final shortest =
+          view.physicalSize.shortestSide / view.devicePixelRatio;
+      graphicsQuality = (kBuildForIpadMini6 || shortest >= 600.0)
+          ? GraphicsQuality.ultra
+          : GraphicsQuality.standard;
+    }
+    graphicsQualityNotifier.value = graphicsQuality;
 
     final pSkin = p.getString('player_tower_skin');
     if (pSkin != null && TowerSkinCatalog.isValidId(pSkin)) {
@@ -254,6 +275,14 @@ class StorageService {
     applySystemUiMode();
     try {
       await _prefs?.setBool('full_screen', value);
+    } catch (_) {}
+  }
+
+  Future<void> saveGraphicsQuality(GraphicsQuality value) async {
+    graphicsQuality = value;
+    graphicsQualityNotifier.value = value;
+    try {
+      await _prefs?.setInt('graphics_quality', value.index);
     } catch (_) {}
   }
 

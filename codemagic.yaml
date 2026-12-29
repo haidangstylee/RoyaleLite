@@ -91,3 +91,92 @@ workflows:
 
     artifacts:
       - build/RoyaleLite-unsigned.ipa
+
+  ios-ipad-mini-6:
+    name: Build Unsigned IPA (iPad mini 6)
+    max_build_duration: 25
+    instance_type: mac_mini_m2
+    environment:
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Verify Flutter environment
+        script: flutter --version
+
+      - name: Ensure iOS project scaffolding exists
+        script: |
+          set -euo pipefail
+          if [ ! -d "ios/Runner.xcodeproj" ]; then
+            echo "ios/Runner.xcodeproj not found — generating clean SwiftPM iOS scaffolding..."
+            rm -f ios/Podfile ios/Podfile.lock
+            rm -rf ios/Pods
+            flutter create --platforms=ios --org com.royalelite --project-name royale_lite .
+            rm -f test/widget_test.dart
+          fi
+
+      - name: Configure iPad mini 6 target (iOS 15.0, portrait only, Royale Lite HD)
+        script: |
+          set -euo pipefail
+          if [ -f ios/Runner.xcodeproj/project.pbxproj ]; then
+            sed -i '' -E 's/IPHONEOS_DEPLOYMENT_TARGET = [0-9]+\.[0-9]+;/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/g' ios/Runner.xcodeproj/project.pbxproj
+            sed -i '' -E 's/TARGETED_DEVICE_FAMILY = "1,2";/TARGETED_DEVICE_FAMILY = 2;/g' ios/Runner.xcodeproj/project.pbxproj
+            sed -i '' -E 's/PRODUCT_BUNDLE_IDENTIFIER = com\.royalelite\.royaleLite;/PRODUCT_BUNDLE_IDENTIFIER = com.royalelite.royaleLiteIpad;/g' ios/Runner.xcodeproj/project.pbxproj
+          fi
+          PLIST="ios/Runner/Info.plist"
+          if [ -f "$PLIST" ]; then
+            /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName Royale Lite HD" "$PLIST" || \
+              /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string Royale Lite HD" "$PLIST"
+            /usr/libexec/PlistBuddy -c "Set :UIRequiresFullScreen true" "$PLIST" || \
+              /usr/libexec/PlistBuddy -c "Add :UIRequiresFullScreen bool true" "$PLIST"
+            /usr/libexec/PlistBuddy -c "Delete :UISupportedInterfaceOrientations" "$PLIST" || true
+            /usr/libexec/PlistBuddy -c "Add :UISupportedInterfaceOrientations array" "$PLIST"
+            /usr/libexec/PlistBuddy -c "Add :UISupportedInterfaceOrientations:0 string UIInterfaceOrientationPortrait" "$PLIST"
+            /usr/libexec/PlistBuddy -c "Add :UISupportedInterfaceOrientations:1 string UIInterfaceOrientationPortraitUpsideDown" "$PLIST"
+            /usr/libexec/PlistBuddy -c "Delete :UISupportedInterfaceOrientations~ipad" "$PLIST" || true
+            /usr/libexec/PlistBuddy -c "Add :UISupportedInterfaceOrientations~ipad array" "$PLIST"
+            /usr/libexec/PlistBuddy -c "Add :UISupportedInterfaceOrientations~ipad:0 string UIInterfaceOrientationPortrait" "$PLIST"
+            /usr/libexec/PlistBuddy -c "Add :UISupportedInterfaceOrientations~ipad:1 string UIInterfaceOrientationPortraitUpsideDown" "$PLIST"
+          fi
+          ICON_SRC="assets/app_icon.png"
+          ICON_DIR="ios/Runner/Assets.xcassets/AppIcon.appiconset"
+          if [ -f "$ICON_SRC" ] && [ -d "$ICON_DIR" ]; then
+            echo "Applying custom Royale Lite AppIcon..."
+            sips -z 1024 1024 "$ICON_SRC" --out "$ICON_DIR/Icon-App-1024x1024@1x.png" >/dev/null
+            sips -z 180 180 "$ICON_SRC" --out "$ICON_DIR/Icon-App-60x60@3x.png" >/dev/null
+            sips -z 120 120 "$ICON_SRC" --out "$ICON_DIR/Icon-App-60x60@2x.png" >/dev/null
+            sips -z 120 120 "$ICON_SRC" --out "$ICON_DIR/Icon-App-40x40@3x.png" >/dev/null
+            sips -z 80 80 "$ICON_SRC" --out "$ICON_DIR/Icon-App-40x40@2x.png" >/dev/null
+            sips -z 87 87 "$ICON_SRC" --out "$ICON_DIR/Icon-App-29x29@3x.png" >/dev/null
+            sips -z 58 58 "$ICON_SRC" --out "$ICON_DIR/Icon-App-29x29@2x.png" >/dev/null
+            sips -z 29 29 "$ICON_SRC" --out "$ICON_DIR/Icon-App-29x29@1x.png" >/dev/null
+            sips -z 60 60 "$ICON_SRC" --out "$ICON_DIR/Icon-App-20x20@3x.png" >/dev/null
+            sips -z 40 40 "$ICON_SRC" --out "$ICON_DIR/Icon-App-20x20@2x.png" >/dev/null
+            sips -z 167 167 "$ICON_SRC" --out "$ICON_DIR/Icon-App-83.5x83.5@2x.png" >/dev/null
+            sips -z 152 152 "$ICON_SRC" --out "$ICON_DIR/Icon-App-76x76@2x.png" >/dev/null
+            sips -z 76 76 "$ICON_SRC" --out "$ICON_DIR/Icon-App-76x76@1x.png" >/dev/null
+            sips -z 40 40 "$ICON_SRC" --out "$ICON_DIR/Icon-App-40x40@1x.png" >/dev/null
+            sips -z 20 20 "$ICON_SRC" --out "$ICON_DIR/Icon-App-20x20@1x.png" >/dev/null
+          fi
+
+      - name: Install dependencies
+        script: flutter pub get
+
+      - name: Analyze Dart code
+        script: flutter analyze --no-fatal-infos
+
+      - name: Build unsigned iPad mini 6 release
+        script: flutter build ios --release --no-codesign --dart-define=IPAD_MINI_6=true
+
+      - name: Package Payload/Runner.app into iPad mini 6 unsigned IPA
+        script: |
+          set -euo pipefail
+          rm -rf build/ipa build/RoyaleLite-iPadMini6-unsigned.ipa
+          mkdir -p build/ipa/Payload
+          ditto build/ios/iphoneos/Runner.app build/ipa/Payload/Runner.app
+          cd build/ipa
+          zip -r -y -9 -q ../RoyaleLite-iPadMini6-unsigned.ipa Payload
+          ls -lh ../RoyaleLite-iPadMini6-unsigned.ipa
+
+    artifacts:
+      - build/RoyaleLite-iPadMini6-unsigned.ipa

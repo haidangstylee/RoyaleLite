@@ -46,9 +46,11 @@ class HudOverlay extends StatelessWidget {
                         ? '2v2 • ${difficulty.label}'
                         : 'AI • ${difficulty.label}';
 
+    final isTablet = MediaQuery.sizeOf(context).shortestSide >= 600.0;
+    final btnSz = isTablet ? 36.0 : 28.0;
     return Container(
-      height: isTwoVsTwo ? 40 : 38,
-      padding: const EdgeInsets.symmetric(horizontal: 5),
+      height: isTablet ? (isTwoVsTwo ? 54 : 50) : (isTwoVsTwo ? 40 : 38),
+      padding: EdgeInsets.symmetric(horizontal: isTablet ? 12 : 5),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
@@ -220,15 +222,15 @@ class HudOverlay extends StatelessWidget {
           _CrownBadge(count: snapshot.playerCrowns, isPlayer: true),
           const SizedBox(width: 4),
           SizedBox(
-            width: 28,
-            height: 28,
+            width: btnSz,
+            height: btnSz,
             child: IconButton(
               padding: EdgeInsets.zero,
               onPressed: onToggleSound,
               style: IconButton.styleFrom(
                 backgroundColor: const Color(0xFF1E293B),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(7),
+                  borderRadius: BorderRadius.circular(isTablet ? 9 : 7),
                   side: const BorderSide(color: Color(0xFF475569)),
                 ),
               ),
@@ -239,21 +241,21 @@ class HudOverlay extends StatelessWidget {
                 color: soundEnabled
                     ? const Color(0xFFFACC15)
                     : const Color(0xFF64748B),
-                size: 15,
+                size: isTablet ? 20 : 15,
               ),
             ),
           ),
-          const SizedBox(width: 3),
+          SizedBox(width: isTablet ? 6 : 3),
           SizedBox(
-            width: 28,
-            height: 28,
+            width: btnSz,
+            height: btnSz,
             child: IconButton(
               padding: EdgeInsets.zero,
               onPressed: onPauseTap,
               style: IconButton.styleFrom(
                 backgroundColor: const Color(0xFF1E293B),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(7),
+                  borderRadius: BorderRadius.circular(isTablet ? 9 : 7),
                   side: const BorderSide(color: Color(0xFF475569)),
                 ),
               ),

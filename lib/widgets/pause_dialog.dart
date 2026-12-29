@@ -16,12 +16,13 @@ class PauseDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isTablet = MediaQuery.sizeOf(context).shortestSide >= 600.0;
     return Container(
       color: Colors.black.withAlpha(155),
       alignment: Alignment.center,
       child: Container(
-        width: 268,
-        padding: const EdgeInsets.all(20),
+        width: isTablet ? 360 : 268,
+        padding: EdgeInsets.all(isTablet ? 26 : 20),
         decoration: BoxDecoration(
           gradient: const LinearGradient(
             begin: Alignment.topCenter,

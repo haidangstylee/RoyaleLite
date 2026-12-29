@@ -217,12 +217,23 @@ class _DeckScreenState extends State<DeckScreen> {
             const SizedBox(height: 4),
             Expanded(
               child: GridView.builder(
-                padding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 4,
-                  crossAxisSpacing: 8,
-                  mainAxisSpacing: 8,
-                  childAspectRatio: 0.78,
+                padding: EdgeInsets.fromLTRB(
+                  MediaQuery.sizeOf(context).shortestSide >= 600.0 ? 20 : 12,
+                  4,
+                  MediaQuery.sizeOf(context).shortestSide >= 600.0 ? 20 : 12,
+                  12,
+                ),
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount:
+                      MediaQuery.sizeOf(context).shortestSide >= 600.0 ? 6 : 4,
+                  crossAxisSpacing:
+                      MediaQuery.sizeOf(context).shortestSide >= 600.0 ? 12 : 8,
+                  mainAxisSpacing:
+                      MediaQuery.sizeOf(context).shortestSide >= 600.0 ? 12 : 8,
+                  childAspectRatio:
+                      MediaQuery.sizeOf(context).shortestSide >= 600.0
+                          ? 0.80
+                          : 0.78,
                 ),
                 itemCount: cards.length,
                 itemBuilder: (context, index) {

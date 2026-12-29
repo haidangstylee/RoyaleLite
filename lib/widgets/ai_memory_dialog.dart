@@ -72,11 +72,18 @@ class _AiMemoryDialogState extends State<AiMemoryDialog> {
         mem.contextBonus.isNotEmpty ||
         mem.spotBonus.isNotEmpty;
 
+    final isTablet = MediaQuery.sizeOf(context).shortestSide >= 600.0;
     return Dialog(
       backgroundColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: isTablet ? 40 : 16,
+        vertical: isTablet ? 28 : 20,
+      ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 360, maxHeight: 560),
+        constraints: BoxConstraints(
+          maxWidth: isTablet ? 520 : 360,
+          maxHeight: isTablet ? 760 : 560,
+        ),
         child: Container(
           decoration: BoxDecoration(
             color: const Color(0xFF0F172A),

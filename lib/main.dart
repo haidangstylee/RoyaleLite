@@ -3,14 +3,28 @@ import 'package:flutter/services.dart';
 
 import 'engine/sound_manager.dart';
 import 'engine/storage_service.dart';
+import 'models/game_state.dart';
 import 'screens/home_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await SystemChrome.setPreferredOrientations([
-    DeviceOrientation.portraitUp,
-  ]);
+  // Tự nhận diện iPad mini 6 (cờ build IPAD_MINI_6 hoặc màn shortestSide >= 600) — luôn giữ dọc
+  final view = WidgetsBinding.instance.platformDispatcher.views.first;
+  final shortestSide =
+      (view.physicalSize.shortestSide) / view.devicePixelRatio;
+  final isTabletLayout = kBuildForIpadMini6 || shortestSide >= 600.0;
+
+  await SystemChrome.setPreferredOrientations(
+    isTabletLayout
+        ? const [
+            DeviceOrientation.portraitUp,
+            DeviceOrientation.portraitDown,
+          ]
+        : const [
+            DeviceOrientation.portraitUp,
+          ],
+  );
 
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(

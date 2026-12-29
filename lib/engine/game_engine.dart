@@ -92,10 +92,12 @@ class GameEngine extends ChangeNotifier {
     return u.range + towerRadius;
   }
 
-  static const int _maxFloatingTexts = 44;
-  static const int _maxEffects = 130;
-  static const int _maxDecals = 34;
-  static const int _maxParticles = 340;
+  GraphicsQuality get _gfx => StorageService.instance.graphicsQuality;
+  int get _maxFloatingTexts => _gfx.maxFloatingTexts;
+  int get _maxEffects => _gfx.maxEffects;
+  int get _maxDecals => _gfx.maxDecals;
+  int get _maxParticles => _gfx.maxParticles;
+  int get _maxSandParticles => _gfx.sandCap;
   static const double _playerEmoteCooldownSec = 2.5;
   static const double _aiEmoteCooldownSec = 1.5; // Gấp 3 lần tần suất thả emoji đối thủ (4.5s → 1.5s)
 
@@ -1314,6 +1316,15 @@ class GameEngine extends ChangeNotifier {
               fy2,
               aiTheme: aiWon,
             );
+            if (_gfx == GraphicsQuality.ultra) {
+              _spawnFireworksBurst(
+                2.6 + _rng.nextDouble() * (ArenaConstants.width - 5.2),
+                aiWon
+                    ? 3.2 + _rng.nextDouble() * 9.0
+                    : 8.6 + _rng.nextDouble() * 10.0,
+                aiTheme: aiWon,
+              );
+            }
           }
         }
         _confettiTimer -= dt;
@@ -4789,7 +4800,7 @@ class GameEngine extends ChangeNotifier {
   }
 
   void _spawnSandDissolveParticles(Team lostTeam, double progress) {
-    if (particles.length >= 280) return;
+    if (particles.length >= _maxSandParticles) return;
     const sandColors = [
       Color(0xFFFDE68A),
       Color(0xFFE6C280),
@@ -4799,7 +4810,7 @@ class GameEngine extends ChangeNotifier {
 
     for (final tw in towers) {
       if (tw.team != lostTeam) continue;
-      if (particles.length >= 280) return;
+      if (particles.length >= _maxSandParticles) return;
       final topY = tw.isDestroyed ? tw.y - tw.radius * 0.65 : tw.y - tw.radius * 1.15;
       final spanY = tw.isDestroyed ? tw.radius * 1.30 : tw.radius * 2.25;
       final edgeY = topY + progress * spanY;
@@ -4828,7 +4839,7 @@ class GameEngine extends ChangeNotifier {
     }
     for (final u in units) {
       if (u.team != lostTeam || u.isDead) continue;
-      if (particles.length >= 280) return;
+      if (particles.length >= _maxSandParticles) return;
       if (lostUnitCount > 14 && _rng.nextDouble() > 0.55) continue;
       final hoverLift = u.isFlying ? u.radius * 1.15 : 0.0;
       final topY = u.y - hoverLift - u.radius * 1.55;

@@ -112,6 +112,124 @@ extension AiDifficultyX on AiDifficulty {
   }
 }
 
+const bool kBuildForIpadMini6 = bool.fromEnvironment('IPAD_MINI_6');
+
+enum GraphicsQuality { standard, high, ultra }
+
+extension GraphicsQualityX on GraphicsQuality {
+  String get label {
+    switch (this) {
+      case GraphicsQuality.standard:
+        return 'Tiêu chuẩn';
+      case GraphicsQuality.high:
+        return 'Cao';
+      case GraphicsQuality.ultra:
+        return 'Ultra';
+    }
+  }
+
+  String get hint {
+    switch (this) {
+      case GraphicsQuality.standard:
+        return 'Tối ưu nhẹ nhất cho iPhone 6s (60fps ổn định)';
+      case GraphicsQuality.high:
+        return 'Thêm hạt thời tiết, cá sông và ánh sáng dịu';
+      case GraphicsQuality.ultra:
+        return 'Tối đa hiệu ứng, quầng sáng & mật độ cho iPad mini 6';
+    }
+  }
+
+  int get maxParticles {
+    switch (this) {
+      case GraphicsQuality.standard:
+        return 340;
+      case GraphicsQuality.high:
+        return 540;
+      case GraphicsQuality.ultra:
+        return 760;
+    }
+  }
+
+  int get maxEffects {
+    switch (this) {
+      case GraphicsQuality.standard:
+        return 130;
+      case GraphicsQuality.high:
+        return 185;
+      case GraphicsQuality.ultra:
+        return 240;
+    }
+  }
+
+  int get maxDecals {
+    switch (this) {
+      case GraphicsQuality.standard:
+        return 34;
+      case GraphicsQuality.high:
+        return 48;
+      case GraphicsQuality.ultra:
+        return 64;
+    }
+  }
+
+  int get maxFloatingTexts {
+    switch (this) {
+      case GraphicsQuality.standard:
+        return 44;
+      case GraphicsQuality.high:
+        return 54;
+      case GraphicsQuality.ultra:
+        return 64;
+    }
+  }
+
+  int get sandCap {
+    switch (this) {
+      case GraphicsQuality.standard:
+        return 280;
+      case GraphicsQuality.high:
+        return 420;
+      case GraphicsQuality.ultra:
+        return 560;
+    }
+  }
+
+  double get weatherFactor {
+    switch (this) {
+      case GraphicsQuality.standard:
+        return 1.0;
+      case GraphicsQuality.high:
+        return 1.75;
+      case GraphicsQuality.ultra:
+        return 2.6;
+    }
+  }
+
+  int get riverFishCount {
+    switch (this) {
+      case GraphicsQuality.standard:
+        return 5;
+      case GraphicsQuality.high:
+        return 7;
+      case GraphicsQuality.ultra:
+        return 9;
+    }
+  }
+
+  int get jumpingFishCount {
+    switch (this) {
+      case GraphicsQuality.standard:
+        return 2;
+      case GraphicsQuality.high:
+        return 3;
+      case GraphicsQuality.ultra:
+        return 4;
+    }
+  }
+
+  bool get richGlow => this != GraphicsQuality.standard;
+}
+
 enum MatchPhase { regular, doubleElixir, overtime, tiebreaker, ended }
 
 enum MatchResult { playerWin, aiWin, draw }
