@@ -122,11 +122,22 @@ class GameEngine extends ChangeNotifier {
   double _aiReplyTimer = 0.0;
   EmoteKind? _aiPendingReplyEmote;
 
-  // Xem trước ý định chọn thẻ của đồng đội AI trong chế độ 2v2
+  // Xem trước ý định chọn thẻ của đồng đội AI (2v2) và cả 2 AI (AI vs AI)
   int? allyIntentHandIndex;
   double _allyIntentTimer = 0.0;
   double _allyIntentX = 0.0;
   double _allyIntentY = 0.0;
+  int? aiIntentHandIndex;
+  double _aiIntentTimer = 0.0;
+  double _aiIntentX = 0.0;
+  double _aiIntentY = 0.0;
+
+  double get allyIntentX => _allyIntentX;
+  double get allyIntentY => _allyIntentY;
+  double get allyIntentProgress => (1.0 - (_allyIntentTimer / 0.95)).clamp(0.0, 1.0);
+  double get aiIntentX => _aiIntentX;
+  double get aiIntentY => _aiIntentY;
+  double get aiIntentProgress => (1.0 - (_aiIntentTimer / 0.95)).clamp(0.0, 1.0);
 
   String? _bannerText;
   double _bannerTimer = 0.0;
@@ -300,6 +311,8 @@ class GameEngine extends ChangeNotifier {
     _aiPendingReplyEmote = null;
     allyIntentHandIndex = null;
     _allyIntentTimer = 0.0;
+    aiIntentHandIndex = null;
+    _aiIntentTimer = 0.0;
     _hudSyncTimer = 0.0;
 
     _showBanner(
@@ -1037,6 +1050,42 @@ class GameEngine extends ChangeNotifier {
             playCard: playAiCard,
           );
         }
+      } else if (isAiVsAi) {
+        if (aiIntentHandIndex != null) {
+          _aiIntentTimer -= dt;
+          final intentIdx = aiIntentHandIndex!;
+          final intentCard = aiDeck.cardAt(intentIdx);
+          if (aiElixir < intentCard.elixir) {
+            aiIntentHandIndex = null;
+            _emitHudNow();
+          } else if (_aiIntentTimer <= 0.0 && _aiTeamDeployCooldown <= 0.0) {
+            playAiCard(intentIdx, _aiIntentX, _aiIntentY);
+            aiIntentHandIndex = null;
+            _emitHudNow();
+          }
+        } else {
+          _ai.update(
+            dt,
+            this,
+            deck: aiDeck,
+            currentElixir: aiElixir,
+            opponentHasPlayedCard: playerHasPlayedCard,
+            playCard: (idx, x, y) {
+              final card = aiDeck.cardAt(idx);
+              if (aiElixir < card.elixir ||
+                  _aiTeamDeployCooldown > 0.0 ||
+                  !isValidPlacement(Team.ai, card, x, y)) {
+                return false;
+              }
+              aiIntentHandIndex = idx;
+              _aiIntentX = x;
+              _aiIntentY = y;
+              _aiIntentTimer = 0.95;
+              _emitHudNow();
+              return true;
+            },
+          );
+        }
       } else {
         _ai.update(
           dt,
@@ -1048,51 +1097,26 @@ class GameEngine extends ChangeNotifier {
         );
       }
       if (_hasBlueAi) {
-        if (isTwoVsTwo) {
-          if (allyIntentHandIndex != null) {
-            _allyIntentTimer -= dt;
-            final intentIdx = allyIntentHandIndex!;
-            final intentCard = allyDeck!.cardAt(intentIdx);
-            if (allyElixir < intentCard.elixir) {
-              allyIntentHandIndex = null;
-              _emitHudNow();
-            } else if (_allyIntentTimer <= 0.0 &&
-                _blueTeamDeployCooldown <= 0.0) {
-              _playSeatCard(
-                team: Team.player,
-                deck: allyDeck!,
-                handIndex: intentIdx,
-                x: _allyIntentX,
-                y: _allyIntentY,
-                isAlly: true,
-                seatIndex: 0,
-              );
-              allyIntentHandIndex = null;
-              _emitHudNow();
-            }
-          } else {
-            _allyAi?.update(
-              dt,
-              this,
+        if (allyIntentHandIndex != null) {
+          _allyIntentTimer -= dt;
+          final intentIdx = allyIntentHandIndex!;
+          final intentCard = allyDeck!.cardAt(intentIdx);
+          if (allyElixir < intentCard.elixir) {
+            allyIntentHandIndex = null;
+            _emitHudNow();
+          } else if (_allyIntentTimer <= 0.0 &&
+              _blueTeamDeployCooldown <= 0.0) {
+            _playSeatCard(
+              team: Team.player,
               deck: allyDeck!,
-              currentElixir: allyElixir,
-              opponentHasPlayedCard: aiTeamHasPlayedCard,
-              playCard: (idx, x, y) {
-                final card = allyDeck!.cardAt(idx);
-                if (allyElixir < card.elixir ||
-                    _blueTeamDeployCooldown > 0.0 ||
-                    !isValidPlacement(Team.player, card, x, y)) {
-                  return false;
-                }
-                // Giữ thẻ bài nhô lên ~0.95s để người chơi biết đồng đội định đánh gì
-                allyIntentHandIndex = idx;
-                _allyIntentX = x;
-                _allyIntentY = y;
-                _allyIntentTimer = 0.95;
-                _emitHudNow();
-                return true;
-              },
+              handIndex: intentIdx,
+              x: _allyIntentX,
+              y: _allyIntentY,
+              isAlly: true,
+              seatIndex: 0,
             );
+            allyIntentHandIndex = null;
+            _emitHudNow();
           }
         } else {
           _allyAi?.update(
@@ -1101,15 +1125,21 @@ class GameEngine extends ChangeNotifier {
             deck: allyDeck!,
             currentElixir: allyElixir,
             opponentHasPlayedCard: aiTeamHasPlayedCard,
-            playCard: (idx, x, y) => _playSeatCard(
-              team: Team.player,
-              deck: allyDeck!,
-              handIndex: idx,
-              x: x,
-              y: y,
-              isAlly: true,
-              seatIndex: 0,
-            ),
+            playCard: (idx, x, y) {
+              final card = allyDeck!.cardAt(idx);
+              if (allyElixir < card.elixir ||
+                  _blueTeamDeployCooldown > 0.0 ||
+                  !isValidPlacement(Team.player, card, x, y)) {
+                return false;
+              }
+              // Giữ thẻ bài nhô lên ~0.95s để người xem biết AI định đánh gì
+              allyIntentHandIndex = idx;
+              _allyIntentX = x;
+              _allyIntentY = y;
+              _allyIntentTimer = 0.95;
+              _emitHudNow();
+              return true;
+            },
           );
         }
       }
@@ -3114,7 +3144,7 @@ class GameEngine extends ChangeNotifier {
         size: 3.0,
       );
       onHaptic?.call(HapticKind.spellHit);
-      if (p.team == Team.ai && !isAiVsAi) {
+      if (p.team == Team.ai || isAiVsAi) {
         final logHits = p.hitUnitIds.length + p.hitTowerIds.length;
         if (logHits >= 3) {
           AiMemory.instance.recordPlayOutcome('log', reward: 1.2);
@@ -3366,7 +3396,7 @@ class GameEngine extends ChangeNotifier {
       }
     }
 
-    if (p.team == Team.ai && !isAiVsAi) {
+    if (p.team == Team.ai || isAiVsAi) {
       final spellId = isZap
           ? 'zap'
           : isArrows
@@ -3708,7 +3738,7 @@ class GameEngine extends ChangeNotifier {
     final specialDeaths = <UnitModel>[];
     for (final u in units) {
       if (!u.isDead) continue;
-      if (u.team == Team.ai && !isAiVsAi) {
+      if (u.team == Team.ai || isAiVsAi) {
         if (u.isBuilding && u.damage > 0.0) {
           if (u.attackCount == 0) {
             AiMemory.instance.recordBuildingZeroShotMistake(u.cardId);
@@ -3960,13 +3990,16 @@ class GameEngine extends ChangeNotifier {
     phase = MatchPhase.ended;
     result = matchResult;
     resultReason = reason;
-    if (!isAiVsAi) {
-      AiMemory.instance.finishMatch(aiWon: matchResult == MatchResult.aiWin);
-      StorageService.instance.saveAiMemory(AiMemory.instance.toJsonString());
-    }
+    // Tự học chiến thuật ở cả trận người chơi lẫn AI vs AI (riêng AI vs AI không ghi đè thói quen chọn bài/làn của người chơi)
+    AiMemory.instance.finishMatch(aiWon: matchResult == MatchResult.aiWin);
+    StorageService.instance.saveAiMemory(AiMemory.instance.toJsonString());
     selectedHandIndex = null;
     previewX = null;
     previewY = null;
+    allyIntentHandIndex = null;
+    _allyIntentTimer = 0.0;
+    aiIntentHandIndex = null;
+    _aiIntentTimer = 0.0;
     _postMatchTimer = 0.0;
     if (screenShakeTimer > 3.0) {
       screenShakeTimer = 3.0;
@@ -4177,7 +4210,8 @@ class GameEngine extends ChangeNotifier {
       nextCardId: playerDeck.nextCardId,
       allyHandCardIds: _hasBlueAi ? allyDeck!.handIds : const [],
       allyNextCardId: _hasBlueAi ? allyDeck!.nextCardId : '',
-      allyIntentHandIndex: isTwoVsTwo ? allyIntentHandIndex : null,
+      allyIntentHandIndex: (isTwoVsTwo || isAiVsAi) ? allyIntentHandIndex : null,
+      aiIntentHandIndex: isAiVsAi ? aiIntentHandIndex : null,
       aiElixir: isAiVsAi ? aiElixir : 0.0,
       aiHandCardIds: isAiVsAi ? aiDeck.handIds : const [],
       aiNextCardId: isAiVsAi ? aiDeck.nextCardId : '',

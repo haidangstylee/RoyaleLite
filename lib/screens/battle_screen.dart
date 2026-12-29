@@ -309,48 +309,61 @@ class _BattleScreenState extends State<BattleScreen>
                         );
                       },
                     ),
-                    if (snap.mode == GameMode.aiVsAi)
-                      _AiHandStrip(
-                        title: '${snap.opponentBadge} ${snap.opponentName}',
-                        elixir: snap.aiElixir,
-                        handCardIds: snap.aiHandCardIds,
-                        nextCardId: snap.aiNextCardId,
-                        accent: const Color(0xFFEF4444),
-                        isTop: true,
-                      ),
-                    // Mở rộng sân đấu 100% full-bleed (SizedBox.expand + Size.infinite tránh lỗi co chiều ngang về 0)
+                    // Mở rộng sân đấu 100% full-bleed (Stack ở AI vs AI để thẻ nhô xuống của AI Đỏ nổi lên trên sân)
                     Expanded(
-                      child: SizedBox.expand(
-                        child: RepaintBoundary(
-                          child: GestureDetector(
-                            key: _arenaKey,
-                            behavior: HitTestBehavior.opaque,
-                            onTapUp: _handleArenaTapUp,
-                            onPanStart: (d) {
-                              if (_engine.selectedHandIndex == null) return;
-                              final pos = _toArenaCoords(d.localPosition);
-                              if (pos != null) {
-                                _engine.updatePreview(pos.$1, pos.$2);
-                              }
-                            },
-                            onPanUpdate: _handleArenaPanUpdate,
-                            onPanEnd: _handleArenaPanEnd,
-                            child: CustomPaint(
-                              size: Size.infinite,
-                              painter: ArenaPainter(
-                                engine: _engine,
-                                playerTowerSkin: TowerSkinCatalog.byId(
-                                  StorageService.instance.playerTowerSkinId,
-                                ),
-                                opponentTowerSkin: TowerSkinCatalog.byId(
-                                  StorageService.instance.opponentTowerSkinId,
+                      child: Stack(
+                        children: [
+                          Positioned.fill(
+                            top: snap.mode == GameMode.aiVsAi ? 36.0 : 0.0,
+                            child: RepaintBoundary(
+                              child: GestureDetector(
+                                key: _arenaKey,
+                                behavior: HitTestBehavior.opaque,
+                                onTapUp: _handleArenaTapUp,
+                                onPanStart: (d) {
+                                  if (_engine.selectedHandIndex == null) return;
+                                  final pos = _toArenaCoords(d.localPosition);
+                                  if (pos != null) {
+                                    _engine.updatePreview(pos.$1, pos.$2);
+                                  }
+                                },
+                                onPanUpdate: _handleArenaPanUpdate,
+                                onPanEnd: _handleArenaPanEnd,
+                                child: CustomPaint(
+                                  size: Size.infinite,
+                                  painter: ArenaPainter(
+                                    engine: _engine,
+                                    playerTowerSkin: TowerSkinCatalog.byId(
+                                      StorageService.instance.playerTowerSkinId,
+                                    ),
+                                    opponentTowerSkin: TowerSkinCatalog.byId(
+                                      StorageService
+                                          .instance.opponentTowerSkinId,
+                                    ),
+                                  ),
+                                  isComplex: true,
+                                  willChange: true,
                                 ),
                               ),
-                              isComplex: true,
-                              willChange: true,
                             ),
                           ),
-                        ),
+                          if (snap.mode == GameMode.aiVsAi)
+                            Positioned(
+                              top: 0,
+                              left: 0,
+                              right: 0,
+                              child: _AiHandStrip(
+                                title:
+                                    '${snap.opponentBadge} ${snap.opponentName}',
+                                elixir: snap.aiElixir,
+                                handCardIds: snap.aiHandCardIds,
+                                nextCardId: snap.aiNextCardId,
+                                selectedHandIndex: snap.aiIntentHandIndex,
+                                accent: const Color(0xFFEF4444),
+                                isTop: true,
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                     if (snap.mode == GameMode.twoVsTwo)
@@ -370,6 +383,7 @@ class _BattleScreenState extends State<BattleScreen>
                         isDoubleElixir: snap.isDoubleElixir,
                         handCardIds: snap.allyHandCardIds,
                         nextCardId: snap.allyNextCardId,
+                        selectedHandIndex: snap.allyIntentHandIndex,
                         speed: _spectatorSpeed,
                         onToggleSpeed: () {
                           HapticFeedback.selectionClick();
@@ -803,7 +817,7 @@ class _AiHandStrip extends StatelessWidget {
                   curve: Curves.easeOutBack,
                   transform: Matrix4.translationValues(
                     0.0,
-                    isIntent ? -11.0 : 0.0,
+                    isIntent ? (isTop ? 9.0 : -11.0) : 0.0,
                     0.0,
                   ),
                   decoration: isIntent
@@ -854,6 +868,7 @@ class _SpectatorBottomTray extends StatelessWidget {
   final bool isDoubleElixir;
   final List<String> handCardIds;
   final String nextCardId;
+  final int? selectedHandIndex;
   final double speed;
   final VoidCallback onToggleSpeed;
 
@@ -863,6 +878,7 @@ class _SpectatorBottomTray extends StatelessWidget {
     required this.isDoubleElixir,
     required this.handCardIds,
     required this.nextCardId,
+    this.selectedHandIndex,
     required this.speed,
     required this.onToggleSpeed,
   });
@@ -901,15 +917,40 @@ class _SpectatorBottomTray extends StatelessWidget {
                   ),
                   const SizedBox(width: 6),
                 ],
-                ...handCardIds.map((id) {
-                  final card = CardCatalog.byId(id);
+                ...List.generate(handCardIds.length, (i) {
+                  final card = CardCatalog.byId(handCardIds[i]);
                   final affordable = elixir >= card.elixir;
+                  final isIntent = selectedHandIndex == i;
                   return Expanded(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 2.5),
-                      child: Opacity(
-                        opacity: affordable ? 1.0 : 0.45,
-                        child: _MiniLiveCard(card: card),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 140),
+                        curve: Curves.easeOutBack,
+                        transform: Matrix4.translationValues(
+                          0.0,
+                          isIntent ? -11.0 : 0.0,
+                          0.0,
+                        ),
+                        decoration: isIntent
+                            ? BoxDecoration(
+                                borderRadius: BorderRadius.circular(8),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color:
+                                        const Color(0xFFFDE047).withAlpha(200),
+                                    blurRadius: 8,
+                                  ),
+                                ],
+                              )
+                            : null,
+                        child: Opacity(
+                          opacity: isIntent || affordable ? 1.0 : 0.45,
+                          child: _MiniLiveCard(
+                            card: card,
+                            isHighlighted: isIntent,
+                          ),
+                        ),
                       ),
                     ),
                   );

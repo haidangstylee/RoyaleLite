@@ -697,6 +697,46 @@ class ArenaPainter extends CustomPainter {
     }
   }
 
+  void _drawAiIntentMarker(
+    Canvas canvas, {
+    required CardModel card,
+    required double x,
+    required double y,
+    required double progress,
+    required Color color,
+    required double sx,
+    required double sy,
+    required double unitScale,
+  }) {
+    final center = Offset(x * sx, y * sy);
+    final r = max(0.75, card.isSpell ? card.spellRadius * 0.72 : card.radius * 1.15) * unitScale;
+    _fillPaint.color = color.withAlpha(46);
+    canvas.drawCircle(center, r, _fillPaint);
+    _strokePaint
+      ..color = color.withAlpha(190)
+      ..strokeWidth = 1.6;
+    canvas.drawCircle(center, r, _strokePaint);
+    _strokePaint
+      ..color = const Color(0xFFFEF08A)
+      ..strokeWidth = 2.6
+      ..strokeCap = StrokeCap.round;
+    canvas.drawArc(
+      Rect.fromCircle(center: center, radius: r),
+      -pi / 2,
+      2 * pi * progress,
+      false,
+      _strokePaint,
+    );
+    _drawSimpleText(
+      canvas,
+      card.glyph,
+      center,
+      const Color(0xFFFEF08A),
+      10.5,
+      shadowAlpha: 210,
+    );
+  }
+
   void _drawPlacementOverlay(
     Canvas canvas,
     Size size,
@@ -704,6 +744,38 @@ class ArenaPainter extends CustomPainter {
     double sy,
     double unitScale,
   ) {
+    if (engine.isAiVsAi) {
+      final blueIdx = engine.allyIntentHandIndex;
+      if (blueIdx != null && engine.allyDeck != null) {
+        _drawAiIntentMarker(
+          canvas,
+          card: engine.allyDeck!.cardAt(blueIdx),
+          x: engine.allyIntentX,
+          y: engine.allyIntentY,
+          progress: engine.allyIntentProgress,
+          color: const Color(0xFF38BDF8),
+          sx: sx,
+          sy: sy,
+          unitScale: unitScale,
+        );
+      }
+      final redIdx = engine.aiIntentHandIndex;
+      if (redIdx != null) {
+        _drawAiIntentMarker(
+          canvas,
+          card: engine.aiDeck.cardAt(redIdx),
+          x: engine.aiIntentX,
+          y: engine.aiIntentY,
+          progress: engine.aiIntentProgress,
+          color: const Color(0xFFEF4444),
+          sx: sx,
+          sy: sy,
+          unitScale: unitScale,
+        );
+      }
+      return;
+    }
+
     final selectedIdx = engine.selectedHandIndex;
     if (selectedIdx == null) return;
     final card = engine.playerDeck.cardAt(selectedIdx);
