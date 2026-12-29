@@ -6,7 +6,9 @@ import '../engine/game_engine.dart';
 import '../models/ai_character.dart';
 import '../models/card_model.dart';
 import '../models/game_state.dart';
+import '../models/spell_effect_model.dart';
 import '../models/unit_model.dart';
+import 'ai_memory.dart';
 
 class _PlayOption {
   final int handIndex;
@@ -54,6 +56,7 @@ class AiController {
   final Random _rng;
   double _decisionTimer = 0.6;
   int _lastPushLane = 0;
+  double _estimatedEnemyElixir = 0.0;
 
   AiController({
     required this.difficulty,
@@ -72,12 +75,18 @@ class AiController {
   void reset(AiCharacter newCharacter) {
     character = newCharacter;
     _lastPushLane = _rng.nextBool() ? 0 : 2;
+    _estimatedEnemyElixir = 0.0;
     final base = difficulty == AiDifficulty.superHard
         ? 0.18
         : difficulty == AiDifficulty.hard
             ? 0.30
             : 0.50;
     _decisionTimer = base + initialDelay;
+  }
+
+  /// Ước tính Elixir đối thủ công bằng (không nhìn bài tay bí mật)
+  void observeEnemyCard(CardModel card) {
+    _estimatedEnemyElixir = max(0.0, _estimatedEnemyElixir - card.elixir);
   }
 
   void update(
@@ -92,6 +101,16 @@ class AiController {
         engine.phase == MatchPhase.ended) {
       return;
     }
+
+    final estRate = engine.isDoubleElixir
+        ? ArenaConstants.doubleElixirPerSec
+        : ArenaConstants.regularElixirPerSec;
+    final modeScale =
+        engine.isTwoVsTwo ? ArenaConstants.twoVsTwoElixirScale : 1.0;
+    _estimatedEnemyElixir = min(
+      ArenaConstants.maxElixir,
+      _estimatedEnemyElixir + estRate * modeScale * dt,
+    );
 
     _decisionTimer -= dt;
     if (_decisionTimer > 0.0) return;
@@ -236,6 +255,9 @@ class AiController {
     final hasAirThreat = primaryEnemies.any((u) => u.isFlying);
     final hasHighValueRanged =
         primaryEnemies.any((u) => u.isRanged && u.maxHp >= 320);
+    final hasElectroGiantThreat =
+        primaryEnemies.any((u) => u.unitCode == 'electro_giant');
+    final threatCardIds = primaryEnemies.map((u) => u.cardId).toSet();
 
     if (primaryThreat > 0.70) {
       for (var i = 0; i < 4; i++) {
@@ -346,6 +368,48 @@ class AiController {
 
         var score = isTurtleStyle ? 76.0 : 60.0;
         if (character.signatureCards.contains(card.id)) score += 9.0;
+        score += AiMemory.instance.scoreBonusFor(
+          card.id,
+          threatCardIds: threatCardIds,
+        );
+
+        // Học từ lối chơi đối thủ: giữ & ưu tiên thẻ khắc chế bộ bài bạn hay dùng
+        if (AiMemory.instance.enemyLovesSwarm &&
+            (card.id == 'valkyrie' ||
+                card.id == 'executioner' ||
+                card.id == 'bomb_tower' ||
+                card.id == 'fire_spirit' ||
+                card.id == 'furnace')) {
+          score += 12.0;
+        }
+        if (AiMemory.instance.enemyLovesAir &&
+            card.hitsAir &&
+            !card.isSpell) {
+          score += 10.0;
+        }
+        if (AiMemory.instance.enemyLovesTank &&
+            (card.id == 'inferno_tower' ||
+                card.id == 'inferno_dragon' ||
+                card.id == 'mini_pekka' ||
+                card.id == 'pekka' ||
+                card.id == 'hunter')) {
+          score += 11.0;
+        }
+
+        // Né thả bầy đàn giấy thẳng vào vòng phản sét 2.85 ô của Electro Giant
+        if (hasElectroGiantThreat) {
+          if (card.isSwarm) {
+            score -= 48.0;
+          } else if (card.id == 'mini_pekka' ||
+              card.id == 'pekka' ||
+              card.id == 'inferno_tower' ||
+              card.id == 'inferno_dragon' ||
+              card.id == 'hunter' ||
+              card.id == 'cannon' ||
+              card.id == 'tesla') {
+            score += 42.0;
+          }
+        }
 
         // Kỷ luật trao đổi Elixir: tránh dùng lính đắt 5–7E chống mối đe dọa rất nhỏ
         if (primaryThreat < 1.35 && card.elixir >= 5) {
@@ -411,15 +475,21 @@ class AiController {
           } else {
             score += 28.0;
           }
-          // Đặt tháp phòng thủ ở trung tâm hút cả 2 làn Tank
-          final centerPt = (9.0 + (_rng.nextDouble() - 0.5) * 1.4, _myY(8.1));
-          options.add(_PlayOption(
-            handIndex: i,
-            card: card,
-            x: centerPt.$1,
-            y: centerPt.$2,
-            score: score + _rng.nextDouble() * jitter,
-          ));
+          final bldPt = _pickSmartBuildingPoint(
+            engine,
+            primaryLane,
+            primaryEnemies,
+            card,
+          );
+          if (bldPt != null) {
+            options.add(_PlayOption(
+              handIndex: i,
+              card: card,
+              x: bldPt.$1,
+              y: bldPt.$2,
+              score: score + _rng.nextDouble() * jitter,
+            ));
+          }
           continue;
         }
 
@@ -427,17 +497,22 @@ class AiController {
           score -= isRushStyle ? 20.0 : 52.0;
         }
 
-        // Trừng phạt làn ngược khi địch dồn Tank nặng hoặc lối đánh phản làn / bẫy phép
+        // Trừng phạt làn ngược khi địch cạn Elixir hoặc dồn Tank nặng
+        final enemyLowElixir = _estimatedEnemyElixir <= 3.0;
         final canPunishOpposite = (style == AiPlaystyle.counterWait ||
                 style == AiPlaystyle.baitTrap ||
                 style == AiPlaystyle.dualLane ||
                 style == AiPlaystyle.hyperCycle ||
                 style == AiPlaystyle.grandmaster ||
+                enemyLowElixir ||
                 hasHeavyCommit) &&
-            currentElixir >= 6.8 &&
+            currentElixir >= 6.4 &&
             (card.id == 'hog_rider' ||
+                card.id == 'ram_rider' ||
                 card.id == 'battle_ram' ||
                 card.id == 'balloon' ||
+                card.id == 'bandit' ||
+                card.id == 'royal_ghost' ||
                 card.id == 'prince' ||
                 card.id == 'dark_prince');
         if (canPunishOpposite) {
@@ -565,9 +640,22 @@ class AiController {
         final card = deck.cardAt(i);
         if (card.elixir > currentElixir || card.isSpell) continue;
 
-        final pushPoint = _pickPushPoint(chosenLane, card);
+        final pushPoint = _nudgeOutOfDeathBombs(
+          engine,
+          _pickPushPoint(chosenLane, card),
+        );
         var score = 50.0 + _rng.nextDouble() * jitter;
         if (character.signatureCards.contains(card.id)) score += 16.0;
+        score += AiMemory.instance.scoreBonusFor(card.id) * 0.7;
+        // Không đặt X-Bow nếu không đủ dầu bảo kê
+        if (card.id == 'xbow' && currentElixir < 7.0) {
+          score -= 34.0;
+        }
+        // Không đặt Elixir Collector nếu đang bị ép hoặc cuối trận
+        if (card.id == 'elixir_collector' &&
+            (engine.remainingSeconds < 45.0 || primaryThreat > 0.4)) {
+          score -= 40.0;
+        }
 
         if ((style == AiPlaystyle.beatdown ||
                 (style == AiPlaystyle.lateOvertime && isLatePhase)) &&
@@ -868,6 +956,11 @@ class AiController {
   }
 
   int _chooseStrategicPushLane(GameEngine engine, AiPlaystyle style) {
+    // Học làn đối thủ hay đẩy → ưu tiên đánh úp làn ngược lại (tránh đâm thẳng vào vùng thủ quen)
+    final favLane = AiMemory.instance.enemyFavoriteLane;
+    if (favLane != -1 && _rng.nextDouble() < 0.42) {
+      return favLane == 0 ? 2 : 0;
+    }
     // Chia 2 làn / bẫy phép luân phiên đổi làn ngược lần thả trước
     if (style == AiPlaystyle.dualLane || style == AiPlaystyle.baitTrap) {
       return _lastPushLane == 0 ? 2 : 0;
@@ -929,6 +1022,89 @@ class AiController {
     final y = _isPlayerTeam
         ? (front.y + offset).clamp(13.4, 18.8)
         : (front.y + offset).clamp(5.2, 10.6);
+    return _nudgeOutOfDeathBombs(engine, (x, y));
+  }
+
+  /// Đặt tháp phòng thủ chuẩn xác theo tầm bắn `range`, vùng mù `minRange`
+  /// và học vị trí từ `AiMemory.instance.buildingOffsetBias`
+  (double, double)? _pickSmartBuildingPoint(
+    GameEngine engine,
+    int lane,
+    List<UnitModel> laneEnemies,
+    CardModel card,
+  ) {
+    if (laneEnemies.isEmpty) return null;
+    final sorted = List<UnitModel>.from(laneEnemies)
+      ..sort((a, b) => _isPlayerTeam ? b.y.compareTo(a.y) : a.y.compareTo(b.y));
+    final front = sorted.first;
+    final isSpawner = card.id == 'furnace' ||
+        card.id == 'goblin_hut' ||
+        card.id == 'barbarian_hut' ||
+        card.id == 'tombstone';
+
+    if (isSpawner) {
+      final sx = lane == 0 ? 6.8 : 11.2;
+      final sy = _myY(6.4);
+      return _nudgeOutOfDeathBombs(engine, (sx, sy));
+    }
+
+    // Kéo lệch tâm kill-zone để cả 2 tháp Queen đều hỗ trợ bắn được
+    final killX = lane == 0 ? 6.0 : 12.0;
+    final isMortar = card.id == 'mortar';
+    final bias = AiMemory.instance.buildingOffsetBias;
+
+    double targetY = _isPlayerTeam
+        ? (15.1 - bias).clamp(13.2, 17.6)
+        : (8.9 + bias).clamp(6.4, 10.8);
+    if (front.isBuildingHunter) {
+      // Kéo Hog/Giant/Balloon ngay trước cầu để dụ thẳng vào giữa sân
+      targetY = _isPlayerTeam
+          ? (14.4 - bias * 0.6).clamp(13.2, 16.5)
+          : (9.6 + bias * 0.6).clamp(7.5, 10.8);
+    }
+
+    double px = killX + (_rng.nextDouble() - 0.5) * 0.4;
+    double py = targetY;
+
+    final dx = front.x - px;
+    final dy = front.y - py;
+    final dist = sqrt(dx * dx + dy * dy);
+    final effectiveRange = card.range > 0.0 ? card.range : 4.0;
+
+    if (isMortar) {
+      // Tránh vùng mù Mortar (minRange = 3.0)
+      if (dist < 3.6) return null;
+    } else if (card.damage > 0.0 && dist > effectiveRange * 0.88) {
+      // Dịch tháp lại gần mục tiêu sao cho chắc chắn bắn trúng ngay (không đặt hụt tầm!)
+      final pullRatio = (dist - effectiveRange * 0.78) / dist;
+      px = (px + dx * pullRatio).clamp(1.6, 16.4);
+      py = _isPlayerTeam
+          ? (py + dy * pullRatio).clamp(ArenaConstants.riverBottom + 0.45, 19.2)
+          : (py + dy * pullRatio).clamp(4.8, ArenaConstants.riverTop - 0.45);
+    }
+
+    return _nudgeOutOfDeathBombs(engine, (px, py));
+  }
+
+  /// Tránh thả lính / công trình vào vùng bom rơi 1.5s sắp nổ
+  (double, double) _nudgeOutOfDeathBombs(GameEngine engine, (double, double) pt) {
+    var x = pt.$1;
+    var y = pt.$2;
+    for (final z in engine.activeZones) {
+      if (z.kind != ZoneKind.deathBomb) continue;
+      final dx = x - z.x;
+      final dy = y - z.y;
+      final d = sqrt(dx * dx + dy * dy);
+      final safeDist = z.radius + 0.75;
+      if (d < safeDist) {
+        final nx = d > 0.01 ? dx / d : (x < ArenaConstants.width / 2 ? 1.0 : -1.0);
+        final ny = d > 0.01 ? dy / d : (_isPlayerTeam ? 1.0 : -1.0);
+        x = (z.x + nx * safeDist).clamp(1.2, ArenaConstants.width - 1.2);
+        y = _isPlayerTeam
+            ? (z.y + ny * safeDist).clamp(ArenaConstants.riverBottom + 0.35, 21.5)
+            : (z.y + ny * safeDist).clamp(2.5, ArenaConstants.riverTop - 0.35);
+      }
+    }
     return (x, y);
   }
 
@@ -938,12 +1114,20 @@ class AiController {
     final x = (baseLaneX + (_rng.nextDouble() - 0.5) * 1.2).clamp(1.5, 16.5);
 
     double aiY;
-    if (card.id == 'mortar' || card.id == 'xbow') {
-      aiY = 10.4;
+    if (card.id == 'xbow') {
+      aiY = 10.8;
+    } else if (card.id == 'mortar') {
+      aiY = 10.5;
     } else if (card.id == 'elixir_collector') {
-      aiY = 3.9;
+      // Đặt lệch sau / cạnh King Tower tránh dính phép gộp trụ Queen (4.25)
+      return (lane == 0 ? 5.6 : 12.4, _myY(2.6));
+    } else if (card.id == 'furnace' ||
+        card.id == 'goblin_hut' ||
+        card.id == 'barbarian_hut' ||
+        card.id == 'tombstone') {
+      return (lane == 0 ? 6.8 : 11.2, _myY(6.4));
     } else if (card.isBuilding) {
-      aiY = 7.6;
+      aiY = 8.4;
     } else if (card.id == 'hog_rider' ||
         card.id == 'battle_ram' ||
         card.id == 'balloon' ||

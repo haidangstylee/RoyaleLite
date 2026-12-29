@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../ai/ai_memory.dart';
 import '../models/card_catalog.dart';
 import '../models/game_state.dart';
 import '../models/match_history_model.dart';
@@ -197,6 +198,7 @@ class StorageService {
       }
     }
     history.value = parsed.take(maxHistoryCount).toList(growable: false);
+    AiMemory.instance.loadFromJson(p.getString('ai_memory_v1'));
   }
 
   void applySystemUiMode() {
@@ -358,6 +360,19 @@ class StorageService {
       await _prefs?.remove('stats_crowns');
       await _prefs?.remove('stats_streak');
       await _prefs?.remove('stats_best_streak');
+    } catch (_) {}
+  }
+
+  Future<void> saveAiMemory(String raw) async {
+    try {
+      await _prefs?.setString('ai_memory_v1', raw);
+    } catch (_) {}
+  }
+
+  Future<void> resetAiMemory() async {
+    AiMemory.instance.reset();
+    try {
+      await _prefs?.remove('ai_memory_v1');
     } catch (_) {}
   }
 }

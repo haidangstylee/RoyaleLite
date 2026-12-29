@@ -1948,6 +1948,7 @@ class CardCatalog {
       range: 1.15,
       radius: 0.58,
       splashRadius: 1.45,
+      isSelfSplash: true,
       spawns: [
         SubUnitSpec(
           unitCode: 'royal_ghost',
@@ -1961,6 +1962,7 @@ class CardCatalog {
           targetPreference: TargetPreference.groundOnly,
           movementLayer: MovementLayer.ground,
           splashRadius: 1.45,
+          isSelfSplash: true,
           stealthDelay: 1.6,
           accentColor: Color(0xFF67E8F9),
         ),
@@ -2387,7 +2389,7 @@ class CardCatalog {
       damage: 38,
       attackInterval: 0.40,
       moveSpeed: 1.48,
-      range: 2.95,
+      range: 2.45,
       radius: 0.68,
       spawns: [
         SubUnitSpec(
@@ -2397,7 +2399,7 @@ class CardCatalog {
           damage: 38,
           attackInterval: 0.40,
           moveSpeed: 1.48,
-          range: 2.95,
+          range: 2.45,
           radius: 0.68,
           targetPreference: TargetPreference.groundAndAir,
           movementLayer: MovementLayer.flying,

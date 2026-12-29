@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../ai/ai_memory.dart';
 import '../engine/sound_manager.dart';
 import '../engine/storage_service.dart';
 
@@ -156,69 +157,71 @@ class SettingsDialog extends StatelessWidget {
               },
             ),
             const SizedBox(height: 12),
-            ValueListenableBuilder<bool>(
-              valueListenable: StorageService.instance.fullScreenNotifier,
-              builder: (context, fullOn, _) {
-                return GestureDetector(
-                  onTap: () => StorageService.instance.saveFullScreen(!fullOn),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 8,
+            ValueListenableBuilder<int>(
+              valueListenable: AiMemory.instance.matchesLearned,
+              builder: (context, learnedCount, _) {
+                return Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0F172A).withAlpha(170),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: const Color(0xFF334155),
+                      width: 1.0,
                     ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF0F172A).withAlpha(170),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: fullOn
-                            ? const Color(0xFF4ADE80)
-                            : const Color(0xFF334155),
-                        width: fullOn ? 1.5 : 1.0,
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.psychology_rounded,
+                        color: Color(0xFFC084FC),
+                        size: 21,
                       ),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          fullOn
-                              ? Icons.fullscreen_rounded
-                              : Icons.fullscreen_exit_rounded,
-                          color: fullOn
-                              ? const Color(0xFF4ADE80)
-                              : const Color(0xFF94A3B8),
-                          size: 21,
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Trí nhớ AI học hỏi',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 12.2,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            Text(
+                              'Đã học từ $learnedCount trận đấu',
+                              style: const TextStyle(
+                                color: Color(0xFF94A3B8),
+                                fontSize: 9.8,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 8),
-                        const Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Toàn màn hình',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              Text(
-                                'Ẩn thanh trạng thái khi chơi',
-                                style: TextStyle(
-                                  color: Color(0xFF94A3B8),
-                                  fontSize: 9.8,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
+                      ),
+                      TextButton(
+                        onPressed: learnedCount == 0
+                            ? null
+                            : () => StorageService.instance.resetAiMemory(),
+                        style: TextButton.styleFrom(
+                          foregroundColor: const Color(0xFFFCA5A5),
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          minimumSize: const Size(0, 28),
+                        ),
+                        child: const Text(
+                          'Đặt lại',
+                          style: TextStyle(
+                            fontSize: 11.2,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
-                        Switch.adaptive(
-                          value: fullOn,
-                          activeTrackColor: const Color(0xFF22C55E),
-                          onChanged: (v) =>
-                              StorageService.instance.saveFullScreen(v),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 );
               },

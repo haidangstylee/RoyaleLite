@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
 import '../ai/ai_controller.dart';
+import '../ai/ai_memory.dart';
 import '../models/ai_character.dart';
 import '../models/card_catalog.dart';
 import '../models/card_model.dart';
@@ -19,6 +20,7 @@ import '../models/vfx_model.dart';
 import 'arena_constants.dart';
 import 'deck_manager.dart';
 import 'sound_manager.dart';
+import 'storage_service.dart';
 
 enum HapticKind { dropCard, towerDown, spellHit, phaseAlert }
 
@@ -452,6 +454,11 @@ class GameEngine extends ChangeNotifier {
     previewY = null;
 
     playerHasPlayedCard = true;
+    _ai.observeEnemyCard(card);
+    _ai2?.observeEnemyCard(card);
+    if (!isAiVsAi) {
+      AiMemory.instance.recordEnemyCard(card.id, ArenaConstants.laneOfX(x));
+    }
     // Giãn nhịp để địch & đồng đội AI không thả trùng đúng thời điểm bạn vừa thả
     _aiTeamDeployCooldown = max(_aiTeamDeployCooldown, 0.70);
     _blueTeamDeployCooldown = max(_blueTeamDeployCooldown, 0.85);
@@ -2282,6 +2289,7 @@ class GameEngine extends ChangeNotifier {
       u.attackCooldown = u.attackInterval;
       u.attackAnimTimer = 0.22;
       u.hasAttackedCurrentTarget = true;
+      u.attackCount++;
       return;
     }
 
@@ -2334,6 +2342,7 @@ class GameEngine extends ChangeNotifier {
     u.attackCooldown = u.attackInterval;
     u.attackAnimTimer = 0.22;
     u.hasAttackedCurrentTarget = true;
+    u.attackCount++;
   }
 
   void _performUnitAttack(
@@ -2344,6 +2353,7 @@ class GameEngine extends ChangeNotifier {
     double ty,
   ) {
     u.hasAttackedCurrentTarget = true;
+    u.attackCount++;
     // Royal Ghost hiện hình ngay khi tấn công
     if (u.stealthDelay > 0.0) {
       if (u.isStealthed) {
@@ -3075,6 +3085,14 @@ class GameEngine extends ChangeNotifier {
         size: 3.0,
       );
       onHaptic?.call(HapticKind.spellHit);
+      if (p.team == Team.ai && !isAiVsAi) {
+        final logHits = p.hitUnitIds.length + p.hitTowerIds.length;
+        if (logHits >= 3) {
+          AiMemory.instance.recordPlayOutcome('log', reward: 1.2);
+        } else if (logHits == 0) {
+          AiMemory.instance.recordPlayOutcome('log', reward: -1.8);
+        }
+      }
       return;
     }
 
@@ -3291,9 +3309,11 @@ class GameEngine extends ChangeNotifier {
     }
     onHaptic?.call(HapticKind.spellHit);
 
+    var spellHits = 0;
     for (final u in units) {
       if (u.team == p.team || u.isDead) continue;
       if (u.distanceTo(p.targetX, p.targetY) <= p.splashRadius + u.radius * 0.6) {
+        spellHits++;
         _damageUnit(u, p.damage, showNumber: true);
         if (p.stunDuration > 0.0) {
           u.applyStun(p.stunDuration);
@@ -3308,11 +3328,25 @@ class GameEngine extends ChangeNotifier {
       if (t.team == p.team || t.isDestroyed) continue;
       if (t.distanceTo(p.targetX, p.targetY) <=
           p.splashRadius + t.radius * 0.75) {
+        spellHits++;
         final towerDmg = p.damage * p.crownTowerDamageRatio;
         _damageTower(t, towerDmg);
         if (p.stunDuration > 0.0) {
           t.applyStun(p.stunDuration);
         }
+      }
+    }
+
+    if (p.team == Team.ai && !isAiVsAi) {
+      final spellId = isZap
+          ? 'zap'
+          : isArrows
+              ? 'arrows'
+              : 'fireball';
+      if (spellHits >= 3) {
+        AiMemory.instance.recordPlayOutcome(spellId, reward: 1.2);
+      } else if (spellHits == 0) {
+        AiMemory.instance.recordPlayOutcome(spellId, reward: -1.8);
       }
     }
   }
@@ -3644,11 +3678,26 @@ class GameEngine extends ChangeNotifier {
   void _processDeaths() {
     final specialDeaths = <UnitModel>[];
     for (final u in units) {
-      if (u.isDead &&
-          (u.deathDamage > 0.0 ||
-              u.deathRageDuration > 0.0 ||
-              u.deathElixirBonus > 0.0 ||
-              (u.deathSpawnCardId != null && u.deathSpawnCount > 0))) {
+      if (!u.isDead) continue;
+      if (u.team == Team.ai && !isAiVsAi) {
+        if (u.isBuilding && u.damage > 0.0) {
+          if (u.attackCount == 0) {
+            AiMemory.instance.recordBuildingZeroShotMistake(u.cardId);
+          } else if (u.attackCount >= 3) {
+            AiMemory.instance.recordBuildingEffective(u.cardId);
+          }
+        } else if (!u.isBuilding && !u.isBuildingHunter) {
+          if (u.attackCount == 0) {
+            AiMemory.instance.recordPlayOutcome(u.cardId, reward: -0.7);
+          } else if (u.attackCount >= 3) {
+            AiMemory.instance.recordPlayOutcome(u.cardId, reward: 0.45);
+          }
+        }
+      }
+      if (u.deathDamage > 0.0 ||
+          u.deathRageDuration > 0.0 ||
+          u.deathElixirBonus > 0.0 ||
+          (u.deathSpawnCardId != null && u.deathSpawnCount > 0)) {
         specialDeaths.add(u);
       }
     }
@@ -3882,6 +3931,10 @@ class GameEngine extends ChangeNotifier {
     phase = MatchPhase.ended;
     result = matchResult;
     resultReason = reason;
+    if (!isAiVsAi) {
+      AiMemory.instance.finishMatch(aiWon: matchResult == MatchResult.aiWin);
+      StorageService.instance.saveAiMemory(AiMemory.instance.toJsonString());
+    }
     selectedHandIndex = null;
     previewX = null;
     previewY = null;

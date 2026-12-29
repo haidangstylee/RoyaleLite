@@ -104,6 +104,7 @@ class UnitModel {
   double leapTargetY;
   int? leapTargetUid;
   String? leapTargetTowerId;
+  int attackCount;
   bool isDead;
 
   UnitModel({
@@ -201,6 +202,7 @@ class UnitModel {
         leapStartY = y,
         leapTargetX = x,
         leapTargetY = y,
+        attackCount = 0,
         isDead = false;
 
   bool get canLeap => jumpMaxRange > 0.0 && jumpAirDuration > 0.0;
