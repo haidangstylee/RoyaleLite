@@ -650,37 +650,46 @@ class _BattleScreenState extends State<BattleScreen>
                 if (snap.bannerText != null &&
                     snap.introTimer <= 0.0 &&
                     !snap.showResultOverlay)
-                  Positioned(
-                    top: 64,
-                    left: 0,
-                    right: 0,
-                    child: IgnorePointer(
-                      child: Center(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 18,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF0F172A).withAlpha(220),
-                            borderRadius: BorderRadius.circular(18),
-                            border: Border.all(
-                              color: const Color(0xFFFACC15),
-                              width: 1.8,
-                            ),
-                          ),
-                          child: Text(
-                            snap.bannerText!,
-                            style: const TextStyle(
-                              color: Color(0xFFFACC15),
-                              fontSize: 16,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 1.0,
+                  Builder(
+                    builder: (_) {
+                      final isCompactAlert = snap.phase != MatchPhase.ended;
+                      return Positioned(
+                        top: isCompactAlert ? 52 : 64,
+                        left: 0,
+                        right: 0,
+                        child: IgnorePointer(
+                          child: Center(
+                            child: Container(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: isCompactAlert ? 10 : 18,
+                                vertical: isCompactAlert ? 3.5 : 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF0F172A).withAlpha(
+                                  isCompactAlert ? 205 : 220,
+                                ),
+                                borderRadius: BorderRadius.circular(
+                                  isCompactAlert ? 12 : 18,
+                                ),
+                                border: Border.all(
+                                  color: const Color(0xFFFACC15),
+                                  width: isCompactAlert ? 1.2 : 1.8,
+                                ),
+                              ),
+                              child: Text(
+                                snap.bannerText!,
+                                style: TextStyle(
+                                  color: const Color(0xFFFACC15),
+                                  fontSize: isCompactAlert ? 11.5 : 16,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: isCompactAlert ? 0.4 : 1.0,
+                                ),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ),
+                      );
+                    },
                   ),
                 if (snap.isPaused &&
                     snap.phase != MatchPhase.ended &&

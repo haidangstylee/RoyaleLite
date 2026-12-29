@@ -91,7 +91,12 @@ class GameEngine extends ChangeNotifier {
   final List<GroundDecal> decals = [];
   final List<VfxParticle> particles = [];
   final List<FloatingTextModel> floatingTexts = [];
+  final List<TowerModel> _pendingChainTowers = [];
+  final List<double> _pendingChainDelays = [];
   double _fireworkTimer = 0.0;
+  double _confettiTimer = 0.0;
+  bool _postMatchTauntSwapped = false;
+  bool _victoryPulseDone = false;
 
   double playerElixir = ArenaConstants.startingElixir;
   double aiElixir = ArenaConstants.startingElixir;
@@ -297,7 +302,12 @@ class GameEngine extends ChangeNotifier {
     decals.clear();
     particles.clear();
     floatingTexts.clear();
+    _pendingChainTowers.clear();
+    _pendingChainDelays.clear();
     _fireworkTimer = 0.0;
+    _confettiTimer = 0.0;
+    _postMatchTauntSwapped = false;
+    _victoryPulseDone = false;
 
     aiCharacter = _pickAiCharacter(preferredOpponentId, exclude: const {});
     currentAiDeckIds = _pickAiDeckIds(aiCharacter);
@@ -972,16 +982,61 @@ class GameEngine extends ChangeNotifier {
       _updateDecals(dt);
       _updateParticles(dt);
       _updateEffects(dt);
-      if (result == MatchResult.playerWin && _postMatchTimer <= 4.5) {
-        _fireworkTimer -= dt;
-        if (_fireworkTimer <= 0.0) {
-          _fireworkTimer = 0.60;
-          _spawnFireworksBurst(
-            3.0 + _rng.nextDouble() * (ArenaConstants.width - 6.0),
-            4.5 + _rng.nextDouble() * 10.0,
-          );
+
+      // Nổ dây chuyền các Tháp Queen còn sống (mỗi tháp cách nhau 0.25s sau khi Tháp Vua sụp)
+      for (var i = _pendingChainTowers.length - 1; i >= 0; i--) {
+        _pendingChainDelays[i] -= dt;
+        if (_pendingChainDelays[i] <= 0.0) {
+          final qTower = _pendingChainTowers.removeAt(i);
+          _pendingChainDelays.removeAt(i);
+          if (!qTower.isDestroyed) {
+            _explodeChainQueenTower(qTower);
+          }
         }
       }
+
+      // Ăn mừng cho phe chiến thắng (cả người chơi lẫn đối thủ AI / AI vs AI)
+      if ((result == MatchResult.playerWin || result == MatchResult.aiWin) &&
+          _postMatchTimer <= 4.5) {
+        final aiWon = result == MatchResult.aiWin;
+        _fireworkTimer -= dt;
+        if (_fireworkTimer <= 0.0) {
+          _fireworkTimer = 0.36;
+          final fy = aiWon
+              ? 2.8 + _rng.nextDouble() * 9.5
+              : 8.5 + _rng.nextDouble() * 10.5;
+          _spawnFireworksBurst(
+            2.6 + _rng.nextDouble() * (ArenaConstants.width - 5.2),
+            fy,
+            aiTheme: aiWon,
+          );
+        }
+        _confettiTimer -= dt;
+        if (_confettiTimer <= 0.0) {
+          _confettiTimer = 0.18;
+          _spawnConfettiBurst(aiTheme: aiWon);
+        }
+        if (!_victoryPulseDone && _postMatchTimer >= 1.15) {
+          _victoryPulseDone = true;
+          _spawnWinnerTeamCelebration(aiWon ? Team.ai : Team.player);
+        }
+      }
+
+      // Đổi sang emoji khịa thứ 2 khi đối thủ thắng (hoặc AI thắng ở AI vs AI)
+      if (!_postMatchTauntSwapped && _postMatchTimer >= 1.45) {
+        _postMatchTauntSwapped = true;
+        if (result == MatchResult.aiWin) {
+          final secondTaunt = aiEmote?.kind == EmoteKind.laugh
+              ? EmoteKind.cry
+              : EmoteKind.laugh;
+          _triggerAiEmote(secondTaunt, force: true, duration: 2.0);
+        } else if (isAiVsAi &&
+            result == MatchResult.playerWin &&
+            allyCharacter != null) {
+          _triggerBlueAiEmote(EmoteKind.laugh, duration: 2.0);
+        }
+      }
+
       if (!wasShowing && _showResultOverlay) {
         _emitHudNow();
       }
@@ -1396,7 +1451,7 @@ class GameEngine extends ChangeNotifier {
     if (phase == MatchPhase.regular &&
         remainingSeconds <= ArenaConstants.doubleElixirThreshold) {
       phase = MatchPhase.doubleElixir;
-      _showBanner('⚡ x2 ELIXIR!', 1.8);
+      _showBanner('⚡ x2 ELIXIR!', 0.8);
       onHaptic?.call(HapticKind.phaseAlert);
       onSfx?.call(SfxKind.fanfareAlert, 0.85);
       _emitHudNow();
@@ -1411,7 +1466,7 @@ class GameEngine extends ChangeNotifier {
       } else if (phase == MatchPhase.doubleElixir) {
         phase = MatchPhase.overtime;
         remainingSeconds = ArenaConstants.overtimeDuration;
-        _showBanner('OVERTIME!', 2.0);
+        _showBanner('OVERTIME!', 0.8);
         onHaptic?.call(HapticKind.phaseAlert);
         onSfx?.call(SfxKind.fanfareAlert, 0.85);
         _emitHudNow();
@@ -1420,7 +1475,7 @@ class GameEngine extends ChangeNotifier {
         selectedHandIndex = null;
         previewX = null;
         previewY = null;
-        _showBanner('TIEBREAKER!', 2.2);
+        _showBanner('TIEBREAKER!', 0.8);
         onHaptic?.call(HapticKind.phaseAlert);
         onSfx?.call(SfxKind.fanfareAlert, 0.90);
         _emitHudNow();
@@ -3766,6 +3821,7 @@ class GameEngine extends ChangeNotifier {
     if (t.team == Team.ai) {
       if (t.type == TowerType.king) {
         playerCrowns = 3;
+        _enqueueRemainingQueenTowers(Team.ai);
         _finishMatch(MatchResult.playerWin, 'Phá hủy Tháp Vua đối phương!');
         return;
       } else {
@@ -3775,6 +3831,7 @@ class GameEngine extends ChangeNotifier {
     } else {
       if (t.type == TowerType.king) {
         aiCrowns = 3;
+        _enqueueRemainingQueenTowers(Team.player);
         _finishMatch(MatchResult.aiWin, 'Tháp Vua đã bị phá hủy!');
         return;
       } else {
@@ -4011,14 +4068,161 @@ class GameEngine extends ChangeNotifier {
     }
   }
 
-  void _spawnFireworksBurst(double x, double y) {
-    const palette = [
-      Color(0xFFFDE047),
-      Color(0xFF38BDF8),
-      Color(0xFFFB7185),
-      Color(0xFF4ADE80),
-      Color(0xFFE879F9),
-    ];
+  void _enqueueRemainingQueenTowers(Team lostTeam) {
+    var delay = 0.25;
+    for (final tw in towers) {
+      if (tw.team == lostTeam &&
+          tw.type == TowerType.princess &&
+          !tw.isDestroyed) {
+        _pendingChainTowers.add(tw);
+        _pendingChainDelays.add(delay);
+        delay += 0.25;
+      }
+    }
+  }
+
+  void _explodeChainQueenTower(TowerModel qt) {
+    qt.hp = 0.0;
+    qt.isDestroyed = true;
+    _addEffect(SpellEffectModel(
+      kind: EffectKind.towerCollapse,
+      x: qt.x,
+      y: qt.y,
+      radius: qt.radius * 2.35,
+      color: const Color(0xFFF97316),
+      duration: 0.72,
+    ));
+    _addEffect(SpellEffectModel(
+      kind: EffectKind.ring,
+      x: qt.x,
+      y: qt.y,
+      radius: qt.radius * 2.6,
+      color: const Color(0xFFFDE047),
+      duration: 0.45,
+    ));
+    _addDecal(GroundDecal(
+      kind: DecalKind.rubble,
+      x: qt.x,
+      y: qt.y,
+      radius: qt.radius * 1.35,
+      duration: 180.0,
+    ));
+    _spawnBurst(
+      qt.x,
+      qt.y,
+      count: 16,
+      color: const Color(0xFFCBD5E1),
+      speed: 5.2,
+      shape: ParticleShape.square,
+      size: 4.2,
+      gravity: 4.2,
+    );
+    _spawnFireworksBurst(qt.x, qt.y, aiTheme: qt.team == Team.player);
+    _triggerShake(0.24, 5.2);
+    onSfx?.call(SfxKind.towerDown, 0.58);
+  }
+
+  void _spawnWinnerTeamCelebration(Team winner) {
+    final accent = winner == Team.ai
+        ? const Color(0xFFFB7185)
+        : const Color(0xFF38BDF8);
+    for (final tw in towers) {
+      if (tw.team == winner && !tw.isDestroyed) {
+        _addEffect(SpellEffectModel(
+          kind: EffectKind.ring,
+          x: tw.x,
+          y: tw.y,
+          radius: tw.radius * 2.2,
+          color: const Color(0xFFFDE047),
+          duration: 0.65,
+        ));
+        _spawnBurst(
+          tw.x,
+          tw.y,
+          count: 10,
+          color: accent,
+          speed: 3.6,
+          shape: ParticleShape.circle,
+          size: 3.4,
+          gravity: 2.0,
+        );
+      }
+    }
+    var count = 0;
+    for (final u in units) {
+      if (u.team == winner && !u.isDead && count < 6) {
+        count++;
+        _spawnBurst(
+          u.x,
+          u.y,
+          count: 5,
+          color: const Color(0xFFFDE047),
+          speed: 2.6,
+          shape: ParticleShape.circle,
+          size: 2.8,
+          gravity: -1.8,
+        );
+      }
+    }
+  }
+
+  void _spawnConfettiBurst({bool aiTheme = false}) {
+    final palette = aiTheme
+        ? const [
+            Color(0xFFEF4444),
+            Color(0xFFFB7185),
+            Color(0xFFFDE047),
+            Color(0xFFC084FC),
+            Color(0xFFF97316),
+          ]
+        : const [
+            Color(0xFF38BDF8),
+            Color(0xFFFDE047),
+            Color(0xFF4ADE80),
+            Color(0xFFFFFFFF),
+            Color(0xFFF472B6),
+          ];
+    for (var i = 0; i < 6; i++) {
+      if (particles.length >= _maxParticles) particles.removeAt(0);
+      particles.add(VfxParticle(
+        shape: ParticleShape.square,
+        x: 1.0 + _rng.nextDouble() * (ArenaConstants.width - 2.0),
+        y: 0.5 + _rng.nextDouble() * 4.5,
+        vx: (_rng.nextDouble() - 0.5) * 2.2,
+        vy: 1.6 + _rng.nextDouble() * 2.4,
+        size: 3.4 + _rng.nextDouble() * 2.4,
+        color: palette[_rng.nextInt(palette.length)],
+        duration: 1.65 + _rng.nextDouble() * 0.65,
+        gravity: 2.2,
+        drag: 0.97,
+      ));
+    }
+  }
+
+  void _spawnFireworksBurst(double x, double y, {bool aiTheme = false}) {
+    final palette = aiTheme
+        ? const [
+            Color(0xFFEF4444),
+            Color(0xFFFDE047),
+            Color(0xFFFB7185),
+            Color(0xFFE879F9),
+            Color(0xFFF97316),
+          ]
+        : const [
+            Color(0xFFFDE047),
+            Color(0xFF38BDF8),
+            Color(0xFFFB7185),
+            Color(0xFF4ADE80),
+            Color(0xFFE879F9),
+          ];
+    _addEffect(SpellEffectModel(
+      kind: EffectKind.ring,
+      x: x,
+      y: y,
+      radius: 1.85,
+      color: aiTheme ? const Color(0xFFFB7185) : const Color(0xFFFDE047),
+      duration: 0.42,
+    ));
     for (var i = 0; i < 18; i++) {
       if (particles.length >= _maxParticles) particles.removeAt(0);
       final angle = (2 * pi * i / 18) + _rng.nextDouble() * 0.25;
@@ -4083,20 +4287,27 @@ class GameEngine extends ChangeNotifier {
               : SfxKind.fanfareAlert,
       0.92,
     );
-    // Giữ emoji đối thủ nổi suốt 3 giây cùng hiệu ứng trụ nổ trước khi bật pop-up
-    _triggerAiEmote(
-      matchResult == MatchResult.playerWin
-          ? EmoteKind.gg
-          : aiCharacter.victoryEmote,
-      force: true,
-      duration: 3.3,
-    );
+    // Giữ emoji đối thủ nổi suốt 3 giây cùng hiệu ứng trụ nổ (đối thủ thắng -> combo 2 emoji khịa)
+    if (matchResult == MatchResult.aiWin) {
+      _spawnWinnerTeamCelebration(Team.ai);
+      final firstTaunt = (aiCharacter.victoryEmote == EmoteKind.laugh ||
+              aiCharacter.victoryEmote == EmoteKind.cry ||
+              aiCharacter.victoryEmote == EmoteKind.crown)
+          ? aiCharacter.victoryEmote
+          : EmoteKind.crown;
+      _triggerAiEmote(firstTaunt, force: true, duration: 1.65);
+    } else if (matchResult == MatchResult.playerWin) {
+      _spawnWinnerTeamCelebration(Team.player);
+      _triggerAiEmote(EmoteKind.gg, force: true, duration: 3.3);
+    } else {
+      _triggerAiEmote(aiCharacter.victoryEmote, force: true, duration: 3.3);
+    }
     if (isAiVsAi && allyCharacter != null) {
       _triggerBlueAiEmote(
         matchResult == MatchResult.playerWin
-            ? allyCharacter!.victoryEmote
+            ? EmoteKind.crown
             : EmoteKind.gg,
-        duration: 3.3,
+        duration: matchResult == MatchResult.playerWin ? 1.65 : 3.3,
       );
     }
     onMatchFinished?.call(MatchHistoryEntry(

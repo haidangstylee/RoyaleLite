@@ -112,7 +112,7 @@ Game chiến thuật thẻ bài 2D offline phong cách đấu trường 2 làn �
   - **`Đại bác`**: `128` sát thương / `1.60s` (`80 DPS`), đạn pháo nặng khắc Tank & đấu sĩ, chậm khi gặp bầy đàn.
   - **`Liên thanh`**: `36` sát thương / `0.45s` (`80 DPS`), bắn nhanh dọn sạch bầy đàn, yếu trước giáp & Tank.
 - **6 kiểu tháp 2.5D tùy chỉnh** (`Cổ điển`, `Hoàng kim`, `Băng giá`, `Hỏa ngục`, `Anh đào`, `Công nghệ`) — chọn riêng cho **Tháp của bạn** và **Tháp đối thủ**.
-- **Emoji trong trận**: 8 biểu cảm trực quan (không kèm âm thanh), đối thủ thả emoji tương tác theo diễn biến trận; cuối trận có **3 giây** xem trụ nổ & emoji rồi mới hiện bảng kết quả.
+- **Emoji trong trận**: 8 biểu cảm trực quan (không kèm âm thanh), đối thủ thả emoji tương tác theo diễn biến trận; khi nổ **Tháp Vua**, các **Tháp Queen** còn lại nổ dây chuyền cách nhau `0.25s` kèm pháo hoa/confetti ăn mừng cho cả phe thắng (kể cả khi đối thủ thắng + combo 2 emoji khịa) trong **3 giây** rồi mới hiện bảng kết quả.
 - **Thống kê & Lịch sử đấu**: lưu **10 trận gần nhất** (xem lại bộ 8 lá của đối thủ/đồng đội) và bảng **tỉ lệ thắng/thua theo từng nhân vật AI**.
 - **10 khung cảnh đấu trường** (*Thảo nguyên, Băng tuyết, Sa mạc, Dung nham, Anh đào, Đầm lầy đêm trăng, Mùa thu, Thành trì ngọc bích, Bãi biển, Hoàng hôn pha lê*) — mặc định **Ngẫu nhiên** mỗi trận (tránh lặp trận trước), có thể chọn cố định trong **Cài đặt**.
 - **Bảng hiệu đầu trận kiểu Clash Royale (`2.4s`) & Bảng trang trí cá nhân**: mở trận trượt 2 bảng **`Harry Dan VS đối thủ`** (hỗ trợ ghép cặp `2v2` và `AI vs AI`); tùy chỉnh nền, khung viền, ảnh thẻ đại diện (64 lá) và danh hiệu ngay ở **ô tròn nhỏ góc trên bên trái** màn hình chính.
