@@ -1584,8 +1584,11 @@ class GameEngine extends ChangeNotifier {
         continue;
       }
 
-      // Royal Ghost tự tàng hình sau 1.6s không ra đòn
-      if (u.stealthDelay > 0.0 && !u.isStealthed) {
+      // Royal Ghost tự tàng hình sau 1.6s không ra đòn (không đếm khi đang bị đóng băng/choáng)
+      if (u.stealthDelay > 0.0 &&
+          !u.isStealthed &&
+          !u.isFrozen &&
+          !u.isStunned) {
         u.stealthTimer -= dt;
         if (u.stealthTimer <= 0.0) {
           u.isStealthed = true;
@@ -1730,12 +1733,21 @@ class GameEngine extends ChangeNotifier {
         continue;
       }
 
+      final prevTargetUid = u.targetUid;
+      final prevTargetTowerId = u.targetTowerId;
       final targetInfo = _acquireTarget(u);
       if (targetInfo == null) {
         u.hasActiveBeam = false;
         u.beamChargeTime = 0.0;
         if (u.hiddenWhenIdle) u.isHidden = true;
         continue;
+      }
+      // Đổi mục tiêu -> reset ngay tia đốt tăng dần của Inferno Dragon / Inferno Tower
+      if (u.rampDamage &&
+          (u.targetUid != prevTargetUid ||
+              u.targetTowerId != prevTargetTowerId)) {
+        u.hasActiveBeam = false;
+        u.beamChargeTime = 0.0;
       }
 
       final (tx, ty, targetRadius, unitTarget, towerTarget) = targetInfo;
@@ -2331,6 +2343,7 @@ class GameEngine extends ChangeNotifier {
       if (u.distanceTo(other.x, other.y) <= slamRadius + other.radius) {
         _damageUnit(other, slamDamage, showNumber: true, isCrit: true);
         other.applyKnockback(u.x, u.y, 0.95);
+        _tryTriggerReflectZap(other, attackerUnit: u);
       }
     }
     for (final t in towers) {
@@ -2608,10 +2621,11 @@ class GameEngine extends ChangeNotifier {
         size: 3.0,
       );
       for (final other in units) {
-        if (other.team == u.team || other.isDead) continue;
+        if (other.team == u.team || other.isDead || other.isHidden) continue;
         if (other.isFlying && !u.hitsAir) continue;
         if (u.distanceTo(other.x, other.y) <= u.splashRadius + other.radius) {
           _damageUnit(other, hitDamage, showNumber: true, isCrit: wasCharged);
+          _tryTriggerReflectZap(other, attackerUnit: u);
         }
       }
       for (final t in towers) {
@@ -2871,9 +2885,9 @@ class GameEngine extends ChangeNotifier {
           p.targetY = srcUnit.y;
         }
 
-        // Gây sát thương xuyên mục tiêu (mỗi đơn vị dính tối đa 1 lần lượt đi & 1 lần lượt về)
+        // Gây sát thương xuyên mục tiêu (mỗi đơn vị dính tối đa 1 lần lượt đi & 1 lần lượt về; vẫn trúng Ghost tàng hình)
         for (final u in units) {
-          if (u.team == p.team || u.isDead || u.isUntargetable) continue;
+          if (u.team == p.team || u.isDead || u.isHidden || u.isDashing) continue;
           if (p.hitUnitIds.contains(u.uid)) continue;
           if (u.distanceTo(p.x, p.y) <= p.splashRadius + u.radius) {
             p.hitUnitIds.add(u.uid);
@@ -2963,7 +2977,7 @@ class GameEngine extends ChangeNotifier {
         final srcUnit = p.sourceUid != null ? _findUnitByUid(p.sourceUid!) : null;
         var hit = false;
         for (final u in units) {
-          if (u.team == p.team || u.isDead || u.isUntargetable) continue;
+          if (u.team == p.team || u.isDead || u.isHidden || u.isDashing) continue;
           if (u.distanceTo(p.x, p.y) <= u.radius + 0.30) {
             _damageUnit(u, p.damage, showNumber: true);
             _spawnBurst(
