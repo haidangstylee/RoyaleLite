@@ -1,5 +1,7 @@
 import 'dart:ui';
 
+import 'card_model.dart';
+
 enum DecalKind { scorch, frost, poisonStain, rubble }
 
 /// Vết lưu lại ngắn trên mặt cỏ sau phép thuật / vụ nổ / sập tháp
@@ -9,6 +11,7 @@ class GroundDecal {
   final double y;
   final double radius;
   final double duration;
+  final Team? team;
   double elapsed;
 
   GroundDecal({
@@ -17,6 +20,7 @@ class GroundDecal {
     required this.y,
     required this.radius,
     required this.duration,
+    this.team,
   }) : elapsed = 0.0;
 
   double get progress => (elapsed / duration).clamp(0.0, 1.0);

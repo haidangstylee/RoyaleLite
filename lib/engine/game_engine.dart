@@ -105,6 +105,17 @@ class GameEngine extends ChangeNotifier {
   double _confettiTimer = 0.0;
   bool _postMatchTauntSwapped = false;
   bool _victoryPulseDone = false;
+  static const double sandDissolveDuration = 1.25;
+  bool _sandDissolveStarted = false;
+  double sandDissolveProgress = 0.0;
+  double _sandEmitTimer = 0.0;
+
+  Team? get sandDissolveTeam {
+    if (phase != MatchPhase.ended || !_sandDissolveStarted) return null;
+    if (result == MatchResult.playerWin) return Team.ai;
+    if (result == MatchResult.aiWin) return Team.player;
+    return null;
+  }
 
   double playerElixir = ArenaConstants.startingElixir;
   double aiElixir = ArenaConstants.startingElixir;
@@ -327,6 +338,9 @@ class GameEngine extends ChangeNotifier {
     _confettiTimer = 0.0;
     _postMatchTauntSwapped = false;
     _victoryPulseDone = false;
+    _sandDissolveStarted = false;
+    sandDissolveProgress = 0.0;
+    _sandEmitTimer = 0.0;
 
     aiCharacter = _pickAiCharacter(preferredOpponentId, exclude: const {});
     currentAiDeckIds = _pickAiDeckIds(aiCharacter);
@@ -1108,6 +1122,38 @@ class GameEngine extends ChangeNotifier {
         }
       }
 
+      // 1B: Sau khi nổ dây chuyền Tháp Queen xong (hoặc ngay lập tức nếu hết giờ/Tiebreaker),
+      // toàn bộ tháp, đống gạch và lính phe thua hóa cát bay màu (không âm thanh)
+      if ((result == MatchResult.playerWin || result == MatchResult.aiWin) &&
+          _pendingChainTowers.isEmpty) {
+        if (!_sandDissolveStarted) {
+          _sandDissolveStarted = true;
+          sandDissolveProgress = 0.0;
+          _sandEmitTimer = 0.0;
+          projectiles.clear();
+          activeZones.clear();
+          for (final u in units) {
+            u.hasActiveBeam = false;
+            u.hitFlashTimer = 0.0;
+          }
+          for (final t in towers) {
+            t.hitFlashTimer = 0.0;
+            t.recoilTimer = 0.0;
+          }
+        } else if (sandDissolveProgress < 1.0) {
+          sandDissolveProgress =
+              min(1.0, sandDissolveProgress + dt / sandDissolveDuration);
+          _sandEmitTimer -= dt;
+          if (_sandEmitTimer <= 0.0) {
+            _sandEmitTimer = 0.045;
+            _spawnSandDissolveParticles(
+              result == MatchResult.playerWin ? Team.ai : Team.player,
+              sandDissolveProgress,
+            );
+          }
+        }
+      }
+
       // Ăn mừng cho phe chiến thắng (cả người chơi lẫn đối thủ AI / AI vs AI)
       if ((result == MatchResult.playerWin || result == MatchResult.aiWin) &&
           _postMatchTimer <= 4.5) {
@@ -1655,6 +1701,7 @@ class GameEngine extends ChangeNotifier {
             y: t.y,
             radius: t.radius * 1.45,
             duration: 180.0,
+            team: t.team,
           ));
         }
       } else {
@@ -1678,6 +1725,7 @@ class GameEngine extends ChangeNotifier {
             y: t.y,
             radius: t.radius * 1.45,
             duration: 180.0,
+            team: t.team,
           ));
         }
       }
@@ -4005,6 +4053,7 @@ class GameEngine extends ChangeNotifier {
       y: t.y,
       radius: t.radius * 1.45,
       duration: 180.0,
+      team: t.team,
     ));
     _spawnBurst(
       t.x,
@@ -4365,6 +4414,7 @@ class GameEngine extends ChangeNotifier {
       y: qt.y,
       radius: qt.radius * 1.35,
       duration: 180.0,
+      team: qt.team,
     ));
     _spawnBurst(
       qt.x,
@@ -4379,6 +4429,70 @@ class GameEngine extends ChangeNotifier {
     _spawnFireworksBurst(qt.x, qt.y, aiTheme: qt.team == Team.player);
     _triggerShake(0.24, 5.2);
     onSfx?.call(SfxKind.towerDown, 0.68);
+  }
+
+  void _spawnSandDissolveParticles(Team lostTeam, double progress) {
+    if (particles.length >= 280) return;
+    const sandColors = [
+      Color(0xFFFDE68A),
+      Color(0xFFE6C280),
+      Color(0xFFD4A359),
+      Color(0xFFA67C42),
+    ];
+
+    for (final tw in towers) {
+      if (tw.team != lostTeam) continue;
+      if (particles.length >= 280) return;
+      final topY = tw.isDestroyed ? tw.y - tw.radius * 0.65 : tw.y - tw.radius * 1.15;
+      final spanY = tw.isDestroyed ? tw.radius * 1.30 : tw.radius * 2.25;
+      final edgeY = topY + progress * spanY;
+      final count = tw.isDestroyed ? 3 : 5;
+      for (var i = 0; i < count; i++) {
+        final px = tw.x + (_rng.nextDouble() - 0.5) * tw.radius * 1.85;
+        final py = edgeY + (_rng.nextDouble() - 0.5) * 0.25;
+        particles.add(VfxParticle(
+          shape: _rng.nextBool() ? ParticleShape.circle : ParticleShape.square,
+          x: px,
+          y: py,
+          vx: 1.5 + _rng.nextDouble() * 2.5,
+          vy: -0.7 - _rng.nextDouble() * 2.1,
+          size: 2.0 + _rng.nextDouble() * 2.4,
+          color: sandColors[_rng.nextInt(sandColors.length)],
+          duration: 0.65 + _rng.nextDouble() * 0.55,
+          gravity: -0.35,
+          drag: 0.96,
+        ));
+      }
+    }
+
+    var lostUnitCount = 0;
+    for (final u in units) {
+      if (u.team == lostTeam && !u.isDead) lostUnitCount++;
+    }
+    for (final u in units) {
+      if (u.team != lostTeam || u.isDead) continue;
+      if (particles.length >= 280) return;
+      if (lostUnitCount > 14 && _rng.nextDouble() > 0.55) continue;
+      final hoverLift = u.isFlying ? u.radius * 1.15 : 0.0;
+      final topY = u.y - hoverLift - u.radius * 1.55;
+      final spanY = u.radius * 2.2 + (u.isFlying ? u.radius * 0.5 : 0.0);
+      final edgeY = topY + progress * spanY;
+      final count = u.isSwarmMember ? 1 : 2;
+      for (var i = 0; i < count; i++) {
+        particles.add(VfxParticle(
+          shape: _rng.nextBool() ? ParticleShape.circle : ParticleShape.square,
+          x: u.x + (_rng.nextDouble() - 0.5) * u.radius * 1.5,
+          y: edgeY + (_rng.nextDouble() - 0.5) * 0.18,
+          vx: 1.3 + _rng.nextDouble() * 2.2,
+          vy: -0.6 - _rng.nextDouble() * 1.8,
+          size: 1.5 + _rng.nextDouble() * 1.9,
+          color: sandColors[_rng.nextInt(sandColors.length)],
+          duration: 0.52 + _rng.nextDouble() * 0.45,
+          gravity: -0.25,
+          drag: 0.96,
+        ));
+      }
+    }
   }
 
   void _spawnWinnerTeamCelebration(Team winner) {

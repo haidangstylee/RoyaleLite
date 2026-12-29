@@ -13,6 +13,19 @@ enum ArenaPropKind {
   crystalCluster,
 }
 
+enum BridgeStyle {
+  woodClassic,
+  iceStone,
+  sandstone,
+  lavaBasalt,
+  sakuraLacquer,
+  mossySwamp,
+  autumnWood,
+  jadeMarble,
+  beachBamboo,
+  crystalStone,
+}
+
 class ArenaTheme {
   final String id;
   final String name;
@@ -37,6 +50,12 @@ class ArenaTheme {
   final Color propDark;
   final Color propLight;
   final ArenaPropKind propKind;
+  final BridgeStyle bridgeStyle;
+  final Color bridgeShadow;
+  final Color bridgeDeck;
+  final Color bridgeFront;
+  final Color bridgeRail;
+  final Color bridgeTrim;
   final bool hasRiverLilies;
   final bool hasIceCracks;
   final bool hasFireflies;
@@ -65,6 +84,12 @@ class ArenaTheme {
     required this.propDark,
     required this.propLight,
     required this.propKind,
+    required this.bridgeStyle,
+    required this.bridgeShadow,
+    required this.bridgeDeck,
+    required this.bridgeFront,
+    required this.bridgeRail,
+    required this.bridgeTrim,
     this.hasRiverLilies = false,
     this.hasIceCracks = false,
     this.hasFireflies = false,
@@ -101,6 +126,12 @@ class ArenaThemeCatalog {
       propDark: Color(0xFF2D6A2E),
       propLight: Color(0xFF4CA844),
       propKind: ArenaPropKind.meadowTree,
+      bridgeStyle: BridgeStyle.woodClassic,
+      bridgeShadow: Color(0xFF0C4A6E),
+      bridgeDeck: Color(0xFF8C5A2B),
+      bridgeFront: Color(0xFF533316),
+      bridgeRail: Color(0xFF6B421D),
+      bridgeTrim: Color(0xFFFDE68A),
     ),
     ArenaTheme(
       id: 'frozen_peak',
@@ -126,6 +157,12 @@ class ArenaThemeCatalog {
       propDark: Color(0xFF2F5E73),
       propLight: Color(0xFFEAF6FF),
       propKind: ArenaPropKind.snowPine,
+      bridgeStyle: BridgeStyle.iceStone,
+      bridgeShadow: Color(0xFF1E3A5F),
+      bridgeDeck: Color(0xFFB8D4E8),
+      bridgeFront: Color(0xFF5B82A3),
+      bridgeRail: Color(0xFF8AB4CE),
+      bridgeTrim: Color(0xFFF0F9FF),
       hasIceCracks: true,
     ),
     ArenaTheme(
@@ -152,6 +189,12 @@ class ArenaThemeCatalog {
       propDark: Color(0xFF2D7A47),
       propLight: Color(0xFF4CA867),
       propKind: ArenaPropKind.cactus,
+      bridgeStyle: BridgeStyle.sandstone,
+      bridgeShadow: Color(0xFF0E4F59),
+      bridgeDeck: Color(0xFFD9AE6A),
+      bridgeFront: Color(0xFF8F652D),
+      bridgeRail: Color(0xFFB88746),
+      bridgeTrim: Color(0xFFFDE68A),
     ),
     ArenaTheme(
       id: 'volcano_lava',
@@ -177,6 +220,12 @@ class ArenaThemeCatalog {
       propDark: Color(0xFF292524),
       propLight: Color(0xFFEA580C),
       propKind: ArenaPropKind.lavaRock,
+      bridgeStyle: BridgeStyle.lavaBasalt,
+      bridgeShadow: Color(0xFF450A0A),
+      bridgeDeck: Color(0xFF3F3A38),
+      bridgeFront: Color(0xFF1C1917),
+      bridgeRail: Color(0xFF57534E),
+      bridgeTrim: Color(0xFFFB923C),
     ),
     ArenaTheme(
       id: 'sakura_grove',
@@ -202,6 +251,12 @@ class ArenaThemeCatalog {
       propDark: Color(0xFFBE4B7E),
       propLight: Color(0xFFF9A8D4),
       propKind: ArenaPropKind.sakuraTree,
+      bridgeStyle: BridgeStyle.sakuraLacquer,
+      bridgeShadow: Color(0xFF1E3A5F),
+      bridgeDeck: Color(0xFFC43B4B),
+      bridgeFront: Color(0xFF7F1D2C),
+      bridgeRail: Color(0xFFFCE7F3),
+      bridgeTrim: Color(0xFFF9A8D4),
     ),
     ArenaTheme(
       id: 'moonlit_swamp',
@@ -227,6 +282,12 @@ class ArenaThemeCatalog {
       propDark: Color(0xFF1F3B36),
       propLight: Color(0xFF3E7266),
       propKind: ArenaPropKind.swampBush,
+      bridgeStyle: BridgeStyle.mossySwamp,
+      bridgeShadow: Color(0xFF0F262A),
+      bridgeDeck: Color(0xFF4A4338),
+      bridgeFront: Color(0xFF28241E),
+      bridgeRail: Color(0xFF3A5A40),
+      bridgeTrim: Color(0xFF84CC16),
       hasFireflies: true,
     ),
     ArenaTheme(
@@ -253,6 +314,12 @@ class ArenaThemeCatalog {
       propDark: Color(0xFFB45309),
       propLight: Color(0xFFFB923C),
       propKind: ArenaPropKind.autumnTree,
+      bridgeStyle: BridgeStyle.autumnWood,
+      bridgeShadow: Color(0xFF1E3A5F),
+      bridgeDeck: Color(0xFF8D4F2E),
+      bridgeFront: Color(0xFF4F2815),
+      bridgeRail: Color(0xFF6B3A1E),
+      bridgeTrim: Color(0xFFFB923C),
     ),
     ArenaTheme(
       id: 'jade_temple',
@@ -278,6 +345,12 @@ class ArenaThemeCatalog {
       propDark: Color(0xFF1F6E65),
       propLight: Color(0xFF5EEAD4),
       propKind: ArenaPropKind.jadePillar,
+      bridgeStyle: BridgeStyle.jadeMarble,
+      bridgeShadow: Color(0xFF0E3D42),
+      bridgeDeck: Color(0xFF9ED4C8),
+      bridgeFront: Color(0xFF3F7D73),
+      bridgeRail: Color(0xFF2D8A7B),
+      bridgeTrim: Color(0xFFFDE68A),
       hasRiverLilies: true,
     ),
     ArenaTheme(
@@ -304,6 +377,12 @@ class ArenaThemeCatalog {
       propDark: Color(0xFF166534),
       propLight: Color(0xFF4ADE80),
       propKind: ArenaPropKind.palmTree,
+      bridgeStyle: BridgeStyle.beachBamboo,
+      bridgeShadow: Color(0xFF0C5B63),
+      bridgeDeck: Color(0xFFCDB175),
+      bridgeFront: Color(0xFF8E7240),
+      bridgeRail: Color(0xFFA9884B),
+      bridgeTrim: Color(0xFFF5E6C4),
     ),
     ArenaTheme(
       id: 'crystal_dusk',
@@ -329,6 +408,12 @@ class ArenaThemeCatalog {
       propDark: Color(0xFF6D28D9),
       propLight: Color(0xFFE879F9),
       propKind: ArenaPropKind.crystalCluster,
+      bridgeStyle: BridgeStyle.crystalStone,
+      bridgeShadow: Color(0xFF2E1065),
+      bridgeDeck: Color(0xFF5F4C8A),
+      bridgeFront: Color(0xFF2E224A),
+      bridgeRail: Color(0xFF7E66B5),
+      bridgeTrim: Color(0xFFF0ABFC),
     ),
   ];
 

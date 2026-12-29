@@ -251,6 +251,8 @@ class ArenaPainter extends CustomPainter {
     );
 
     if (theme.hasIceCracks) {
+      // Cá bơi mờ bên dưới lớp băng nứt
+      _drawRiverFish(canvas, size, sx, sy, top, bottom, height, underIce: true);
       _strokePaint
         ..color = Colors.white.withAlpha(115)
         ..strokeWidth = 1.2;
@@ -296,60 +298,430 @@ class ArenaPainter extends CustomPainter {
       canvas.drawCircle(Offset(gx, gy), twinkle * 2.2, _fillPaint);
     }
 
+    // Cá bơi theo cảnh (vẽ trước cầu để chui qua gầm cầu); núi lửa dùng bong bóng dung nham
+    if (theme.id == 'volcano_lava') {
+      _drawLavaBubbles(canvas, sx, top, height);
+    } else if (!theme.hasIceCracks) {
+      _drawRiverFish(canvas, size, sx, sy, top, bottom, height, underIce: false);
+    }
+
     for (final bx in ArenaConstants.bridgeXs) {
-      final halfW = ArenaConstants.bridgeHalfWidth * sx;
-      final rect =
-          Rect.fromLTRB(bx * sx - halfW, top - 4, bx * sx + halfW, bottom + 4);
-      final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(4));
+      _drawThemedBridge(canvas, theme, bx, top, bottom, height, sx);
+    }
+  }
 
-      // Bóng cầu đổ xuống mặt nước (2.5D độ cao)
-      _fillPaint.color = const Color(0xFF0C4A6E).withAlpha(150);
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          rect.translate(3.0, 5.5),
-          const Radius.circular(4),
-        ),
-        _fillPaint,
-      );
+  void _drawLavaBubbles(
+    Canvas canvas,
+    double sx,
+    double top,
+    double height,
+  ) {
+    for (var i = 0; i < 5; i++) {
+      final cycle = (engine.matchTime * (0.42 + i * 0.06) + i * 0.37) % 1.0;
+      final bx = ((2.2 + i * 3.6 + sin(engine.matchTime * 0.5 + i) * 0.45) %
+              ArenaConstants.width) *
+          sx;
+      final by = top + 5.0 + (height - 10.0) * (0.28 + (i % 3) * 0.25);
+      if (cycle < 0.72) {
+        final grow = cycle / 0.72;
+        final rad = 2.0 + grow * 4.4;
+        _fillPaint.color =
+            const Color(0xFFF97316).withAlpha((155 + grow * 80).round());
+        canvas.drawCircle(Offset(bx, by), rad, _fillPaint);
+        _fillPaint.color =
+            const Color(0xFFFEF08A).withAlpha((170 + grow * 75).round());
+        canvas.drawCircle(Offset(bx - rad * 0.22, by - rad * 0.22), rad * 0.42, _fillPaint);
+      } else {
+        final pop = (cycle - 0.72) / 0.28;
+        final rad = 6.4 + pop * 5.2;
+        _strokePaint
+          ..color = const Color(0xFFFDE047).withAlpha(((1.0 - pop) * 195).round())
+          ..strokeWidth = 1.6 * (1.0 - pop * 0.6);
+        canvas.drawCircle(Offset(bx, by), rad, _strokePaint);
+      }
+    }
+  }
 
-      _fillPaint.color = const Color(0xFF8C5A2B);
-      canvas.drawRRect(rrect, _fillPaint);
-      // Cạnh gỗ mặt trước cầu dày 2.5D
-      _fillPaint.color = const Color(0xFF533316);
-      canvas.drawRect(
-        Rect.fromLTRB(rect.left, rect.bottom - 4.0, rect.right, rect.bottom),
-        _fillPaint,
-      );
+  void _drawRiverFish(
+    Canvas canvas,
+    Size size,
+    double sx,
+    double sy,
+    double top,
+    double bottom,
+    double height, {
+    required bool underIce,
+  }) {
+    final theme = engine.arenaTheme;
+    final List<Color> bodyColors;
+    final List<Color> spotColors;
+    int baseAlpha = underIce ? 105 : 210;
 
-      _strokePaint
-        ..color = const Color(0xFF533316)
-        ..strokeWidth = 1.4;
-      const planks = 5;
-      for (var i = 1; i < planks; i++) {
-        final py = top + (height / planks) * i;
-        canvas.drawLine(
-          Offset(rect.left + 2, py),
-          Offset(rect.right - 2, py),
-          _strokePaint,
-        );
+    switch (theme.id) {
+      case 'frozen_peak':
+        bodyColors = const [
+          Color(0xFF7DD3FC),
+          Color(0xFFBAE6FD),
+          Color(0xFF38BDF8),
+        ];
+        spotColors = const [Color(0xFFE0F2FE)];
+        break;
+      case 'desert_oasis':
+      case 'tropical_beach':
+        bodyColors = const [
+          Color(0xFFFACC15),
+          Color(0xFFFB923C),
+          Color(0xFF38BDF8),
+        ];
+        spotColors = const [Color(0xFFFEF9C3)];
+        break;
+      case 'moonlit_swamp':
+        bodyColors = const [
+          Color(0xFF2DD4BF),
+          Color(0xFF67E8F9),
+          Color(0xFF5EEAD4),
+        ];
+        spotColors = const [Color(0xFFA7F3D0)];
+        baseAlpha = 175;
+        break;
+      case 'crystal_dusk':
+        bodyColors = const [
+          Color(0xFFE879F9),
+          Color(0xFFC084FC),
+          Color(0xFFF472B6),
+        ];
+        spotColors = const [Color(0xFFFCE7F3)];
+        baseAlpha = 190;
+        break;
+      case 'sakura_grove':
+      case 'jade_temple':
+        bodyColors = const [
+          Color(0xFFF8FAFC),
+          Color(0xFFFB923C),
+          Color(0xFFEF4444),
+        ];
+        spotColors = const [Color(0xFFEF4444), Color(0xFFFEF08A)];
+        break;
+      default:
+        bodyColors = const [
+          Color(0xFFF97316),
+          Color(0xFFEF4444),
+          Color(0xFFFDE047),
+        ];
+        spotColors = const [Color(0xFFFFFFFF), Color(0xFFDC2626)];
+        break;
+    }
+
+    final spanW = ArenaConstants.width + 2.8;
+    const fishCount = 5;
+    for (var i = 0; i < fishCount; i++) {
+      final dir = i.isEven ? 1.0 : -1.0;
+      final speed = 0.72 + (i % 3) * 0.24;
+      final rawX = (i * 3.9 + engine.matchTime * speed * dir) % spanW;
+      final ax = (rawX < 0 ? rawX + spanW : rawX) - 1.4;
+      final fx = ax * sx;
+      final laneFrac = 0.30 + ((i * 2) % 5) * 0.125;
+      final bob = sin(engine.matchTime * 1.9 + i * 2.1) * (height * 0.055);
+      final fy = top + 5.0 + (height - 10.0) * laneFrac + bob;
+      final fLen = (6.8 + (i % 2) * 1.8) * (sx / 20.0).clamp(0.85, 1.35);
+      final fWid = fLen * 0.42;
+      final bodyColor = bodyColors[i % bodyColors.length];
+      final spotColor = spotColors[i % spotColors.length];
+      final wag = sin(engine.matchTime * (7.5 + i * 0.9) + i * 1.7) * fWid * 0.55;
+
+      // Vòng gợn sóng nhỏ thỉnh thoảng quanh cá (chỉ 2 con, ngoài băng)
+      if (!underIce && i < 2) {
+        final rip = (engine.matchTime * 0.55 + i * 0.47) % 1.0;
+        if (rip < 0.65) {
+          final rp = rip / 0.65;
+          _strokePaint
+            ..color = theme.riverWave.withAlpha(((1.0 - rp) * 95).round())
+            ..strokeWidth = 1.0;
+          canvas.drawCircle(Offset(fx, fy), fLen * (0.65 + rp * 1.25), _strokePaint);
+        }
       }
 
-      _fillPaint.color = const Color(0xFF6B421D);
-      canvas.drawRect(
-        Rect.fromLTWH(rect.left, rect.top, 4.5, rect.height),
+      canvas.save();
+      canvas.translate(fx, fy);
+      if (dir < 0) canvas.scale(-1.0, 1.0);
+      canvas.rotate(cos(engine.matchTime * 1.9 + i * 2.1) * 0.10);
+
+      // Bóng cá dưới đáy sông
+      _fillPaint.color = const Color(0xFF0F172A).withAlpha(underIce ? 26 : 55);
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset(1.0, 2.2), width: fLen, height: fWid),
         _fillPaint,
       );
-      canvas.drawRect(
-        Rect.fromLTWH(rect.right - 4.5, rect.top, 4.5, rect.height),
+
+      // Đuôi tam giác vẫy
+      final tail = Path()
+        ..moveTo(-fLen * 0.36, 0)
+        ..lineTo(-fLen * 0.92, -fWid * 0.58 + wag)
+        ..lineTo(-fLen * 0.92, fWid * 0.58 + wag)
+        ..close();
+      _fillPaint.color = bodyColor.withAlpha((baseAlpha * 0.88).round());
+      canvas.drawPath(tail, _fillPaint);
+
+      // Thân cá
+      _fillPaint.color = bodyColor.withAlpha(baseAlpha);
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset.zero, width: fLen, height: fWid),
         _fillPaint,
       );
-      // Đinh tán đồng đầu cầu
-      _fillPaint.color = const Color(0xFFFDE68A);
-      canvas.drawCircle(Offset(rect.left + 2.2, rect.top + 3.0), 1.8, _fillPaint);
-      canvas.drawCircle(Offset(rect.right - 2.2, rect.top + 3.0), 1.8, _fillPaint);
-      canvas.drawCircle(Offset(rect.left + 2.2, rect.bottom - 3.0), 1.8, _fillPaint);
-      canvas.drawCircle(Offset(rect.right - 2.2, rect.bottom - 3.0), 1.8, _fillPaint);
+
+      // Đốm Koi / vây lưng sáng
+      if (i != 2 || theme.id == 'sakura_grove' || theme.id == 'jade_temple') {
+        _fillPaint.color = spotColor.withAlpha((baseAlpha * 0.88).round());
+        canvas.drawCircle(Offset(fLen * 0.08, -fWid * 0.06), fWid * 0.28, _fillPaint);
+      }
+
+      // Chấm đầu nổi
+      _fillPaint.color = Colors.white.withAlpha((baseAlpha * 0.42).round());
+      canvas.drawCircle(Offset(fLen * 0.28, -fWid * 0.12), fWid * 0.14, _fillPaint);
+
+      canvas.restore();
     }
+  }
+
+  void _drawThemedBridge(
+    Canvas canvas,
+    ArenaTheme theme,
+    double bx,
+    double top,
+    double bottom,
+    double height,
+    double sx,
+  ) {
+    final halfW = ArenaConstants.bridgeHalfWidth * sx;
+    final rect =
+        Rect.fromLTRB(bx * sx - halfW, top - 4, bx * sx + halfW, bottom + 4);
+    final rrect = RRect.fromRectAndRadius(rect, const Radius.circular(4));
+
+    // Bóng cầu đổ xuống mặt nước (2.5D độ cao)
+    _fillPaint.color = theme.bridgeShadow.withAlpha(155);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        rect.translate(3.0, 5.5),
+        const Radius.circular(4),
+      ),
+      _fillPaint,
+    );
+
+    // Mặt cầu chính
+    _fillPaint.color = theme.bridgeDeck;
+    canvas.drawRRect(rrect, _fillPaint);
+
+    // Cạnh mặt trước cầu dày 2.5D
+    _fillPaint.color = theme.bridgeFront;
+    canvas.drawRect(
+      Rect.fromLTRB(rect.left, rect.bottom - 4.0, rect.right, rect.bottom),
+      _fillPaint,
+    );
+
+    // Ván / đá lát theo kiểu cầu từng khung cảnh
+    _strokePaint
+      ..color = theme.bridgeFront
+      ..strokeWidth = 1.4;
+    const planks = 5;
+    switch (theme.bridgeStyle) {
+      case BridgeStyle.iceStone:
+      case BridgeStyle.sandstone:
+      case BridgeStyle.jadeMarble:
+      case BridgeStyle.crystalStone:
+        // Đá phiến xếp so le
+        for (var i = 1; i < planks; i++) {
+          final py = top + (height / planks) * i;
+          canvas.drawLine(
+            Offset(rect.left + 3, py),
+            Offset(rect.right - 3, py),
+            _strokePaint,
+          );
+          final splitX = i.isEven
+              ? rect.left + rect.width * 0.36
+              : rect.left + rect.width * 0.64;
+          final prevY = top + (height / planks) * (i - 1);
+          canvas.drawLine(
+            Offset(splitX, prevY + 1),
+            Offset(splitX, py - 1),
+            _strokePaint,
+          );
+        }
+        break;
+      case BridgeStyle.lavaBasalt:
+        for (var i = 1; i < planks; i++) {
+          final py = top + (height / planks) * i;
+          canvas.drawLine(
+            Offset(rect.left + 3, py),
+            Offset(rect.right - 3, py),
+            _strokePaint,
+          );
+        }
+        // Khe nứt dung nham phát sáng
+        final glow = 165 + (sin(engine.matchTime * 3.8 + bx) * 55).round();
+        _strokePaint
+          ..color = theme.bridgeTrim.withAlpha(glow)
+          ..strokeWidth = 1.5;
+        canvas.drawLine(
+          Offset(rect.left + rect.width * 0.28, top + height * 0.22),
+          Offset(rect.left + rect.width * 0.56, top + height * 0.42),
+          _strokePaint,
+        );
+        canvas.drawLine(
+          Offset(rect.left + rect.width * 0.56, top + height * 0.42),
+          Offset(rect.left + rect.width * 0.72, top + height * 0.68),
+          _strokePaint,
+        );
+        _strokePaint
+          ..color = const Color(0xFFFEF08A).withAlpha((glow * 0.85).round())
+          ..strokeWidth = 0.8;
+        canvas.drawLine(
+          Offset(rect.left + rect.width * 0.34, top + height * 0.27),
+          Offset(rect.left + rect.width * 0.54, top + height * 0.41),
+          _strokePaint,
+        );
+        break;
+      case BridgeStyle.woodClassic:
+      case BridgeStyle.sakuraLacquer:
+      case BridgeStyle.mossySwamp:
+      case BridgeStyle.autumnWood:
+      case BridgeStyle.beachBamboo:
+        for (var i = 1; i < planks; i++) {
+          final py = top + (height / planks) * i;
+          canvas.drawLine(
+            Offset(rect.left + 2, py),
+            Offset(rect.right - 2, py),
+            _strokePaint,
+          );
+        }
+        break;
+    }
+
+    // Lan can 2 bên
+    _fillPaint.color = theme.bridgeRail;
+    canvas.drawRect(
+      Rect.fromLTWH(rect.left, rect.top, 4.5, rect.height),
+      _fillPaint,
+    );
+    canvas.drawRect(
+      Rect.fromLTWH(rect.right - 4.5, rect.top, 4.5, rect.height),
+      _fillPaint,
+    );
+
+    // Điểm nhấn đặc trưng từng kiểu cầu
+    switch (theme.bridgeStyle) {
+      case BridgeStyle.iceStone:
+        _fillPaint.color = theme.bridgeTrim.withAlpha(220);
+        canvas.drawRect(
+          Rect.fromLTWH(rect.left, rect.top, 4.5, rect.height * 0.35),
+          _fillPaint,
+        );
+        canvas.drawRect(
+          Rect.fromLTWH(rect.right - 4.5, rect.bottom - rect.height * 0.32, 4.5,
+              rect.height * 0.32),
+          _fillPaint,
+        );
+        break;
+      case BridgeStyle.sandstone:
+        _strokePaint
+          ..color = theme.bridgeTrim.withAlpha(185)
+          ..strokeWidth = 1.2;
+        canvas.drawLine(
+          Offset(rect.left + 6, rect.top + 3),
+          Offset(rect.right - 6, rect.top + 3),
+          _strokePaint,
+        );
+        canvas.drawLine(
+          Offset(rect.left + 6, rect.bottom - 5.5),
+          Offset(rect.right - 6, rect.bottom - 5.5),
+          _strokePaint,
+        );
+        break;
+      case BridgeStyle.sakuraLacquer:
+        _fillPaint.color = theme.bridgeTrim;
+        canvas.drawCircle(Offset(rect.left + 6.5, rect.top + 9), 2.1, _fillPaint);
+        canvas.drawCircle(
+            Offset(rect.right - 7.0, rect.top + height * 0.55), 2.0, _fillPaint);
+        canvas.drawCircle(
+            Offset(rect.left + 8.0, rect.bottom - 9.5), 1.9, _fillPaint);
+        break;
+      case BridgeStyle.mossySwamp:
+        _fillPaint.color = theme.bridgeTrim.withAlpha(185);
+        canvas.drawCircle(Offset(rect.left + 4.5, rect.top + 8), 3.0, _fillPaint);
+        canvas.drawCircle(
+            Offset(rect.right - 4.5, rect.top + height * 0.45), 3.2, _fillPaint);
+        canvas.drawCircle(
+            Offset(rect.left + 6.0, rect.bottom - 7.5), 2.6, _fillPaint);
+        break;
+      case BridgeStyle.autumnWood:
+        _fillPaint.color = theme.bridgeTrim;
+        canvas.drawCircle(Offset(rect.left + 7.5, rect.top + 10), 2.2, _fillPaint);
+        _fillPaint.color = const Color(0xFFFACC15);
+        canvas.drawCircle(
+            Offset(rect.right - 7.5, rect.top + height * 0.62), 2.2, _fillPaint);
+        _fillPaint.color = const Color(0xFFEF4444);
+        canvas.drawCircle(
+            Offset(rect.left + 9.0, rect.bottom - 9.0), 1.9, _fillPaint);
+        break;
+      case BridgeStyle.beachBamboo:
+        // Dây thừng buộc đầu tre
+        _strokePaint
+          ..color = theme.bridgeTrim
+          ..strokeWidth = 2.0;
+        canvas.drawLine(
+          Offset(rect.left + 0.5, rect.top + 5.5),
+          Offset(rect.left + 5.5, rect.top + 5.5),
+          _strokePaint,
+        );
+        canvas.drawLine(
+          Offset(rect.right - 5.5, rect.top + 5.5),
+          Offset(rect.right - 0.5, rect.top + 5.5),
+          _strokePaint,
+        );
+        canvas.drawLine(
+          Offset(rect.left + 0.5, rect.bottom - 7.0),
+          Offset(rect.left + 5.5, rect.bottom - 7.0),
+          _strokePaint,
+        );
+        canvas.drawLine(
+          Offset(rect.right - 5.5, rect.bottom - 7.0),
+          Offset(rect.right - 0.5, rect.bottom - 7.0),
+          _strokePaint,
+        );
+        break;
+      case BridgeStyle.crystalStone:
+        _strokePaint
+          ..color = const Color(0xFFBAE6FD).withAlpha(200)
+          ..strokeWidth = 1.4;
+        canvas.drawLine(
+          Offset(rect.left + 2.2, rect.top + 8),
+          Offset(rect.left + 2.2, rect.bottom - 8),
+          _strokePaint,
+        );
+        canvas.drawLine(
+          Offset(rect.right - 2.2, rect.top + 8),
+          Offset(rect.right - 2.2, rect.bottom - 8),
+          _strokePaint,
+        );
+        break;
+      case BridgeStyle.woodClassic:
+      case BridgeStyle.lavaBasalt:
+      case BridgeStyle.jadeMarble:
+        break;
+    }
+
+    // Đinh tán / chốt đầu cầu
+    final rivetColor = theme.bridgeStyle == BridgeStyle.mossySwamp
+        ? const Color(0xFF94A3B8)
+        : theme.bridgeTrim;
+    final rivetR = theme.bridgeStyle == BridgeStyle.jadeMarble ? 2.3 : 1.8;
+    _fillPaint.color = rivetColor;
+    canvas.drawCircle(Offset(rect.left + 2.2, rect.top + 3.0), rivetR, _fillPaint);
+    canvas.drawCircle(
+        Offset(rect.right - 2.2, rect.top + 3.0), rivetR, _fillPaint);
+    canvas.drawCircle(
+        Offset(rect.left + 2.2, rect.bottom - 3.0), rivetR, _fillPaint);
+    canvas.drawCircle(
+        Offset(rect.right - 2.2, rect.bottom - 3.0), rivetR, _fillPaint);
   }
 
   void _drawDecals(
@@ -422,13 +794,30 @@ class ArenaPainter extends CustomPainter {
           canvas.drawCircle(center.translate(-r * 0.26, r * 0.18), r * 0.44, _fillPaint);
           break;
         case DecalKind.rubble:
-          _fillPaint.color = const Color(0xFF334155).withAlpha(128);
+          final dissolveTeam = engine.sandDissolveTeam;
+          final isDissolvingRubble =
+              dissolveTeam != null && d.team == dissolveTeam;
+          final fade = isDissolvingRubble
+              ? (1.0 - engine.sandDissolveProgress).clamp(0.0, 1.0)
+              : 1.0;
+          if (fade <= 0.01) break;
+          _fillPaint.color =
+              const Color(0xFF334155).withAlpha((128 * fade).round());
           canvas.drawCircle(center, r, _fillPaint);
-          _fillPaint.color = const Color(0xFF64748B).withAlpha(115);
+          _fillPaint.color =
+              const Color(0xFF64748B).withAlpha((115 * fade).round());
           canvas.drawRect(
-            Rect.fromCenter(center: center.translate(-r * 0.25, r * 0.1), width: r * 0.45, height: r * 0.26),
+            Rect.fromCenter(
+                center: center.translate(-r * 0.25, r * 0.1),
+                width: r * 0.45,
+                height: r * 0.26),
             _fillPaint,
           );
+          if (isDissolvingRubble) {
+            final edgeY = center.dy - r * 0.75 +
+                engine.sandDissolveProgress * (r * 1.55);
+            _drawSandEdge(canvas, center.dx, edgeY, r * 0.9, 4);
+          }
           break;
       }
     }
@@ -1018,13 +1407,45 @@ class ArenaPainter extends CustomPainter {
     }
   }
 
+  void _drawSandEdge(
+    Canvas canvas,
+    double cx,
+    double edgeY,
+    double halfSpan,
+    int dots,
+  ) {
+    final t = engine.matchTime;
+    for (var i = 0; i < dots; i++) {
+      final frac = dots <= 1 ? 0.5 : i / (dots - 1);
+      final dx = (frac - 0.5) * 2.0 * halfSpan;
+      final jitterY = sin(t * 22.0 + i * 2.7 + cx * 0.05) * 2.2;
+      final r = 1.6 + (i % 3) * 0.8;
+      _fillPaint.color = i.isEven
+          ? const Color(0xFFFDE68A).withAlpha(225)
+          : const Color(0xFFD4A359).withAlpha(215);
+      canvas.drawCircle(Offset(cx + dx, edgeY + jitterY), r, _fillPaint);
+    }
+  }
+
   void _drawTowers(Canvas canvas, double sx, double sy, double unitScale) {
+    final dissolveTeam = engine.sandDissolveTeam;
+    final dissolveP = engine.sandDissolveProgress;
+
     for (final tower in engine.towers) {
       final cx = tower.x * sx;
       final cy = tower.y * sy;
       final r = tower.radius * unitScale;
+      final isDissolving = dissolveTeam != null && tower.team == dissolveTeam;
+      if (isDissolving && dissolveP >= 1.0) continue;
 
       if (tower.isDestroyed) {
+        final topY = cy - r * 0.85;
+        final botY = cy + r * 0.90;
+        final clipTop = isDissolving ? topY + dissolveP * (botY - topY) : topY;
+        if (isDissolving) {
+          canvas.save();
+          canvas.clipRect(Rect.fromLTRB(cx - r * 1.4, clipTop, cx + r * 1.4, botY + 8.0));
+        }
         _fillPaint.color = const Color(0xFF475569).withAlpha(180);
         canvas.drawCircle(Offset(cx, cy), r * 0.72, _fillPaint);
         _fillPaint.color = const Color(0xFF334155);
@@ -1044,6 +1465,10 @@ class ArenaPainter extends CustomPainter {
           ),
           _fillPaint,
         );
+        if (isDissolving) {
+          canvas.restore();
+          _drawSandEdge(canvas, cx, clipTop, r * 0.78, 6);
+        }
         continue;
       }
 
@@ -1069,6 +1494,16 @@ class ArenaPainter extends CustomPainter {
             : 1.23 - ((p - 0.55) / 0.45) * 0.23;
       }
 
+      final topY = cy - r * 1.38;
+      final botY = cy + r * 1.22;
+      final clipTop = isDissolving ? topY + dissolveP * (botY - topY) : topY;
+      if (isDissolving) {
+        canvas.save();
+        canvas.clipRect(
+          Rect.fromLTRB(cx - r * 1.65, clipTop, cx + r * 1.65, botY + 8.0),
+        );
+      }
+
       TowerSkinPainter.drawTowerBody(
         canvas: canvas,
         fill: _fillPaint,
@@ -1086,40 +1521,42 @@ class ArenaPainter extends CustomPainter {
         recoil: recoil,
       );
 
-      if (isKing && !tower.isActive) {
-        _drawSimpleText(
-          canvas,
-          'Zzz',
-          Offset(cx + r * 0.58, cy - r * 0.72),
-          const Color(0xFFE0F2FE),
-          9.5,
-          shadowAlpha: 180,
-        );
-      } else if (tower.recoilTimer > 0.07) {
-        final dx = cos(tower.turretAngle);
-        final dy = sin(tower.turretAngle);
-        final oy = isKing ? cy - r * 0.05 : cy;
-        final dist = isKing
-            ? (r * 0.88 * kingPop - recoil)
-            : (r * 0.76 - recoil);
-        final mx = cx + dx * dist;
-        final my = oy + dy * dist;
-        _fillPaint.color = const Color(0xFFF97316).withAlpha(215);
-        canvas.drawCircle(Offset(mx, my), r * (isKing ? 0.34 : 0.28), _fillPaint);
-        _fillPaint.color = const Color(0xFFFEF9C3);
-        canvas.drawCircle(Offset(mx, my), r * (isKing ? 0.17 : 0.14), _fillPaint);
-      }
-
-      if (tower.hpRatio < 0.45) {
-        for (var i = 0; i < 2; i++) {
-          final sp = (engine.matchTime * 1.4 + i * 0.5 + cx * 0.01) % 1.0;
-          _fillPaint.color =
-              const Color(0xFF334155).withAlpha(((1.0 - sp) * 145).round());
-          canvas.drawCircle(
-            Offset(cx + sin(sp * 5.0 + i) * r * 0.3, cy - r * 0.35 - sp * r * 0.9),
-            r * (0.18 + sp * 0.22),
-            _fillPaint,
+      if (!isDissolving) {
+        if (isKing && !tower.isActive) {
+          _drawSimpleText(
+            canvas,
+            'Zzz',
+            Offset(cx + r * 0.58, cy - r * 0.72),
+            const Color(0xFFE0F2FE),
+            9.5,
+            shadowAlpha: 180,
           );
+        } else if (tower.recoilTimer > 0.07) {
+          final dx = cos(tower.turretAngle);
+          final dy = sin(tower.turretAngle);
+          final oy = isKing ? cy - r * 0.05 : cy;
+          final dist = isKing
+              ? (r * 0.88 * kingPop - recoil)
+              : (r * 0.76 - recoil);
+          final mx = cx + dx * dist;
+          final my = oy + dy * dist;
+          _fillPaint.color = const Color(0xFFF97316).withAlpha(215);
+          canvas.drawCircle(Offset(mx, my), r * (isKing ? 0.34 : 0.28), _fillPaint);
+          _fillPaint.color = const Color(0xFFFEF9C3);
+          canvas.drawCircle(Offset(mx, my), r * (isKing ? 0.17 : 0.14), _fillPaint);
+        }
+
+        if (tower.hpRatio < 0.45) {
+          for (var i = 0; i < 2; i++) {
+            final sp = (engine.matchTime * 1.4 + i * 0.5 + cx * 0.01) % 1.0;
+            _fillPaint.color =
+                const Color(0xFF334155).withAlpha(((1.0 - sp) * 145).round());
+            canvas.drawCircle(
+              Offset(cx + sin(sp * 5.0 + i) * r * 0.3, cy - r * 0.35 - sp * r * 0.9),
+              r * (0.18 + sp * 0.22),
+              _fillPaint,
+            );
+          }
         }
       }
 
@@ -1160,16 +1597,21 @@ class ArenaPainter extends CustomPainter {
         canvas.drawCircle(Offset(cx, cy), r * 1.08, _strokePaint);
       }
 
-      _drawHealthBar(
-        canvas,
-        cx: cx,
-        top: isPlayer ? cy + r * 0.96 : cy - r * 1.24,
-        width: r * (tower.type == TowerType.king ? 2.1 : 1.95),
-        height: 6.0,
-        ratio: tower.hpRatio,
-        isPlayer: isPlayer,
-        label: '${tower.hp.ceil()}',
-      );
+      if (isDissolving) {
+        canvas.restore();
+        _drawSandEdge(canvas, cx, clipTop, r * 0.96, 8);
+      } else {
+        _drawHealthBar(
+          canvas,
+          cx: cx,
+          top: isPlayer ? cy + r * 0.96 : cy - r * 1.24,
+          width: r * (tower.type == TowerType.king ? 2.1 : 1.95),
+          height: 6.0,
+          ratio: tower.hpRatio,
+          isPlayer: isPlayer,
+          label: '${tower.hp.ceil()}',
+        );
+      }
     }
   }
 
@@ -1188,13 +1630,18 @@ class ArenaPainter extends CustomPainter {
       _sortedUnits.sort((a, b) => a.y.compareTo(b.y));
     }
 
+    final dissolveTeam = engine.sandDissolveTeam;
+    final dissolveP = engine.sandDissolveProgress;
+
     for (final u in _sortedUnits) {
       final isPlayer = u.team == Team.player;
+      final isDissolving = dissolveTeam != null && u.team == dissolveTeam;
+      if (isDissolving && dissolveP >= 1.0) continue;
       final cx = u.x * sx;
       final groundCy = u.y * sy;
       final r = u.radius * unitScale;
 
-      if (u.isDeploying) {
+      if (u.isDeploying && !isDissolving) {
         _unitPainter.drawGroundDeploySeal(
           canvas,
           u,
@@ -1206,7 +1653,7 @@ class ArenaPainter extends CustomPainter {
       }
 
       // Vòng sét từ trường quanh Electro Giant (bán kính 2.85 ô = +30%)
-      if (u.reflectRadius > 0.0 && !u.isDeploying && !u.isDead) {
+      if (u.reflectRadius > 0.0 && !u.isDeploying && !u.isDead && !isDissolving) {
         final auraR = u.reflectRadius * unitScale;
         final pulse = 0.5 + 0.5 * sin(engine.matchTime * 8.0 + u.uid);
         _fillPaint.color = const Color(0xFF38BDF8)
@@ -1233,7 +1680,18 @@ class ArenaPainter extends CustomPainter {
         }
       }
 
-      // Nhân vật 2.5D toàn thân không còn vòng tròn bao quanh
+      // Nhân vật 2.5D toàn thân không còn vòng tròn bao quanh (cắt dọc khi hóa cát phe thua)
+      final hoverLift = u.isFlying ? unitScale * 0.92 : 0.0;
+      final clipTopY = groundCy - hoverLift - r * 2.35 - 6.0;
+      final clipBotY = groundCy + r * 0.95;
+      final currentClipTop =
+          isDissolving ? clipTopY + dissolveP * (clipBotY - clipTopY) : clipTopY;
+      if (isDissolving) {
+        canvas.save();
+        canvas.clipRect(
+          Rect.fromLTRB(cx - r * 3.0, currentClipTop, cx + r * 3.0, clipBotY + 12.0),
+        );
+      }
       final headTopOffset = _unitPainter.drawUnit(
         canvas,
         u,
@@ -1243,6 +1701,11 @@ class ArenaPainter extends CustomPainter {
         unitScale,
         engine.matchTime,
       );
+      if (isDissolving) {
+        canvas.restore();
+        _drawSandEdge(canvas, cx, currentClipTop, r * 0.85, u.isSwarmMember ? 3 : 5);
+        continue;
+      }
 
       // Tia lửa tăng dần trực tiếp của Inferno Tower / Inferno Dragon
       if (u.hasActiveBeam && u.rampDamage && !u.isDead && !u.isFrozen && !u.isStunned) {
