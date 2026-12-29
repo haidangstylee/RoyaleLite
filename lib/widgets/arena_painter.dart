@@ -917,6 +917,9 @@ class ArenaPainter extends CustomPainter {
       }
     }
 
+    // Hạt thời tiết / không khí riêng cho 10 khung cảnh (chạy thuần toán học 60fps)
+    _drawAmbientWeather(canvas, size, sx, sy, theme);
+
     // Cờ phướn bay theo gió ở 4 góc thành (đỏ AI phía trên, xanh Bạn phía dưới)
     final wave = sin(engine.matchTime * 3.8) * 3.0;
     _drawPennant(
@@ -928,6 +931,212 @@ class ArenaPainter extends CustomPainter {
     _drawPennant(canvas, size.width - 10, size.height - 14,
         const Color(0xFF3B82F6), wave,
         faceRight: false);
+  }
+
+  void _drawAmbientWeather(
+    Canvas canvas,
+    Size size,
+    double sx,
+    double sy,
+    ArenaTheme theme,
+  ) {
+    final t = engine.matchTime;
+    final w = size.width;
+    final h = size.height;
+
+    switch (theme.id) {
+      case 'royal_meadow':
+        // Phấn hoa / hạt nắng vàng trắng bay chậm ngang sân
+        for (var i = 0; i < 10; i++) {
+          final px = ((i * 53.0 + t * (10.0 + (i % 3) * 4.0)) % (w + 20.0)) - 10.0;
+          final py = ((i * 71.0 + sin(t * 1.1 + i) * 14.0 + t * 4.0) % h);
+          final alpha = (75 + ((sin(t * 2.2 + i * 1.7) * 0.5 + 0.5) * 95)).round();
+          _fillPaint.color =
+              (i.isEven ? const Color(0xFFFEF08A) : const Color(0xFFFFFFFF))
+                  .withAlpha(alpha);
+          canvas.drawCircle(Offset(px, py), i % 3 == 0 ? 2.1 : 1.5, _fillPaint);
+        }
+        break;
+      case 'frozen_peak':
+        // Tuyết rơi chéo 2 lớp xa/gần
+        for (var i = 0; i < 14; i++) {
+          final far = i % 2 == 0;
+          final spd = far ? 18.0 : 30.0;
+          final px = ((i * 47.0 + t * (far ? 7.0 : 12.0) + sin(t * 1.6 + i) * 8.0) %
+                  (w + 16.0)) -
+              8.0;
+          final py = ((i * 61.0 + t * spd) % (h + 16.0)) - 8.0;
+          _fillPaint.color = Colors.white.withAlpha(far ? 130 : 205);
+          canvas.drawCircle(Offset(px, py), far ? 1.5 : 2.3, _fillPaint);
+        }
+        break;
+      case 'desert_oasis':
+        // Cát bụi bay xiên + 3 vệt gió vàng mờ
+        _strokePaint
+          ..color = const Color(0xFFFDE68A).withAlpha(55)
+          ..strokeWidth = 1.4
+          ..strokeCap = StrokeCap.round;
+        for (var i = 0; i < 3; i++) {
+          final wx = ((i * 140.0 + t * (58.0 + i * 11.0)) % (w + 90.0)) - 60.0;
+          final wy = h * (0.24 + i * 0.27);
+          canvas.drawLine(Offset(wx, wy), Offset(wx + 42.0, wy - 4.0), _strokePaint);
+        }
+        for (var i = 0; i < 12; i++) {
+          final px = ((i * 43.0 + t * (34.0 + (i % 3) * 10.0)) % (w + 16.0)) - 8.0;
+          final py = ((i * 67.0 + t * 9.0) % h);
+          _fillPaint.color =
+              const Color(0xFFFDE68A).withAlpha(90 + (i % 3) * 30);
+          canvas.drawCircle(Offset(px, py), 1.4 + (i % 2) * 0.7, _fillPaint);
+        }
+        break;
+      case 'volcano_lava':
+        // Tàn lửa đỏ-cam-vàng bay bốc lên từ dưới
+        for (var i = 0; i < 12; i++) {
+          final rise = (i * 59.0 + t * (24.0 + (i % 3) * 10.0)) % (h + 20.0);
+          final py = h + 10.0 - rise;
+          final px = ((i * 41.0 + sin(t * 2.4 + i * 1.9) * 16.0) % w + w) % w;
+          final twinkle = 0.55 + 0.45 * sin(t * 6.0 + i * 2.3);
+          _fillPaint.color = (i % 3 == 0
+                  ? const Color(0xFFFEF08A)
+                  : i % 3 == 1
+                      ? const Color(0xFFFB923C)
+                      : const Color(0xFFEF4444))
+              .withAlpha((twinkle * 215).round());
+          canvas.drawCircle(Offset(px, py), 1.6 + (i % 2) * 0.9, _fillPaint);
+        }
+        break;
+      case 'sakura_grove':
+        // Cánh hoa anh đào hồng xoay nghiêng bay chéo
+        for (var i = 0; i < 12; i++) {
+          final px = ((i * 51.0 + t * (19.0 + (i % 3) * 5.0)) % (w + 20.0)) - 10.0;
+          final py = ((i * 63.0 + t * (16.0 + (i % 2) * 7.0) +
+                  sin(t * 1.8 + i) * 10.0) %
+              (h + 20.0)) -
+              10.0;
+          canvas.save();
+          canvas.translate(px, py);
+          canvas.rotate(t * (1.2 + (i % 3) * 0.4) + i);
+          _fillPaint.color = (i.isEven
+                  ? const Color(0xFFF9A8D4)
+                  : const Color(0xFFFCE7F3))
+              .withAlpha(195);
+          canvas.drawOval(
+            Rect.fromCenter(center: Offset.zero, width: 5.2, height: 2.8),
+            _fillPaint,
+          );
+          canvas.restore();
+        }
+        break;
+      case 'moonlit_swamp':
+        // Thêm 6 đom đóm trôi nhẹ giữa sương tối (ngoài 6 con dọc bờ)
+        for (var i = 0; i < 6; i++) {
+          final fx = (3.2 + (i * 2.6) % (ArenaConstants.width - 6.0)) * sx +
+              sin(t * 1.2 + i * 1.9) * 14.0;
+          final fy = (4.5 + i * 2.9) * sy + cos(t * 1.0 + i * 1.5) * 10.0;
+          final pulse = 0.4 + 0.6 * sin(t * 3.5 + i * 2.0);
+          _fillPaint.color = (i.isEven
+                  ? const Color(0xFF67E8F9)
+                  : const Color(0xFFFDE047))
+              .withAlpha((pulse * 145).round());
+          canvas.drawCircle(Offset(fx, fy), 2.0, _fillPaint);
+        }
+        break;
+      case 'autumn_woods':
+        // Lá thu cam/vàng/đỏ rơi chao liệng
+        for (var i = 0; i < 10; i++) {
+          final px = ((i * 57.0 + t * (16.0 + (i % 3) * 4.5) +
+                  sin(t * 1.5 + i * 1.3) * 12.0) %
+              (w + 20.0)) -
+              10.0;
+          final py = ((i * 73.0 + t * (15.0 + (i % 2) * 6.0)) % (h + 20.0)) - 10.0;
+          canvas.save();
+          canvas.translate(px, py);
+          canvas.rotate(sin(t * 2.0 + i) * 0.9 + i * 0.6);
+          _fillPaint.color = (i % 3 == 0
+                  ? const Color(0xFFFB923C)
+                  : i % 3 == 1
+                      ? const Color(0xFFFACC15)
+                      : const Color(0xFFDC2626))
+              .withAlpha(190);
+          canvas.drawOval(
+            Rect.fromCenter(center: Offset.zero, width: 5.6, height: 2.9),
+            _fillPaint,
+          );
+          canvas.restore();
+        }
+        break;
+      case 'jade_temple':
+        // Đốm sương ngọc bích & vài cánh sen hồng trôi dịu
+        for (var i = 0; i < 10; i++) {
+          final px = ((i * 49.0 + t * (11.0 + (i % 3) * 3.0)) % (w + 20.0)) - 10.0;
+          final py = ((i * 69.0 + sin(t * 1.1 + i * 1.8) * 14.0 + t * 5.0) % h);
+          final alpha = (85 + ((sin(t * 2.4 + i) * 0.5 + 0.5) * 90)).round();
+          _fillPaint.color = (i % 3 == 0
+                  ? const Color(0xFFF9A8D4)
+                  : const Color(0xFF99F6E4))
+              .withAlpha(alpha);
+          if (i % 3 == 0) {
+            canvas.save();
+            canvas.translate(px, py);
+            canvas.rotate(t * 0.8 + i);
+            canvas.drawOval(
+              Rect.fromCenter(center: Offset.zero, width: 4.8, height: 2.4),
+              _fillPaint,
+            );
+            canvas.restore();
+          } else {
+            canvas.drawCircle(Offset(px, py), 1.9, _fillPaint);
+          }
+        }
+        break;
+      case 'tropical_beach':
+        // Nắng lấp lánh vàng-trắng + 2 vệt gió biển nhẹ
+        _strokePaint
+          ..color = const Color(0xFFE0F7FA).withAlpha(65)
+          ..strokeWidth = 1.4
+          ..strokeCap = StrokeCap.round;
+        for (var i = 0; i < 2; i++) {
+          final wx = ((i * 190.0 + t * (48.0 + i * 12.0)) % (w + 90.0)) - 55.0;
+          final wy = h * (0.34 + i * 0.34);
+          canvas.drawLine(Offset(wx, wy), Offset(wx + 44.0, wy), _strokePaint);
+        }
+        for (var i = 0; i < 10; i++) {
+          final twinkle = sin(t * 3.6 + i * 1.9);
+          if (twinkle <= 0.1) continue;
+          final px = ((i * 53.0 + 18.0) % (w - 24.0)) + 12.0;
+          final py = ((i * 79.0 + 24.0) % (h - 28.0)) + 14.0;
+          _fillPaint.color = (i.isEven
+                  ? const Color(0xFFFFFFFF)
+                  : const Color(0xFFFEF08A))
+              .withAlpha((twinkle * 165).round());
+          canvas.drawCircle(Offset(px, py), 1.4 + twinkle * 1.4, _fillPaint);
+        }
+        break;
+      case 'crystal_dusk':
+        // Tinh thể hồng-tím-xanh hình thoi nhấp nháy lơ lửng
+        for (var i = 0; i < 12; i++) {
+          final rise = (i * 57.0 + t * (8.0 + (i % 3) * 3.5)) % (h + 18.0);
+          final py = h + 9.0 - rise;
+          final px = ((i * 47.0 + sin(t * 1.3 + i * 2.1) * 12.0) % w + w) % w;
+          final twinkle = 0.45 + 0.55 * sin(t * 4.0 + i * 1.7);
+          final sz = 2.0 + (i % 2) * 1.1;
+          canvas.save();
+          canvas.translate(px, py);
+          canvas.rotate(pi / 4 + t * 0.5);
+          _fillPaint.color = (i % 3 == 0
+                  ? const Color(0xFFF0ABFC)
+                  : i % 3 == 1
+                      ? const Color(0xFFBAE6FD)
+                      : const Color(0xFFC4B5FD))
+              .withAlpha((twinkle * 195).round());
+          canvas.drawRect(
+            Rect.fromCenter(center: Offset.zero, width: sz, height: sz),
+            _fillPaint,
+          );
+          canvas.restore();
+        }
+        break;
+    }
   }
 
   void _drawThemedProp(

@@ -27,6 +27,18 @@ class _PlayOption {
   });
 }
 
+class _TowerDefenseEval {
+  final double expectedTowerDamage;
+  final bool towerHandlesCleanly;
+  final bool criticalDanger;
+
+  const _TowerDefenseEval({
+    required this.expectedTowerDamage,
+    required this.towerHandlesCleanly,
+    required this.criticalDanger,
+  });
+}
+
 class _ClusterResult {
   final double x;
   final double y;
@@ -168,9 +180,13 @@ class AiController {
 
     final base = difficulty.reactionInterval;
     if (played) {
-      _decisionTimer = base * (0.72 + _rng.nextDouble() * 0.40);
+      _decisionTimer = engine.isAiVsAi
+          ? base * (1.25 + _rng.nextDouble() * 0.55)
+          : base * (0.72 + _rng.nextDouble() * 0.40);
     } else {
-      _decisionTimer = (base * 0.48).clamp(0.12, 0.42);
+      _decisionTimer = engine.isAiVsAi
+          ? (base * 0.72).clamp(0.24, 0.58)
+          : (base * 0.48).clamp(0.12, 0.42);
     }
   }
 
@@ -1053,10 +1069,33 @@ class AiController {
       chosen = options[1];
     }
 
-    if (!chosen.card.isSpell) {
-      _lastPushLane = ArenaConstants.laneOfX(chosen.x);
+    var dropX = chosen.x;
+    var dropY = chosen.y;
+    // AI vs AI: tỉ lệ ~1.5% thả nhầm nhẹ (chọn nhầm lá phụ hoặc lệch vị trí 1.8–3.0 ô) giống người thật
+    if (engine.isAiVsAi && _rng.nextDouble() < 0.015) {
+      if (options.length >= 2 && _rng.nextBool()) {
+        final pickIdx = (options.length >= 3 && _rng.nextBool()) ? 2 : 1;
+        chosen = options[pickIdx];
+        dropX = chosen.x;
+        dropY = chosen.y;
+      } else {
+        final dx = (_rng.nextBool() ? 1.0 : -1.0) *
+            (1.8 + _rng.nextDouble() * 1.2);
+        final dy = (_rng.nextBool() ? 1.0 : -1.0) *
+            (1.4 + _rng.nextDouble() * 1.1);
+        final tx = (dropX + dx).clamp(0.8, ArenaConstants.width - 0.8);
+        final ty = (dropY + dy).clamp(0.8, ArenaConstants.height - 0.8);
+        if (engine.isValidPlacement(team, chosen.card, tx, ty)) {
+          dropX = tx;
+          dropY = ty;
+        }
+      }
     }
-    return playCard(chosen.handIndex, chosen.x, chosen.y);
+
+    if (!chosen.card.isSpell) {
+      _lastPushLane = ArenaConstants.laneOfX(dropX);
+    }
+    return playCard(chosen.handIndex, dropX, dropY);
   }
 
   _PlayOption? _findSpellFinisher(
@@ -1210,6 +1249,16 @@ class AiController {
         ? (lane == 0 ? 'p_left' : 'p_right')
         : (lane == 0 ? 'ai_left' : 'ai_right');
     final myTower = engine.findTowerById(towerId);
+
+    // Tính máu thực tế còn lại & xem trụ có tự bắn chết sạch (hoặc chỉ mất chip 5-10% khi trụ khỏe) hay không
+    final defenseEval = _estimateTowerDefenseOutcome(engine, lane, enemies);
+    if (defenseEval.towerHandlesCleanly) {
+      return min(score, 0.35);
+    }
+    if (defenseEval.criticalDanger) {
+      score = max(score * 1.35, 3.8);
+    }
+
     if (myTower != null && !myTower.isDestroyed && myTower.hpRatio < 0.45) {
       score *= 1.32;
     }
@@ -1228,23 +1277,168 @@ class AiController {
     return score;
   }
 
+  _TowerDefenseEval _estimateTowerDefenseOutcome(
+    GameEngine engine,
+    int lane,
+    List<UnitModel> enemies,
+  ) {
+    final towerId = _isPlayerTeam
+        ? (lane == 0 ? 'p_left' : 'p_right')
+        : (lane == 0 ? 'ai_left' : 'ai_right');
+    final kingId = _isPlayerTeam ? 'p_king' : 'ai_king';
+    final myTower = engine.findTowerById(towerId);
+    final kingTower = engine.findTowerById(kingId);
+
+    if (myTower == null || myTower.isDestroyed) {
+      return const _TowerDefenseEval(
+        expectedTowerDamage: 999.0,
+        towerHandlesCleanly: false,
+        criticalDanger: true,
+      );
+    }
+
+    final towerDisabled = myTower.isFrozen || myTower.stunTimer > 0.0;
+    final shotInterval =
+        myTower.attackInterval / max(0.3, myTower.effectiveAttackSpeedMultiplier);
+    final towerDps = towerDisabled ? 0.0 : myTower.damage / max(0.2, shotInterval);
+    final kingActive = kingTower != null &&
+        !kingTower.isDestroyed &&
+        kingTower.isActive &&
+        !kingTower.isFrozen &&
+        kingTower.stunTimer <= 0.0;
+    final kingDps = kingActive
+        ? kingTower.damage /
+            max(
+              0.2,
+              kingTower.attackInterval /
+                  max(0.3, kingTower.effectiveAttackSpeedMultiplier),
+            )
+        : 0.0;
+
+    final ordered = List<UnitModel>.from(enemies);
+    ordered.sort((a, b) => a
+        .distanceTo(myTower.x, myTower.y)
+        .compareTo(b.distanceTo(myTower.x, myTower.y)));
+
+    var totalExpectedDmg = 0.0;
+    var cumulativeTime = 0.0;
+    var hasLiveTank = false;
+    var hasDangerousUnit = false;
+
+    for (final u in ordered) {
+      final effHp = max(0.0, u.hp + u.shieldHp);
+      if (effHp <= 0.0) continue;
+      final dist = u.distanceTo(myTower.x, myTower.y);
+      final distToRange = max(0.0, dist - (myTower.range + u.radius));
+      final hitReach = myTower.radius + u.radius + (u.isRanged ? u.range : 0.2);
+      final distToHit = max(0.0, dist - hitReach);
+      final spd = (u.isFrozen || u.isStunned)
+          ? 0.0
+          : max(0.2, u.effectiveMoveSpeed);
+      final timeToEnter = spd > 0.25 ? distToRange / spd : 0.0;
+      final timeToHit = spd > 0.25 ? distToHit / spd : 0.0;
+      final kingHelps = kingActive &&
+          u.distanceTo(kingTower.x, kingTower.y) <= kingTower.range + u.radius + 1.0;
+      final combinedDps = towerDps + (kingHelps ? kingDps : 0.0);
+
+      final startShoot = max(cumulativeTime, timeToEnter);
+      final double ttk;
+      if (combinedDps <= 0.1) {
+        ttk = 12.0;
+      } else if (kingHelps) {
+        ttk = effHp / combinedDps;
+      } else {
+        final shotsNeeded = (effHp / max(1.0, myTower.damage)).ceil();
+        ttk = shotsNeeded * shotInterval;
+      }
+      final dieTime = startShoot + ttk;
+      cumulativeTime = dieTime;
+
+      final isHighThreat = u.unitCode == 'balloon' ||
+          u.unitCode == 'sparky' ||
+          u.unitCode == 'pekka' ||
+          u.unitCode == 'mega_knight' ||
+          u.unitCode == 'hog_rider' ||
+          u.unitCode == 'royal_giant' ||
+          u.unitCode == 'golem' ||
+          u.unitCode == 'giant';
+
+      if (dieTime > timeToHit + 0.05) {
+        final attackWindow = dieTime - timeToHit;
+        final hits =
+            max(1, (attackWindow / max(0.25, u.attackInterval)).ceil());
+        final singleDmg =
+            u.damage * (u.isCharged ? u.chargeMultiplier : 1.0);
+        final deathBoom = (u.deathDamage >= 120 &&
+                distToHit <= u.deathSplashRadius + 1.2)
+            ? u.deathDamage
+            : 0.0;
+        totalExpectedDmg += hits * singleDmg + deathBoom;
+        if (isHighThreat && effHp >= myTower.damage * 2.1) {
+          hasDangerousUnit = true;
+        }
+      } else if (hasLiveTank && u.damage >= 35 && distToRange <= 5.5) {
+        // Có tank sống đỡ đòn trước mặt -> tính thêm sát thương hỗ trợ phía sau
+        totalExpectedDmg += u.damage * 1.6;
+        hasDangerousUnit = true;
+      }
+
+      if (effHp >= 550.0 && distToRange <= 4.5) {
+        hasLiveTank = true;
+      }
+    }
+
+    // Ngưỡng chịu chip damage 5–10% máu trụ khi trụ khỏe (không áp dụng khi thấp máu / Overtime)
+    final double maxChipRatio;
+    if (engine.phase == MatchPhase.overtime ||
+        myTower.hp < 350.0 ||
+        myTower.hpRatio < 0.45) {
+      maxChipRatio = 0.0;
+    } else if (engine.isAiVsAi || difficulty == AiDifficulty.superHard) {
+      maxChipRatio = 0.09;
+    } else if (difficulty == AiDifficulty.hard) {
+      maxChipRatio = 0.065;
+    } else {
+      maxChipRatio = 0.03;
+    }
+    final chipBudget = myTower.maxHp * maxChipRatio;
+    final criticalDanger = totalExpectedDmg >= myTower.hp * 0.58 ||
+        (myTower.hp < 350.0 && totalExpectedDmg > 0.0) ||
+        (engine.phase == MatchPhase.overtime &&
+            totalExpectedDmg >= myTower.maxHp * 0.04);
+    final towerHandlesCleanly = !criticalDanger &&
+        !hasDangerousUnit &&
+        totalExpectedDmg <= chipBudget;
+
+    return _TowerDefenseEval(
+      expectedTowerDamage: totalExpectedDmg,
+      towerHandlesCleanly: towerHandlesCleanly,
+      criticalDanger: criticalDanger,
+    );
+  }
+
   double _scoreEnemyGroup(List<UnitModel> enemies) {
     var score = 0.0;
     for (final u in enemies) {
+      final effHp = max(0.0, u.hp + u.shieldHp);
+      if (effHp <= 0.0) continue;
+      final hpRatio = (effHp / max(1.0, u.maxHp)).clamp(0.0, 1.0);
       final crossed = _isPlayerTeam
           ? u.y > ArenaConstants.riverCenterY
           : u.y < ArenaConstants.riverCenterY;
       final urgency = crossed ? 1.9 : 1.0;
-      final weight = u.maxHp >= 1400
+      final baseWeight = effHp >= 1400
           ? 3.1
-          : u.maxHp >= 700
+          : effHp >= 700
               ? 2.1
               : u.isFlying
                   ? 1.7
                   : u.isSwarmMember
                       ? 0.52
                       : 1.15;
-      score += weight * urgency;
+      // Ưu tiên lính còn nhiều máu; lính sắp chết chỉ tính tối thiểu ~22%
+      final hpScale = 0.22 + 0.78 * hpRatio;
+      score += baseWeight * hpScale * urgency;
     }
     return score;
   }

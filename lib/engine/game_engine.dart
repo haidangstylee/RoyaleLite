@@ -148,21 +148,27 @@ class GameEngine extends ChangeNotifier {
   EmoteKind? _aiPendingReplyEmote;
 
   // Xem trước ý định chọn thẻ của đồng đội AI (2v2) và cả 2 AI (AI vs AI)
+  static const double aiVsAiIntentBase = 1.45;
+  static const double aiVsAiCounterDelay = 1.15;
   int? allyIntentHandIndex;
   double _allyIntentTimer = 0.0;
+  double _allyIntentDuration = 0.95;
   double _allyIntentX = 0.0;
   double _allyIntentY = 0.0;
   int? aiIntentHandIndex;
   double _aiIntentTimer = 0.0;
+  double _aiIntentDuration = aiVsAiIntentBase;
   double _aiIntentX = 0.0;
   double _aiIntentY = 0.0;
 
   double get allyIntentX => _allyIntentX;
   double get allyIntentY => _allyIntentY;
-  double get allyIntentProgress => (1.0 - (_allyIntentTimer / 0.95)).clamp(0.0, 1.0);
+  double get allyIntentProgress =>
+      (1.0 - (_allyIntentTimer / max(0.1, _allyIntentDuration))).clamp(0.0, 1.0);
   double get aiIntentX => _aiIntentX;
   double get aiIntentY => _aiIntentY;
-  double get aiIntentProgress => (1.0 - (_aiIntentTimer / 0.95)).clamp(0.0, 1.0);
+  double get aiIntentProgress =>
+      (1.0 - (_aiIntentTimer / max(0.1, _aiIntentDuration))).clamp(0.0, 1.0);
 
   static String? _lastArenaThemeId;
   late ArenaTheme arenaTheme;
@@ -658,7 +664,7 @@ class GameEngine extends ChangeNotifier {
     }
 
     final deployGap = max(
-      1.10,
+      isAiVsAi ? 1.65 : 1.10,
       card.isSpell ? card.effectiveSpellTravelTime : min(1.50, card.effectiveDeployTime),
     );
     if (isAlly) {
@@ -667,7 +673,7 @@ class GameEngine extends ChangeNotifier {
       _blueTeamDeployCooldown = deployGap;
       _aiTeamDeployCooldown = max(
         _aiTeamDeployCooldown,
-        isAiVsAi ? 0.70 : difficulty.counterDeployDelay,
+        isAiVsAi ? aiVsAiCounterDelay : difficulty.counterDeployDelay,
       );
     } else if (seatIndex == 2) {
       ai2Elixir -= card.elixir;
@@ -678,7 +684,8 @@ class GameEngine extends ChangeNotifier {
       aiTeamHasPlayedCard = true;
       _aiTeamDeployCooldown = deployGap;
       if (isAiVsAi) {
-        _blueTeamDeployCooldown = max(_blueTeamDeployCooldown, 0.70);
+        _blueTeamDeployCooldown =
+            max(_blueTeamDeployCooldown, aiVsAiCounterDelay);
       }
     }
     deck.playCardAt(handIndex);
@@ -1353,7 +1360,8 @@ class GameEngine extends ChangeNotifier {
               aiIntentHandIndex = idx;
               _aiIntentX = x;
               _aiIntentY = y;
-              _aiIntentTimer = 0.95;
+              _aiIntentDuration = 1.25 + _rng.nextDouble() * 0.45;
+              _aiIntentTimer = _aiIntentDuration;
               _emitHudNow();
               return true;
             },
@@ -1405,11 +1413,13 @@ class GameEngine extends ChangeNotifier {
                   !isValidPlacement(Team.player, card, x, y)) {
                 return false;
               }
-              // Giữ thẻ bài nhô lên ~0.95s để người xem biết AI định đánh gì
+              // Giữ thẻ bài nhô lên để người xem biết AI định đánh gì (AI vs AI chờ lâu hơn như người thật)
               allyIntentHandIndex = idx;
               _allyIntentX = x;
               _allyIntentY = y;
-              _allyIntentTimer = 0.95;
+              _allyIntentDuration =
+                  isAiVsAi ? (1.25 + _rng.nextDouble() * 0.45) : 0.95;
+              _allyIntentTimer = _allyIntentDuration;
               _emitHudNow();
               return true;
             },
