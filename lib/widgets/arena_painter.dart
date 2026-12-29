@@ -969,7 +969,7 @@ class ArenaPainter extends CustomPainter {
 
     // Đường lăn phía trước cho The Log hoặc vòng tầm ảnh hưởng cho phép / lính
     if (isLog) {
-      final endY = max(0.8, snapY - 11.2) * sy;
+      final endY = max(0.8, snapY - 8.2) * sy;
       final halfW = card.spellRadius * sx;
       final laneRect = Rect.fromLTRB(
         center.dx - halfW,

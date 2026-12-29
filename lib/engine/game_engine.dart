@@ -926,8 +926,8 @@ class GameEngine extends ChangeNotifier {
           startY: y,
           targetX: x,
           targetY: team == Team.player
-              ? max(0.8, y - 11.2)
-              : min(ArenaConstants.height - 0.8, y + 11.2),
+              ? max(0.8, y - 8.2)
+              : min(ArenaConstants.height - 0.8, y + 8.2),
           speed: 0.0,
           damage: card.damage,
           splashRadius: card.spellRadius,
