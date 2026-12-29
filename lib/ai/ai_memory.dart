@@ -19,7 +19,37 @@ class AiMemory {
   final Map<String, Map<String, double>> charCounterBonus =
       <String, Map<String, double>>{};
   final Map<String, double> duoSynergyBonus = <String, double>{};
+  final Map<String, double> contextBonus = <String, double>{};
+  final Map<String, double> spotBonus = <String, double>{};
   double buildingOffsetBias = 0.0;
+
+  static String contextKey({
+    required String cardId,
+    required bool isDefense,
+    required bool isLatePhase,
+    required bool isLowTowerHp,
+  }) =>
+      '$cardId|${isDefense ? 'def' : 'atk'}|${isLatePhase ? 'late' : 'early'}|${isLowTowerHp ? 'low' : 'ok'}';
+
+  static (int col, int row) spotCell(
+    double x,
+    double y, {
+    required bool isPlayerTeam,
+  }) {
+    final col = x < 6.0 ? 0 : (x < 12.0 ? 1 : 2);
+    final relY = isPlayerTeam
+        ? (y.clamp(12.0, 24.0) - 12.0) / 12.0
+        : (12.0 - y.clamp(0.0, 12.0)) / 12.0;
+    final row = relY < 0.34 ? 0 : (relY < 0.68 ? 1 : 2);
+    return (col, row);
+  }
+
+  static String spotKey({
+    required String roleGroup,
+    required int col,
+    required int row,
+  }) =>
+      '$roleGroup|$col|$row';
 
   static const Set<String> _swarmIds = {
     'skeleton_army',
@@ -153,10 +183,52 @@ class AiMemory {
     return duoSynergyBonus['$partnerCardId|$myCardId'] ?? 0.0;
   }
 
+  void recordContextualTrade({
+    required String cardId,
+    required String roleGroup,
+    required bool isDefense,
+    required bool isLatePhase,
+    required bool isLowTowerHp,
+    required int spotCol,
+    required int spotRow,
+    required double reward,
+    String? againstCardId,
+    String? characterId,
+  }) {
+    recordPlayOutcome(
+      cardId,
+      reward: reward * 0.65,
+      againstCardId: againstCardId,
+      characterId: characterId,
+    );
+    final cKey = contextKey(
+      cardId: cardId,
+      isDefense: isDefense,
+      isLatePhase: isLatePhase,
+      isLowTowerHp: isLowTowerHp,
+    );
+    contextBonus[cKey] = ((contextBonus[cKey] ?? 0.0) + reward).clamp(-14.0, 14.0);
+    if (contextBonus.length > 220) {
+      contextBonus.removeWhere((_, v) => v.abs() < 0.6);
+    }
+
+    final sKey = spotKey(roleGroup: roleGroup, col: spotCol, row: spotRow);
+    spotBonus[sKey] = ((spotBonus[sKey] ?? 0.0) + reward * 0.55).clamp(-8.0, 8.0);
+    if (spotBonus.length > 180) {
+      spotBonus.removeWhere((_, v) => v.abs() < 0.5);
+    }
+  }
+
   double scoreBonusFor(
     String cardId, {
     Iterable<String>? threatCardIds,
     String? characterId,
+    bool? isDefense,
+    bool? isLatePhase,
+    bool? isLowTowerHp,
+    String? roleGroup,
+    int? spotCol,
+    int? spotRow,
   }) {
     var score = cardBonus[cardId] ?? 0.0;
     if (threatCardIds != null) {
@@ -172,6 +244,19 @@ class AiMemory {
       }
       score += bestPair.clamp(-14.0, 14.0);
     }
+    if (isDefense != null && isLatePhase != null && isLowTowerHp != null) {
+      final cKey = contextKey(
+        cardId: cardId,
+        isDefense: isDefense,
+        isLatePhase: isLatePhase,
+        isLowTowerHp: isLowTowerHp,
+      );
+      score += (contextBonus[cKey] ?? 0.0) * 0.65;
+    }
+    if (roleGroup != null && spotCol != null && spotRow != null) {
+      final sKey = spotKey(roleGroup: roleGroup, col: spotCol, row: spotRow);
+      score += (spotBonus[sKey] ?? 0.0) * 0.55;
+    }
     return score;
   }
 
@@ -180,6 +265,24 @@ class AiMemory {
     if (aiWon) {
       buildingOffsetBias *= 0.95;
     }
+    // Độ quên thích nghi (× 0.96 mỗi trận) giúp AI bắt kịp khi bạn đổi bộ bài
+    cardBonus.updateAll((_, v) => v * 0.96);
+    cardBonus.removeWhere((_, v) => v.abs() < 0.25);
+    counterBonus.updateAll((_, v) => v * 0.96);
+    counterBonus.removeWhere((_, v) => v.abs() < 0.25);
+    duoSynergyBonus.updateAll((_, v) => v * 0.96);
+    duoSynergyBonus.removeWhere((_, v) => v.abs() < 0.25);
+    contextBonus.updateAll((_, v) => v * 0.96);
+    contextBonus.removeWhere((_, v) => v.abs() < 0.25);
+    spotBonus.updateAll((_, v) => v * 0.96);
+    spotBonus.removeWhere((_, v) => v.abs() < 0.20);
+    charCounterBonus.forEach((_, bucket) {
+      bucket.updateAll((_, v) => v * 0.96);
+      bucket.removeWhere((_, v) => v.abs() < 0.25);
+      if (bucket.length > 24) {
+        bucket.removeWhere((_, v) => v.abs() < 1.2);
+      }
+    });
     // Giảm nhẹ tần suất cũ nếu dữ liệu đã dày để AI thích nghi nhanh khi bạn đổi bộ bài
     var totalPlays = 0;
     for (final v in enemyCardFreq.values) {
@@ -194,11 +297,6 @@ class AiMemory {
     if (counterBonus.length > 180) {
       counterBonus.removeWhere((_, v) => v.abs() < 1.0);
     }
-    charCounterBonus.forEach((_, bucket) {
-      if (bucket.length > 24) {
-        bucket.removeWhere((_, v) => v.abs() < 1.2);
-      }
-    });
   }
 
   String toJsonString() => jsonEncode({
@@ -209,6 +307,8 @@ class AiMemory {
         'counter': counterBonus,
         'cCounter': charCounterBonus,
         'duo': duoSynergyBonus,
+        'ctx': contextBonus,
+        'spot': spotBonus,
         'bBias': buildingOffsetBias,
       });
 
@@ -270,6 +370,20 @@ class AiMemory {
           if (v is num) duoSynergyBonus[k] = v.toDouble().clamp(-12.0, 14.0);
         });
       }
+      contextBonus.clear();
+      final ctx = decoded['ctx'];
+      if (ctx is Map<String, dynamic>) {
+        ctx.forEach((k, v) {
+          if (v is num) contextBonus[k] = v.toDouble().clamp(-14.0, 14.0);
+        });
+      }
+      spotBonus.clear();
+      final spot = decoded['spot'];
+      if (spot is Map<String, dynamic>) {
+        spot.forEach((k, v) {
+          if (v is num) spotBonus[k] = v.toDouble().clamp(-8.0, 8.0);
+        });
+      }
     } catch (_) {}
   }
 
@@ -282,6 +396,8 @@ class AiMemory {
     counterBonus.clear();
     charCounterBonus.clear();
     duoSynergyBonus.clear();
+    contextBonus.clear();
+    spotBonus.clear();
     buildingOffsetBias = 0.0;
   }
 }

@@ -575,12 +575,16 @@ class AiController {
           continue;
         }
 
+        final ownLowHp = _hasLowTowerHp(engine);
         var score = isTurtleStyle ? 76.0 : 60.0;
         if (character.signatureCards.contains(card.id)) score += 9.0;
         score += AiMemory.instance.scoreBonusFor(
           card.id,
           threatCardIds: threatCardIds,
           characterId: character.id,
+          isDefense: true,
+          isLatePhase: isLatePhase,
+          isLowTowerHp: ownLowHp,
         );
         score += ProTactics.cardScoreDelta(
           engine: engine,
@@ -720,12 +724,25 @@ class AiController {
             card,
           );
           if (bldPt != null) {
+            final bSpot = AiMemory.spotCell(
+              bldPt.$1,
+              bldPt.$2,
+              isPlayerTeam: _isPlayerTeam,
+            );
+            final bSpotBonus =
+                (AiMemory.instance.spotBonus[AiMemory.spotKey(
+                          roleGroup: 'building',
+                          col: bSpot.$1,
+                          row: bSpot.$2,
+                        )] ??
+                        0.0) *
+                    0.55;
             options.add(_PlayOption(
               handIndex: i,
               card: card,
               x: bldPt.$1,
               y: bldPt.$2,
-              score: score + _rng.nextDouble() * jitter,
+              score: score + bSpotBonus + _rng.nextDouble() * jitter,
             ));
           }
           continue;
@@ -783,12 +800,25 @@ class AiController {
           card,
           skill: skill,
         );
+        final dSpot = AiMemory.spotCell(
+          defPoint.$1,
+          defPoint.$2,
+          isPlayerTeam: _isPlayerTeam,
+        );
+        final dSpotBonus =
+            (AiMemory.instance.spotBonus[AiMemory.spotKey(
+                      roleGroup: _roleGroupFor(card),
+                      col: dSpot.$1,
+                      row: dSpot.$2,
+                    )] ??
+                    0.0) *
+                0.55;
         options.add(_PlayOption(
           handIndex: i,
           card: card,
           x: defPoint.$1,
           y: defPoint.$2,
-          score: score + _rng.nextDouble() * jitter,
+          score: score + dSpotBonus + _rng.nextDouble() * jitter,
         ));
       }
     }
@@ -909,11 +939,23 @@ class AiController {
           engine,
           _pickPushPoint(chosenLane, card, engine: engine),
         );
+        final pushSpot = AiMemory.spotCell(
+          pushPoint.$1,
+          pushPoint.$2,
+          isPlayerTeam: _isPlayerTeam,
+        );
+        final ownLowHpOff = _hasLowTowerHp(engine);
         var score = 50.0 + _rng.nextDouble() * jitter;
         if (character.signatureCards.contains(card.id)) score += 16.0;
         score += AiMemory.instance.scoreBonusFor(
               card.id,
               characterId: character.id,
+              isDefense: false,
+              isLatePhase: isLatePhase,
+              isLowTowerHp: ownLowHpOff,
+              roleGroup: _roleGroupFor(card),
+              spotCol: pushSpot.$1,
+              spotRow: pushSpot.$2,
             ) *
             0.7;
         score += ProTactics.cardScoreDelta(
@@ -1062,40 +1104,20 @@ class AiController {
     options.sort((a, b) => b.score.compareTo(a.score));
 
     var chosen = options.first;
-    if (aggressiveness < 0.9 &&
-        options.length >= 2 &&
-        (options[0].score - options[1].score) <= 6.0 &&
-        _rng.nextDouble() < 0.22) {
-      chosen = options[1];
-    }
-
-    var dropX = chosen.x;
-    var dropY = chosen.y;
-    // AI vs AI: tỉ lệ ~1.5% thả nhầm nhẹ (chọn nhầm lá phụ hoặc lệch vị trí 1.8–3.0 ô) giống người thật
-    if (engine.isAiVsAi && _rng.nextDouble() < 0.015) {
-      if (options.length >= 2 && _rng.nextBool()) {
-        final pickIdx = (options.length >= 3 && _rng.nextBool()) ? 2 : 1;
-        chosen = options[pickIdx];
-        dropX = chosen.x;
-        dropY = chosen.y;
-      } else {
-        final dx = (_rng.nextBool() ? 1.0 : -1.0) *
-            (1.8 + _rng.nextDouble() * 1.2);
-        final dy = (_rng.nextBool() ? 1.0 : -1.0) *
-            (1.4 + _rng.nextDouble() * 1.1);
-        final tx = (dropX + dx).clamp(0.8, ArenaConstants.width - 0.8);
-        final ty = (dropY + dy).clamp(0.8, ArenaConstants.height - 0.8);
-        if (engine.isValidPlacement(team, chosen.card, tx, ty)) {
-          dropX = tx;
-          dropY = ty;
-        }
+    // Thử nghiệm có kiểm soát (~5%) khi 2 phương án tốt nhất sát điểm nhau để tiếp tục học nước mới
+    if (options.length >= 2) {
+      final gap = options[0].score - options[1].score;
+      if (aggressiveness < 0.9 && gap <= 6.0 && _rng.nextDouble() < 0.22) {
+        chosen = options[1];
+      } else if (gap <= 4.0 && _rng.nextDouble() < 0.05) {
+        chosen = options[1];
       }
     }
 
     if (!chosen.card.isSpell) {
-      _lastPushLane = ArenaConstants.laneOfX(dropX);
+      _lastPushLane = ArenaConstants.laneOfX(chosen.x);
     }
-    return playCard(chosen.handIndex, dropX, dropY);
+    return playCard(chosen.handIndex, chosen.x, chosen.y);
   }
 
   _PlayOption? _findSpellFinisher(
@@ -1296,6 +1318,14 @@ class AiController {
         criticalDanger: true,
       );
     }
+    // Khi trụ còn dưới 20% máu: tuyệt đối không để trụ tự xử lý bất kỳ mối nguy nào
+    if (myTower.hpRatio < 0.20 && enemies.isNotEmpty) {
+      return const _TowerDefenseEval(
+        expectedTowerDamage: 999.0,
+        towerHandlesCleanly: false,
+        criticalDanger: true,
+      );
+    }
 
     final towerDisabled = myTower.isFrozen || myTower.stunTimer > 0.0;
     final shotInterval =
@@ -1441,6 +1471,23 @@ class AiController {
       score += baseWeight * hpScale * urgency;
     }
     return score;
+  }
+
+  String _roleGroupFor(CardModel card) {
+    if (card.isSpell) return 'spell';
+    if (card.isBuilding) return 'building';
+    if (card.category == CardCategory.tank) return 'tank';
+    if (card.isSwarm) return 'swarm';
+    return 'ranged';
+  }
+
+  bool _hasLowTowerHp(GameEngine engine) {
+    final leftId = _isPlayerTeam ? 'p_left' : 'ai_left';
+    final rightId = _isPlayerTeam ? 'p_right' : 'ai_right';
+    final left = engine.findTowerById(leftId);
+    final right = engine.findTowerById(rightId);
+    return (left != null && !left.isDestroyed && left.hpRatio < 0.45) ||
+        (right != null && !right.isDestroyed && right.hpRatio < 0.45);
   }
 
   int _countSwarmMembers(List<UnitModel> enemies) {

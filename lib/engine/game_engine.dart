@@ -26,6 +26,45 @@ import 'storage_service.dart';
 
 enum HapticKind { dropCard, towerDown, spellHit, phaseAlert }
 
+class _PendingTrade {
+  final Team team;
+  final String characterId;
+  final String cardId;
+  final String roleGroup;
+  final int elixirCost;
+  final String? againstCardId;
+  final bool isDefense;
+  final bool isLatePhase;
+  final bool isLowTowerHp;
+  final int spotCol;
+  final int spotRow;
+  final double focusX;
+  final double focusY;
+  final double startEnemyBoardValue;
+  final double startOwnTowerHp;
+  final double startEnemyTowerHp;
+  double elapsed = 0.0;
+
+  _PendingTrade({
+    required this.team,
+    required this.characterId,
+    required this.cardId,
+    required this.roleGroup,
+    required this.elixirCost,
+    required this.againstCardId,
+    required this.isDefense,
+    required this.isLatePhase,
+    required this.isLowTowerHp,
+    required this.spotCol,
+    required this.spotRow,
+    required this.focusX,
+    required this.focusY,
+    required this.startEnemyBoardValue,
+    required this.startOwnTowerHp,
+    required this.startEnemyTowerHp,
+  });
+}
+
 class GameEngine extends ChangeNotifier {
   static const int _maxFloatingTexts = 44;
   static const int _maxEffects = 130;
@@ -92,6 +131,7 @@ class GameEngine extends ChangeNotifier {
   final List<VfxParticle> particles = [];
   final List<FloatingTextModel> floatingTexts = [];
   final List<TowerModel> _pendingChainTowers = [];
+  final List<_PendingTrade> _pendingTrades = [];
   final List<double> _pendingChainDelays = [];
   final List<(String, String)> _blueDuoPairs = <(String, String)>[];
   final List<(String, String)> _redDuoPairs = <(String, String)>[];
@@ -331,6 +371,7 @@ class GameEngine extends ChangeNotifier {
     particles.clear();
     floatingTexts.clear();
     _pendingChainTowers.clear();
+    _pendingTrades.clear();
     _pendingChainDelays.clear();
     _blueDuoPairs.clear();
     _redDuoPairs.clear();
@@ -751,6 +792,65 @@ class GameEngine extends ChangeNotifier {
       );
     }
     _executeCard(team, card, clampedX, clampedY);
+
+    // Cấp 1 AI Learning: chụp trạng thái để chấm điểm trao đổi Elixir thực tế sau 4.0s
+    if (_pendingTrades.length < 24) {
+      final enemyTeam = team == Team.player ? Team.ai : Team.player;
+      final isPlayerSide = team == Team.player;
+      final lane = ArenaConstants.laneOfX(clampedX);
+      final enemyVal = _boardValueAround(enemyTeam, clampedX, clampedY, radius: 6.5);
+      final isDef = enemyVal >= 0.65 &&
+          (isPlayerSide ? clampedY >= 11.5 : clampedY <= 12.5);
+      final spot = AiMemory.spotCell(clampedX, clampedY, isPlayerTeam: isPlayerSide);
+      final role = card.isSpell
+          ? 'spell'
+          : card.isBuilding
+              ? 'building'
+              : card.category == CardCategory.tank
+                  ? 'tank'
+                  : card.isSwarm
+                      ? 'swarm'
+                      : 'ranged';
+      final isLowHp = towers.any((t) =>
+          t.team == team &&
+          t.type == TowerType.princess &&
+          !t.isDestroyed &&
+          t.hpRatio < 0.45);
+      String? nearestEnemyCardId;
+      var bestDist = double.infinity;
+      for (final u in units) {
+        if (u.team != enemyTeam || u.isDead) continue;
+        if (ArenaConstants.laneOfX(u.x) != lane) continue;
+        final d = u.distanceTo(clampedX, clampedY);
+        if (d < bestDist) {
+          bestDist = d;
+          nearestEnemyCardId = u.cardId;
+        }
+      }
+      final charId = isAlly
+          ? (allyCharacter?.id ?? aiCharacter.id)
+          : (seatIndex == 2 ? (ai2Character?.id ?? aiCharacter.id) : aiCharacter.id);
+      _pendingTrades.add(_PendingTrade(
+        team: team,
+        characterId: charId,
+        cardId: card.id,
+        roleGroup: role,
+        elixirCost: card.elixir,
+        againstCardId: nearestEnemyCardId,
+        isDefense: isDef,
+        isLatePhase: isDoubleElixir ||
+            phase == MatchPhase.overtime ||
+            matchTime >= 120.0,
+        isLowTowerHp: isLowHp,
+        spotCol: spot.$1,
+        spotRow: spot.$2,
+        focusX: clampedX,
+        focusY: clampedY,
+        startEnemyBoardValue: enemyVal,
+        startOwnTowerHp: _totalTowerHp(team),
+        startEnemyTowerHp: _totalTowerHp(enemyTeam),
+      ));
+    }
 
     if (isAlly && allyCharacter != null && !isAiVsAi) {
       _addFloatingText(FloatingTextModel(
@@ -1427,6 +1527,7 @@ class GameEngine extends ChangeNotifier {
         }
       }
       _updateActiveZones(dt);
+      _updatePendingTrades(dt);
       _updateTowers(dt);
       _updateUnits(dt);
       _applyUnitSeparation(dt);
@@ -4625,6 +4726,72 @@ class GameEngine extends ChangeNotifier {
     }
   }
 
+  double _totalTowerHp(Team team) {
+    var total = 0.0;
+    for (final t in towers) {
+      if (t.team == team && !t.isDestroyed) total += t.hp;
+    }
+    return total;
+  }
+
+  double _boardValueAround(
+    Team targetTeam,
+    double x,
+    double y, {
+    double radius = 6.5,
+  }) {
+    var total = 0.0;
+    for (final u in units) {
+      if (u.team != targetTeam || u.isDead) continue;
+      if (u.distanceTo(x, y) > radius + u.radius) continue;
+      final effHp = max(0.0, u.hp + u.shieldHp);
+      total += (effHp / 360.0).clamp(0.0, 5.5);
+    }
+    return total;
+  }
+
+  void _updatePendingTrades(double dt) {
+    for (var i = _pendingTrades.length - 1; i >= 0; i--) {
+      final tr = _pendingTrades[i];
+      tr.elapsed += dt;
+      if (tr.elapsed < 4.0) continue;
+      _pendingTrades.removeAt(i);
+      final enemyTeam = tr.team == Team.player ? Team.ai : Team.player;
+      final endEnemyVal =
+          _boardValueAround(enemyTeam, tr.focusX, tr.focusY, radius: 6.5);
+      final enemyHpDelta = max(0.0, tr.startEnemyBoardValue - endEnemyVal);
+      final enemyTowerDmg =
+          max(0.0, tr.startEnemyTowerHp - _totalTowerHp(enemyTeam));
+      final ownTowerDmg = max(0.0, tr.startOwnTowerHp - _totalTowerHp(tr.team));
+      // Bỏ qua các nước đặt tank/bài chậm cuối nhà chưa kịp giao tranh để không phạt oan
+      if (!tr.isDefense &&
+          tr.startEnemyBoardValue <= 0.1 &&
+          enemyTowerDmg < 30.0 &&
+          ownTowerDmg < 30.0) {
+        continue;
+      }
+      final rawTrade = (enemyHpDelta * 0.85) +
+          (enemyTowerDmg / 180.0) -
+          (tr.elixirCost * 0.60) -
+          (ownTowerDmg / 150.0);
+      final reward = (rawTrade * 0.48).clamp(-2.8, 3.2);
+      if (reward.abs() >= 0.08) {
+        AiMemory.instance.recordContextualTrade(
+          cardId: tr.cardId,
+          roleGroup: tr.roleGroup,
+          isDefense: tr.isDefense,
+          isLatePhase: tr.isLatePhase,
+          isLowTowerHp: tr.isLowTowerHp,
+          spotCol: tr.spotCol,
+          spotRow: tr.spotRow,
+          reward: reward,
+          againstCardId: tr.againstCardId,
+          characterId: tr.characterId,
+        );
+      }
+    }
+  }
+
   void _updateFloatingTexts(double dt) {
     for (final f in floatingTexts) {
       f.elapsed += dt;
@@ -4658,6 +4825,7 @@ class GameEngine extends ChangeNotifier {
     }
     AiMemory.instance.finishMatch(aiWon: matchResult == MatchResult.aiWin);
     StorageService.instance.saveAiMemory(AiMemory.instance.toJsonString());
+    _pendingTrades.clear();
     selectedHandIndex = null;
     previewX = null;
     previewY = null;
