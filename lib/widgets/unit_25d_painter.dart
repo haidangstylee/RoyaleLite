@@ -102,7 +102,7 @@ class Unit25dPainter {
             ? sin(matchTime * 6.5 + u.uid) * 3.0
             : stride.abs() * 2.0);
     final riverLift = u.riverJumpTimer > 0.0
-        ? sin((u.riverJumpTimer / 0.55) * pi) * unitScale * 0.92
+        ? sin((u.riverJumpTimer / 0.62) * pi) * unitScale * 1.28
         : 0.0;
     final leapLift = (u.isLeaping && !u.isDashLeap)
         ? sin(u.leapProgress * pi) * unitScale * (u.isSwarmMember ? 1.55 : 2.35)
@@ -152,6 +152,22 @@ class Unit25dPainter {
       );
     }
 
+    if (u.maxHp >= 1500 && u.hpRatio < 0.25 && !hit && !u.isDeploying) {
+      // Bonus E: viền cảnh báo đỏ nhấp nháy nhẹ dưới chân Tank sắp gục
+      final warn = 0.45 + 0.55 * sin(matchTime * 10.0 + u.uid);
+      _stroke
+        ..color = const Color(0xFFEF4444).withAlpha((warn * 145).round())
+        ..strokeWidth = 2.0;
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(cx, groundCy + s * 0.14),
+          width: s * 1.72,
+          height: s * 0.68,
+        ),
+        _stroke,
+      );
+    }
+
     if (u.isSlowed && !u.isFrozen) {
       _drawSlowedMist(canvas, cx, groundCy + s * 0.12, s, matchTime, u.uid);
     }
@@ -180,9 +196,20 @@ class Unit25dPainter {
             swing * 0.05 -
             windupSquash * 0.20 +
             (u.riverJumpTimer > 0.0 || u.isLeaping ? 0.09 : 0.0));
-    final lean = u.isCharged
-        ? 0.14
-        : (swing > 0.0 ? swing * 0.12 : (moving ? sin(u.walkPhase) * 0.045 : 0.0));
+    final isGunner = u.unitCode == 'musketeer' ||
+        u.unitCode == 'hunter' ||
+        u.unitCode == 'firecracker' ||
+        u.unitCode == 'royal_giant';
+    final riverPitch = u.riverJumpTimer > 0.0
+        ? -cos((1.0 - (u.riverJumpTimer / 0.62).clamp(0.0, 1.0)) * pi) * 0.42
+        : 0.0;
+    final lean = u.riverJumpTimer > 0.0
+        ? riverPitch
+        : u.isCharged
+            ? 0.14
+            : isGunner && swing > 0.0
+                ? -swing * 0.16
+                : (swing > 0.0 ? swing * 0.12 : (moving ? sin(u.walkPhase) * 0.045 : 0.0));
 
     // Hào quang lửa cuồng nộ phía sau vai
     if (u.isRaged) {
@@ -247,6 +274,34 @@ class Unit25dPainter {
     // Sao vàng xoay trên đầu khi bị choáng (Zap)
     if (u.isStunned) {
       _drawStunStars(canvas, cx, footY - headHeight * deployScale - 5.5, s, matchTime);
+    }
+
+    // Cháy đen khét & tia sét li ti mờ dần sau khi trúng bình Sét (Zap) / Electro Giant
+    if (u.isScorched) {
+      _drawScorchedOverlay(
+        canvas,
+        cx,
+        footY - headHeight * deployScale * 0.48,
+        s,
+        headHeight * deployScale,
+        (u.scorchTimer / 1.65).clamp(0.0, 1.0),
+        matchTime,
+        u.uid,
+      );
+    }
+
+    // Ngọn lửa cháy bập bùng trên địch sau khi trúng Fireball
+    if (u.isBurning) {
+      _drawBurningFlames(
+        canvas,
+        cx,
+        footY - headHeight * deployScale * 0.46,
+        s,
+        headHeight * deployScale,
+        (u.burnTimer / 1.80).clamp(0.0, 1.0),
+        matchTime,
+        u.uid,
+      );
     }
 
     return topOffset;
@@ -846,12 +901,13 @@ class Unit25dPainter {
       _c(const Color(0xFFEAB308), hit),
     );
     _drawEyes(canvas, s * 0.08, -s * 1.56, s);
-    // Đại bác công thành khổng lồ vác tay (giật lùi khi bắn)
-    final recoil = swing * s * 0.22;
+    // Đại bác công thành khổng lồ vác tay (tay sau & nòng giật lùi rõ khi bắn)
+    final recoil = swing * s * 0.36;
+    _outlinedCircle(canvas, Offset(s * 0.10 - recoil * 0.85, -s * 0.84), s * 0.22, _c(_skin, hit), strokeW: 1.0);
     _outlinedRRect(
       canvas,
       RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset(s * 0.62 - recoil, -s * 0.88), width: s * 0.96, height: s * 0.38),
+        Rect.fromCenter(center: Offset(s * 0.62 - recoil, -s * 0.88), width: s * 0.98, height: s * 0.38),
         Radius.circular(s * 0.14),
       ),
       _c(const Color(0xFF1E293B), hit),
@@ -864,6 +920,12 @@ class Unit25dPainter {
       ),
       _c(_gold, hit),
     );
+    if (swing > 0.10) {
+      _fill.color = const Color(0xFFE2E8F0).withAlpha(165);
+      canvas.drawCircle(Offset(s * 1.18 - recoil * 0.5, -s * 0.88), s * 0.26, _fill);
+      _fill.color = const Color(0xFFFDE047);
+      canvas.drawCircle(Offset(s * 1.16 - recoil * 0.3, -s * 0.88), s * 0.18, _fill);
+    }
     return s * 2.02;
   }
 
@@ -1282,26 +1344,42 @@ class Unit25dPainter {
       ),
       _c(const Color(0xFF10B981), hit),
     );
-    // Cung gỗ kéo căng phía trước
+    // Giương cung lên bắn: thân cung uốn cong, dây kéo hình chữ V, tay sau kéo & mũi tên giương chéo
+    final pull = swing * s * 0.34;
+    final bowTilt = -0.14 - swing * 0.22;
+    canvas.save();
+    canvas.translate(s * 0.36, -s * 0.84);
+    canvas.rotate(bowTilt);
+    // Dây cung chữ V bị kéo căng ngược về sau
+    _stroke
+      ..color = Colors.white.withAlpha(235)
+      ..strokeWidth = 1.2;
+    canvas.drawLine(Offset(s * 0.06, -s * 0.44), Offset(-s * 0.04 - pull, 0), _stroke);
+    canvas.drawLine(Offset(s * 0.06, s * 0.44), Offset(-s * 0.04 - pull, 0), _stroke);
+    // Thân cung gỗ uốn cong theo lực kéo
     _stroke
       ..color = _c(_woodLight, hit)
-      ..strokeWidth = max(1.8, s * 0.12)
+      ..strokeWidth = max(2.0, s * 0.13)
       ..strokeCap = StrokeCap.round;
     canvas.drawArc(
-      Rect.fromCenter(center: Offset(s * 0.42 - swing * s * 0.1, -s * 0.78), width: s * 0.44, height: s * 0.88),
-      -pi * 0.45,
-      pi * 0.90,
+      Rect.fromCenter(center: Offset(0, 0), width: s * (0.44 + swing * 0.16), height: s * 0.90),
+      -pi * 0.46,
+      pi * 0.92,
       false,
       _stroke,
     );
+    // Mũi tên thép đầu lông hồng khi đang giương cung
     _stroke
-      ..color = Colors.white
-      ..strokeWidth = 1.0;
-    canvas.drawLine(
-      Offset(s * 0.42 - swing * s * 0.22, -s * 0.78),
-      Offset(s * 0.84, -s * 0.78),
-      _stroke,
-    );
+      ..color = _c(_wood, hit)
+      ..strokeWidth = max(1.4, s * 0.07);
+    canvas.drawLine(Offset(-s * 0.04 - pull, 0), Offset(s * 0.62 - pull * 0.35, 0), _stroke);
+    _fill.color = _c(const Color(0xFFEC4899), hit);
+    canvas.drawCircle(Offset(-s * 0.04 - pull, 0), s * 0.07, _fill);
+    _fill.color = _c(_steel, hit);
+    canvas.drawCircle(Offset(s * 0.66 - pull * 0.35, 0), s * 0.07, _fill);
+    // Bàn tay sau kéo dây cung
+    _outlinedCircle(canvas, Offset(-s * 0.08 - pull, 0), s * 0.12, _c(_skin, hit), strokeW: 0.9);
+    canvas.restore();
     // Đầu + tóc hồng rực nổi bật
     _outlinedCircle(canvas, Offset(0, -s * 1.32), s * 0.36, _c(_skin, hit));
     final hair = Path()
@@ -1327,15 +1405,22 @@ class Unit25dPainter {
       ),
       _c(const Color(0xFF7E22CE), hit),
     );
-    // Súng hỏa mai đồng giật lùi khi bắn
-    final recoil = swing * s * 0.18;
+    // Súng hỏa mai đồng & tay sau giật lùi rõ khi bắn
+    final recoil = swing * s * 0.36;
+    _outlinedCircle(canvas, Offset(-s * 0.02 - recoil * 0.9, -s * 0.74), s * 0.16, _c(_skin, hit), strokeW: 0.9);
     _stroke
       ..color = _c(_wood, hit)
-      ..strokeWidth = max(2.2, s * 0.14)
+      ..strokeWidth = max(2.4, s * 0.15)
       ..strokeCap = StrokeCap.round;
-    canvas.drawLine(Offset(0 - recoil, -s * 0.76), Offset(s * 0.92 - recoil, -s * 0.78), _stroke);
+    canvas.drawLine(Offset(-recoil, -s * 0.76), Offset(s * 0.92 - recoil, -s * 0.78), _stroke);
     _fill.color = _c(_gold, hit);
-    canvas.drawCircle(Offset(s * 0.94 - recoil, -s * 0.78), s * 0.11, _fill);
+    canvas.drawCircle(Offset(s * 0.94 - recoil, -s * 0.78), s * 0.12, _fill);
+    if (swing > 0.12) {
+      _fill.color = const Color(0xFFE2E8F0).withAlpha(165);
+      canvas.drawCircle(Offset(s * 1.06 - recoil * 0.5, -s * 0.78), s * 0.20, _fill);
+      _fill.color = const Color(0xFFFDE047);
+      canvas.drawCircle(Offset(s * 1.04 - recoil * 0.3, -s * 0.78), s * 0.14, _fill);
+    }
     // Đầu + mũ ba góc tím có lông vũ trắng
     _outlinedCircle(canvas, Offset(0, -s * 1.34), s * 0.34, _c(_skin, hit));
     _outlinedOval(
@@ -2382,7 +2467,9 @@ class Unit25dPainter {
   double _drawFirecracker(Canvas canvas, double s, double stride, double swing, bool hit) {
     _drawLegs(canvas, s, stride * 1.2, const Color(0xFF881337), spread: 0.20, legW: 0.20, legH: 0.36, hit: hit);
     _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.72), width: s * 0.70, height: s * 0.62), Radius.circular(s * 0.20)), _c(const Color(0xFFE11D48), hit));
-    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(s * 0.52 - swing * s * 0.16, -s * 0.76), width: s * 0.84, height: s * 0.28), Radius.circular(s * 0.10)), _c(_gold, hit));
+    final recoil = swing * s * 0.40;
+    _outlinedCircle(canvas, Offset(s * 0.04 - recoil * 0.85, -s * 0.74), s * 0.16, _c(_skin, hit), strokeW: 0.9);
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(s * 0.52 - recoil, -s * 0.76), width: s * 0.84, height: s * 0.28), Radius.circular(s * 0.10)), _c(_gold, hit));
     if (swing > 0.08) {
       // Khói giật lùi & tia pháo hoa đa sắc khi Firecracker bắn
       _fill.color = const Color(0xFFE2E8F0).withAlpha(165);
@@ -2405,13 +2492,17 @@ class Unit25dPainter {
     _drawLegs(canvas, s, stride, const Color(0xFF451A03), spread: 0.22, legW: 0.22, legH: 0.38, hit: hit);
     _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.74), width: s * 0.84, height: s * 0.68), Radius.circular(s * 0.22)), _c(_leather, hit));
     _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.98), width: s * 0.88, height: s * 0.18), Radius.circular(s * 0.08)), _c(const Color(0xFFFEF3C7), hit), strokeW: 1.0);
-    // Súng shotgun 2 nòng + lóe lửa đầu nòng khi bắn
-    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(s * 0.50 - swing * s * 0.18, -s * 0.76), width: s * 0.92, height: s * 0.28), Radius.circular(s * 0.08)), _c(_steelDark, hit));
+    // Súng shotgun 2 nòng & tay sau giật lùi rõ khi bắn
+    final recoil = swing * s * 0.38;
+    _outlinedCircle(canvas, Offset(-s * 0.02 - recoil * 0.85, -s * 0.74), s * 0.17, _c(_skin, hit), strokeW: 0.9);
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(s * 0.50 - recoil, -s * 0.76), width: s * 0.92, height: s * 0.28), Radius.circular(s * 0.08)), _c(_steelDark, hit));
     _fill.color = _c(_wood, hit);
-    canvas.drawRect(Rect.fromCenter(center: Offset(s * 0.24 - swing * s * 0.18, -s * 0.72), width: s * 0.36, height: s * 0.16), _fill);
+    canvas.drawRect(Rect.fromCenter(center: Offset(s * 0.24 - recoil, -s * 0.72), width: s * 0.36, height: s * 0.16), _fill);
     if (swing > 0.10) {
+      _fill.color = const Color(0xFFE2E8F0).withAlpha(155);
+      canvas.drawCircle(Offset(s * 1.02 - recoil * 0.5, -s * 0.76), s * 0.22, _fill);
       _fill.color = const Color(0xFFFDE047);
-      canvas.drawCircle(Offset(s * 1.00, -s * 0.76), s * 0.20, _fill);
+      canvas.drawCircle(Offset(s * 1.00 - recoil * 0.3, -s * 0.76), s * 0.18, _fill);
     }
     _outlinedCircle(canvas, Offset(0, -s * 1.36), s * 0.36, _c(_skin, hit));
     _outlinedOval(canvas, Rect.fromCenter(center: Offset(s * 0.06, -s * 1.20), width: s * 0.58, height: s * 0.26), _c(const Color(0xFF451A03), hit));
@@ -2524,17 +2615,94 @@ class Unit25dPainter {
     double matchTime,
     int uid,
   ) {
-    _fill.color = const Color(0xFF7DD3FC).withAlpha(115);
+    _fill.color = const Color(0xFF7DD3FC).withAlpha(125);
     for (var i = 0; i < 3; i++) {
       final a = matchTime * 2.6 + uid + i * (2 * pi / 3);
       canvas.drawOval(
         Rect.fromCenter(
-          center: Offset(cx + cos(a) * s * 0.52, footY + sin(a) * s * 0.14),
-          width: s * 0.42,
-          height: s * 0.18,
+          center: Offset(cx + cos(a) * s * 0.54, footY + sin(a) * s * 0.14),
+          width: s * 0.44,
+          height: s * 0.20,
         ),
         _fill,
       );
+    }
+    // 2 tinh thể băng xanh xoay ngang thân để nhận rõ đang bị chậm chạy & đánh
+    for (var i = 0; i < 2; i++) {
+      final a = matchTime * 3.2 + uid + i * pi;
+      final ox = cx + cos(a) * s * 0.62;
+      final oy = footY - s * 0.85 + sin(a) * s * 0.18;
+      canvas.save();
+      canvas.translate(ox, oy);
+      canvas.rotate(pi / 4);
+      _fill.color = const Color(0xFFBAE6FD).withAlpha(220);
+      canvas.drawRect(
+        Rect.fromCenter(center: Offset.zero, width: s * 0.20, height: s * 0.20),
+        _fill,
+      );
+      canvas.restore();
+    }
+  }
+
+  void _drawScorchedOverlay(
+    Canvas canvas,
+    double cx,
+    double midY,
+    double s,
+    double h,
+    double fade,
+    double matchTime,
+    int uid,
+  ) {
+    // Ám đen cháy xém mờ dần sau khi trúng bình Sét (Zap) / Electro Giant
+    _fill.color = const Color(0xFF09090B).withAlpha((fade * 155).round());
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(cx, midY), width: s * 1.18, height: h * 0.92),
+      _fill,
+    );
+    _fill.color = const Color(0xFF1F2937).withAlpha((fade * 120).round());
+    canvas.drawCircle(
+      Offset(cx - s * 0.22, midY - h * 0.16),
+      s * 0.30,
+      _fill,
+    );
+    if (fade > 0.25 && sin(matchTime * 28.0 + uid) > 0.2) {
+      _stroke
+        ..color = const Color(0xFFFDE047).withAlpha((fade * 225).round())
+        ..strokeWidth = 1.6
+        ..strokeCap = StrokeCap.round;
+      final sx = cx + sin(matchTime * 19.0 + uid) * s * 0.35;
+      final sy = midY - h * 0.22;
+      canvas.drawLine(Offset(sx - 3, sy - 4), Offset(sx + 2, sy), _stroke);
+      canvas.drawLine(Offset(sx + 2, sy), Offset(sx - 2, sy + 5), _stroke);
+    }
+  }
+
+  void _drawBurningFlames(
+    Canvas canvas,
+    double cx,
+    double midY,
+    double s,
+    double h,
+    double fade,
+    double matchTime,
+    int uid,
+  ) {
+    // 3 lưỡi lửa cam-vàng bập bùng quanh thân khi dính Fireball
+    for (var i = -1; i <= 1; i++) {
+      final flick = sin(matchTime * 18.0 + uid + i * 2.1);
+      final fx = cx + i * s * 0.34 + flick * 1.5;
+      final fy = midY + (i == 0 ? -h * 0.14 : h * 0.08);
+      final fh = s * (0.48 + 0.18 * flick.abs()) * (0.55 + 0.45 * fade);
+      final flame = Path()
+        ..moveTo(fx - s * 0.18, fy + fh * 0.35)
+        ..quadraticBezierTo(fx - s * 0.22, fy - fh * 0.15, fx, fy - fh * 0.72)
+        ..quadraticBezierTo(fx + s * 0.22, fy - fh * 0.15, fx + s * 0.18, fy + fh * 0.35)
+        ..close();
+      _fill.color = const Color(0xFFF97316).withAlpha((fade * 215).round());
+      canvas.drawPath(flame, _fill);
+      _fill.color = const Color(0xFFFEF08A).withAlpha((fade * 225).round());
+      canvas.drawCircle(Offset(fx, fy + fh * 0.08), s * 0.11 * (0.55 + 0.45 * fade), _fill);
     }
   }
 

@@ -74,6 +74,9 @@ class UnitModel {
   double stunTimer;
   double freezeTimer;
   double slowTimer;
+  double scorchTimer;
+  double burnTimer;
+  double burnTickTimer;
   double rageTimer;
   double hitFlashTimer;
   double attackAnimTimer;
@@ -177,6 +180,9 @@ class UnitModel {
         stunTimer = 0.0,
         freezeTimer = 0.0,
         slowTimer = 0.0,
+        scorchTimer = 0.0,
+        burnTimer = 0.0,
+        burnTickTimer = 0.0,
         rageTimer = 0.0,
         hitFlashTimer = 0.0,
         attackAnimTimer = 0.0,
@@ -230,6 +236,8 @@ class UnitModel {
   bool get isStunned => stunTimer > 0.0;
   bool get isFrozen => freezeTimer > 0.0;
   bool get isSlowed => slowTimer > 0.0;
+  bool get isScorched => scorchTimer > 0.0;
+  bool get isBurning => burnTimer > 0.0;
   bool get isRaged => rageTimer > 0.0;
   bool get hasShield => shieldHp > 0.0;
   bool get isSwarmMember => maxHp <= 130.0;
@@ -316,6 +324,20 @@ class UnitModel {
     }
   }
 
+  void applyScorch(double duration) {
+    if (isDead) return;
+    if (duration > scorchTimer) {
+      scorchTimer = duration;
+    }
+  }
+
+  void applyBurn(double duration) {
+    if (isDead) return;
+    if (duration > burnTimer) {
+      burnTimer = duration;
+    }
+  }
+
   void applyRage(double duration) {
     if (isDead) return;
     if (duration > rageTimer) {
@@ -323,13 +345,20 @@ class UnitModel {
     }
   }
 
-  void applyKnockback(double fromX, double fromY, double strength) {
+  void applyKnockback(
+    double fromX,
+    double fromY,
+    double strength, {
+    bool forceHeavy = false,
+  }) {
     if (isDead || isBuilding || strength <= 0.0) return;
-    final resist = maxHp >= 1800
-        ? 0.22
-        : maxHp >= 900
-            ? 0.55
-            : 1.0;
+    final resist = forceHeavy
+        ? 1.0
+        : (maxHp >= 1800
+            ? 0.22
+            : maxHp >= 900
+                ? 0.55
+                : 1.0);
     final dx = x - fromX;
     final dy = y - fromY;
     final len = sqrt(dx * dx + dy * dy);

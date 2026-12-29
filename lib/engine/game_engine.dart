@@ -1956,6 +1956,18 @@ class GameEngine extends ChangeNotifier {
       }
       if (tower.freezeTimer > 0.0) {
         tower.freezeTimer = max(0.0, tower.freezeTimer - dt);
+        if (tower.freezeTimer <= 0.0) {
+          // Bonus C: tinh thể băng vỡ văng ra khi hết đóng băng trên trụ
+          _spawnBurst(
+            tower.x,
+            tower.y,
+            count: 9,
+            color: const Color(0xFFBAE6FD),
+            speed: 3.6,
+            shape: ParticleShape.shard,
+            size: 3.4,
+          );
+        }
         continue;
       }
       if (tower.stunTimer > 0.0) {
@@ -2057,12 +2069,83 @@ class GameEngine extends ChangeNotifier {
       }
       if (u.riverJumpTimer > 0.0) {
         u.riverJumpTimer = max(0.0, u.riverJumpTimer - dt);
+        if (u.riverJumpTimer <= 0.0) {
+          // Bọt nước văng khi Hog đáp xuống bờ kia
+          _addEffect(SpellEffectModel(
+            kind: EffectKind.ring,
+            x: u.x,
+            y: u.y,
+            radius: 0.95,
+            color: const Color(0xFFE0F2FE),
+            duration: 0.30,
+          ));
+          _spawnBurst(
+            u.x,
+            u.y,
+            count: 6,
+            color: const Color(0xFFFFFFFF),
+            speed: 2.8,
+            shape: ParticleShape.circle,
+            size: 2.4,
+          );
+        }
       }
       if (u.slowTimer > 0.0) {
         u.slowTimer = max(0.0, u.slowTimer - dt);
       }
+      if (u.scorchTimer > 0.0) {
+        u.scorchTimer = max(0.0, u.scorchTimer - dt);
+        if (_rng.nextDouble() < dt * 4.5) {
+          _spawnBurst(
+            u.x + (_rng.nextDouble() - 0.5) * u.radius * 0.8,
+            u.y - u.radius * 0.4,
+            count: 1,
+            color: const Color(0xFF1F2937),
+            speed: 0.9,
+            shape: ParticleShape.circle,
+            size: 2.4,
+          );
+        }
+      }
+      if (u.burnTimer > 0.0) {
+        u.burnTimer = max(0.0, u.burnTimer - dt);
+        u.burnTickTimer += dt;
+        if (u.burnTickTimer >= 0.60) {
+          u.burnTickTimer -= 0.60;
+          _damageUnit(u, 12.0, showNumber: true);
+          if (u.isDead) continue;
+        }
+        if (_rng.nextDouble() < dt * 7.0) {
+          _spawnBurst(
+            u.x + (_rng.nextDouble() - 0.5) * u.radius * 0.9,
+            u.y - u.radius * 0.5,
+            count: 1,
+            color: const Color(0xFFF97316),
+            speed: 1.5,
+            shape: ParticleShape.spark,
+            size: 2.3,
+          );
+        }
+      } else {
+        u.burnTickTimer = 0.0;
+      }
       if (u.rageTimer > 0.0) {
         u.rageTimer = max(0.0, u.rageTimer - dt);
+      }
+      // Bonus E: khói mệt nhẹ trên các Tank lớn còn dưới 25% máu
+      if (u.maxHp >= 1500 &&
+          u.hpRatio < 0.25 &&
+          !u.isDeploying &&
+          _rng.nextDouble() < dt * 3.2) {
+        _spawnBurst(
+          u.x + (_rng.nextDouble() - 0.5) * u.radius * 0.8,
+          u.y - u.radius * 0.5,
+          count: 1,
+          color: const Color(0xFF475569),
+          speed: 0.8,
+          shape: ParticleShape.circle,
+          size: 2.6,
+        );
       }
 
       // Đang bay nhảy vòng cung (Mega Knight / Fire Spirit / Ice Spirit) hoặc lướt phóng (Bandit)
@@ -2201,6 +2284,18 @@ class GameEngine extends ChangeNotifier {
       if (u.freezeTimer > 0.0) {
         u.freezeTimer = max(0.0, u.freezeTimer - dt);
         u.hasActiveBeam = false;
+        if (u.freezeTimer <= 0.0) {
+          // Bonus C: tinh thể băng vỡ văng ra khi lính hết đóng băng
+          _spawnBurst(
+            u.x,
+            u.y,
+            count: 7,
+            color: const Color(0xFFBAE6FD),
+            speed: 3.4,
+            shape: ParticleShape.shard,
+            size: 3.0,
+          );
+        }
         continue;
       }
 
@@ -2444,7 +2539,24 @@ class GameEngine extends ChangeNotifier {
               u.y <= ArenaConstants.riverBottom + 0.15 &&
               !ArenaConstants.isOnBridgeX(u.x) &&
               u.riverJumpTimer <= 0.0) {
-            u.riverJumpTimer = 0.55;
+            u.riverJumpTimer = 0.62;
+            _addEffect(SpellEffectModel(
+              kind: EffectKind.ring,
+              x: u.x,
+              y: u.y,
+              radius: 0.90,
+              color: const Color(0xFFE0F2FE),
+              duration: 0.28,
+            ));
+            _spawnBurst(
+              u.x,
+              u.y,
+              count: 6,
+              color: const Color(0xFFFFFFFF),
+              speed: 2.8,
+              shape: ParticleShape.circle,
+              size: 2.3,
+            );
           }
         }
       }
@@ -2818,6 +2930,15 @@ class GameEngine extends ChangeNotifier {
         duration: 0.28,
         angle: u.facingAngle,
       ));
+      // Bonus F: vòng gió lướt khi Bandit lao tới
+      _addEffect(SpellEffectModel(
+        kind: EffectKind.ring,
+        x: u.x,
+        y: u.y,
+        radius: 1.35,
+        color: const Color(0xFF6EE7B7),
+        duration: 0.28,
+      ));
       _spawnBurst(
         u.x,
         u.y,
@@ -2860,6 +2981,15 @@ class GameEngine extends ChangeNotifier {
       radius: slamRadius * 1.15,
       color: const Color(0xFFF59E0B),
       duration: 0.40,
+    ));
+    // Bonus D + F: xung chấn gió đáp đất của Mega Knight
+    _addEffect(SpellEffectModel(
+      kind: EffectKind.ring,
+      x: u.x,
+      y: u.y,
+      radius: slamRadius * 1.42,
+      color: const Color(0xFFFDE047),
+      duration: 0.36,
     ));
     _spawnBurst(
       u.x,
@@ -3085,6 +3215,35 @@ class GameEngine extends ChangeNotifier {
         targetTowerId: towerTarget?.id,
         sourceUid: u.uid,
       ));
+      // Sparky bắn xong giật lùi ~1/2 chiều dài thân + xung chấn & vệt cày đất (Bonus A + D)
+      if (u.unitCode == 'sparky') {
+        u.applyKnockback(tx, ty, 0.48, forceHeavy: true);
+        _triggerShake(0.18, 3.6);
+        _addEffect(SpellEffectModel(
+          kind: EffectKind.ring,
+          x: u.x,
+          y: u.y,
+          radius: 1.75,
+          color: const Color(0xFFFDE047),
+          duration: 0.32,
+        ));
+        _addDecal(GroundDecal(
+          kind: DecalKind.scorch,
+          x: u.x,
+          y: u.y,
+          radius: 0.52,
+          duration: 2.2,
+        ));
+        _spawnBurst(
+          u.x,
+          u.y,
+          count: 10,
+          color: const Color(0xFF94A3B8),
+          speed: 2.6,
+          shape: ParticleShape.square,
+          size: 3.0,
+        );
+      }
       return;
     }
 
@@ -3222,6 +3381,15 @@ class GameEngine extends ChangeNotifier {
       if (isBig) {
         _triggerShake(0.12, 2.2);
         _triggerImpactFlash(const Color(0xFFE879F9), 0.12);
+        // Bonus D: vòng xung chấn cú chém nặng của P.E.K.K.A
+        _addEffect(SpellEffectModel(
+          kind: EffectKind.ring,
+          x: tx,
+          y: ty,
+          radius: 1.85,
+          color: const Color(0xFFE879F9),
+          duration: 0.28,
+        ));
       }
     } else if (u.unitCode == 'giant' ||
         u.unitCode == 'mini_golem' ||
@@ -3371,6 +3539,18 @@ class GameEngine extends ChangeNotifier {
         p.x = p.startX + (p.targetX - p.startX) * t;
         p.y = p.startY + (p.targetY - p.startY) * t;
         if (p.kind == ProjectileKind.spellLog) {
+          // Bonus A: vệt đất tung phía sau thân gỗ lăn
+          if (_rng.nextDouble() < dt * 22.0) {
+            _spawnBurst(
+              p.x + (_rng.nextDouble() - 0.5) * p.splashRadius * 1.4,
+              p.y,
+              count: 1,
+              color: const Color(0xFFA16207),
+              speed: 1.4,
+              shape: ParticleShape.square,
+              size: 2.5,
+            );
+          }
           final kbRefY = p.startY + (p.team == Team.player ? 0.5 : -0.5);
           for (final u in units) {
             if (u.team == p.team || u.isDead || u.isFlying || u.isHidden) continue;
@@ -3379,8 +3559,11 @@ class GameEngine extends ChangeNotifier {
                 (u.y - p.y).abs() <= 0.62 + u.radius) {
               p.hitUnitIds.add(u.uid);
               _damageUnit(u, p.damage, showNumber: true);
+              // Log ngắt cú đột kích (Prince / Dark Prince / Battle Ram) & đẩy lùi rõ rệt mọi lính mặt đất
+              u.isCharged = false;
+              u.walkDistanceCharged = 0.0;
               if (p.knockback > 0.0) {
-                u.applyKnockback(p.x, kbRefY, p.knockback);
+                u.applyKnockback(p.x, kbRefY, p.knockback * 1.15, forceHeavy: true);
               }
               _spawnBurst(
                 u.x,
@@ -3902,6 +4085,11 @@ class GameEngine extends ChangeNotifier {
         if (p.stunDuration > 0.0) {
           u.applyStun(p.stunDuration);
         }
+        if (isZap) {
+          u.applyScorch(1.65);
+        } else if (!isArrows) {
+          u.applyBurn(1.80);
+        }
         if (p.knockback > 0.0) {
           u.applyKnockback(p.targetX, p.targetY, p.knockback);
         }
@@ -4087,6 +4275,7 @@ class GameEngine extends ChangeNotifier {
       if (defender.reflectStunDuration > 0.0) {
         attackerUnit.applyStun(defender.reflectStunDuration);
       }
+      attackerUnit.applyScorch(1.35);
       _addEffect(SpellEffectModel(
         kind: EffectKind.zapArc,
         x: defender.x,
@@ -4139,14 +4328,24 @@ class GameEngine extends ChangeNotifier {
         color: const Color(0xFFE2E8F0),
         duration: 0.35,
       ));
+      // Bonus B: mảnh khiên vàng + thép vỡ tung khi vỡ khiên
       _spawnBurst(
         u.x,
         u.y,
-        count: 10,
-        color: const Color(0xFFE2E8F0),
-        speed: 4.0,
+        count: 14,
+        color: const Color(0xFFFDE047),
+        speed: 4.5,
         shape: ParticleShape.shard,
-        size: 3.8,
+        size: 3.9,
+      );
+      _spawnBurst(
+        u.x,
+        u.y,
+        count: 6,
+        color: const Color(0xFFE2E8F0),
+        speed: 3.6,
+        shape: ParticleShape.shard,
+        size: 3.4,
       );
       _addFloatingText(FloatingTextModel(
         text: 'VỠ KHIÊN!',

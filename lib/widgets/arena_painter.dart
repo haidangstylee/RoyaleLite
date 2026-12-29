@@ -1380,7 +1380,9 @@ class ArenaPainter extends CustomPainter {
     for (final z in engine.activeZones) {
       final center = Offset(z.x * sx, z.y * sy);
       final r = z.radius * unitScale;
-      final fade = (1.0 - z.progress).clamp(0.15, 1.0);
+      final fade = z.kind == ZoneKind.poison
+          ? (1.0 - z.progress).clamp(0.0, 1.0)
+          : (1.0 - z.progress).clamp(0.15, 1.0);
       final pulse = 0.94 + sin(engine.matchTime * 8.0) * 0.06;
 
       if (z.kind == ZoneKind.rage) {
