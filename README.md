@@ -1,50 +1,113 @@
 # Royale Lite
 
-Game chiến thuật thẻ bài 2D offline phong cách Clash Royale, viết bằng **Flutter + `CustomPainter`**, tối ưu 60fps trên **iPhone 6s (iOS 15, màn hình 4.7" 16:9)** và đóng gói `.ipa` không ký (unsigned) cài qua **TrollStore**.
+Game chiến thuật thẻ bài 2D offline phong cách đấu trường 2 làn đường. Xây dựng bộ bài **8 lá** từ kho **64 lá bài**, phá sập tháp đối thủ và giành chiến thắng trong những trận đấu nhịp độ nhanh!
 
-## Tính năng chính
-- **Sân đấu 2 làn & 2 cầu**: mỗi bên 2 Tháp Công Chúa + 1 Tháp Vua (tự ngủ đến khi mất máu hoặc 1 Tháp Công Chúa sụp).
-- **Elixir 0–10**: tự động chuyển sang **x2 Elixir** ở 60 giây cuối.
-- **Trận đấu 3 phút + Overtime (Sudden Death) + Tiebreaker**.
-- **Bộ 64 lá bài đa vai trò (mới +32 lá & 12 Công trình phòng thủ)**: bổ sung **`Cannon`**, **`Tesla`**, **`Inferno Tower`**, **`Bomb Tower`**, **`Mortar`**, **`X-Bow`**, **`Tombstone`**, **`Goblin Hut`**, **`Barbarian Hut`**, **`Furnace`**, **`Elixir Collector`**, **`Goblin Cage`**, cùng `Golem`, `Mega Knight`, `Electro Giant`, `Giant Skeleton`, `Ram Rider`, `Bandit`, `Lumberjack`, `Royal Ghost`, `Goblin Brawler`, `Firecracker`, `Hunter`, `Executioner`, `Sparky`, `Fire Spirit`, `Ice Spirit`, `Guards`, `Lava Hound`, `Inferno Dragon`, `The Log`, `Tornado` — đồng bộ đầy đủ 2.5D trên sân lẫn mặt thẻ.
-- **Sửa lỗi định dạng chữ tiếng Việt** trong `card_catalog.dart` (khôi phục UTF-8 chuẩn).
-- **Nhân vật 2.5D toàn thân không vòng tròn (27/27 loại lính)**: vẽ trực tiếp bằng `CustomPainter` (`Unit25dPainter`) với nét viền sắc nét, sắp xếp độ sâu theo trục Y, hoạt ảnh bước chân, vung vũ khí/giật lùi/vỗ cánh, lật hướng đi, khối băng 2.5D, sao choáng xoay trên đầu & lửa cuồng nộ; **phân biệt phe trực tiếp bằng thanh máu xanh/đỏ**.
-- **10 kiểu tháp 2.5D tùy chỉnh** (`Cổ điển`, `Hoàng kim`, `Băng giá`, `Hỏa ngục`, `Lục bảo`, `Bóng đêm`, `Anh đào`, `Cơ khí`, `Công nghệ`, `Hải tặc`) ngay trong tab **`Kiểu tháp`** của Kho bài — chọn riêng **Tháp của bạn** và **Tháp đối thủ** kèm xem trước trực tiếp.
-- **Ảnh thẻ bài đồng bộ 100% với nhân vật trên sân (`CardArtView`)**: toàn bộ **32/32 thẻ bài** (khay bài, Next card, Kho bài, sảnh chính, 2v2, lịch sử & kết quả) vẽ trực tiếp bằng `Unit25dPainter` và bình phép/hiệu ứng giống hệt khi thả xuống sân.
-- **Emoji sạch & không âm thanh**: trong trận ẩn phong cách chơi của đối thủ (chỉ hiện tên), emoji **`GG`** hiển thị 1 cụm gọn duy nhất, emoji **Gáy!** dùng hình con gà trống `🐓` và đã tắt hoàn toàn âm thanh emoji.
-- **Tinh chỉnh v1.32**: thiết kế lại **màn Battle ở HomeScreen theo chuẩn Clash Royale bản hiện tại**: **biểu tượng 3 thẻ bài 2.5D xòe cánh quạt** lấy từ chính bộ bài đang dùng (`CardArtView`) trên đảo Arena, **bỏ thanh 3 chế độ & 3 ô bộ bài dưới đáy**, thay bằng 1 hàng gọn sắc nét **`[Ô Thẻ Bài]  [BATTLE 3D dày 70pt]  [Chọn Chế Độ]`**; chạm **`Ô Thẻ Bài`** mở **popup xem trọn 8 lá bài (`4×2`) + chuyển/sửa `Bộ 1/2/3`**; chạm **`Chọn Chế Độ`** mở **popup chọn `1v1 / 2v2 / AI vs AI`**.
-- **Tinh chỉnh v1.31**: sửa **`Royal Ghost`** thiếu `isSelfSplash: true` (giờ chém lan đa mục tiêu `1.45` ô chuẩn); giảm nhẹ tầm **`Inferno Dragon`** (`2.95 → 2.45` ô, giữ nguyên `Inferno Tower` `4.00`); thêm **`AiMemory`** dùng chung cho cả **20 nhân vật AI** (lưu offline qua `shared_preferences`, kèm nút **Đặt lại** trong Cài đặt) để **học lối chơi đối thủ & rút kinh nghiệm từ sai lầm**; tính toán **đặt 12 công trình/tháp chuẩn tầm `range`/`minRange` & né bom rơi `1.5s`**; ước tính **Elixir đối thủ** để trừng phạt phản làn; cập nhật `signatureCards` cho cả **20 nhân vật** dùng đủ **32 thẻ mới**.
-- **Tinh chỉnh v1.30**: **`Hunter`** bắn súng săn tỏa **6 viên đạn chùm (`45 × 6 = 270`)** hình quạt `±22°` bay thẳng xuyên tới địch đầu tiên (`3.8` ô, tối đa 1 lần phản sét Electro Giant/phát bắn); **3 thẻ ôm bom (`Giant Skeleton`, `Balloon`, `Bomb Tower`)** rơi quả bom xuống mặt đất kèm ngòi lửa & vòng cảnh báo co dần **`1.5s`** rồi mới nổ; **`Royal Ghost`** **tàng hình** ngay khi đáp sân và sau **`1.6s`** ngừng đánh (**miễn bị chọn làm mục tiêu**, vẫn trúng phép/nổ lan).
-- **Tinh chỉnh v1.29**: **`Bandit`** tụ lực `0.65s` rồi phóng lướt **`0.28s`** (`3.0–5.2` ô) kèm dư ảnh xanh ngọc — **bất tử & miễn bị chọn làm mục tiêu** trên đường phóng (cả lính lẫn trụ đều nhả khóa) và chém `2×` (`280`); **`Electro Giant`** mở rộng vòng sét **`2.85` ô (`+30%`)**, phản giật sét zic-zac **`68` sát thương + choáng `0.25s`** lên mọi kẻ tấn công (cận chiến, tầm xa & trụ) đứng trong vòng; **`Executioner`** ném **rìu boomerang kép xoay tít** (`ProjectileKind.boomerangAxe`) bay xuyên **`4.3` ô**, khựng `0.18s` rồi quay về cắt lượt 2 (`83 + 83`).
-- **Tinh chỉnh v1.28**: tiến 2 **Tháp Công Chúa (Queen)** lên **1 ô** (`y = 4.25` / `19.75`) và lùi tầm bắn **0.5 ô** từ mép cầu vào sân nhà (`princessRange = 6.45`, biên cứng `10.7` / `13.3`); **`Mega Knight`** gồng nhảy vòng cung theo phạm vi (`3.2–5.2` ô) & giậm nổ lan **`2×` (`380`)** (đồng bộ sát thương thả xuống `380`); **`Fire Spirit` & `Ice Spirit`** tăng tầm nhảy **`1.45 → 2.35` ô** kèm hiệu ứng bật nhảy lao tới mục tiêu; chỉ **khóa cứng mục tiêu sau khi đã ra chiêu đầu tiên** (chưa ra chiêu sẽ tự chuyển sang đối tượng gần hơn, ngưỡng `0.35` ô).
-- **Tinh chỉnh v1.27**: sửa lỗi `ConcurrentModificationError` gây khựng đứng màn hình khi **`Furnace`**, **`Tombstone`**, **`Goblin Hut`**, **`Barbarian Hut`** sinh quân định kỳ; lùi 2 **Tháp Công Chúa (Queen)** lại **2 ô** (`y = 3.25` / `20.75`) và khóa biên tầm bắn tối đa tới đúng mép cầu nhà mình (`riverTop = 11.2` / `riverBottom = 12.8`); **`The Log`** chỉ được thả ở **sân nhà mình**, xem trước đường lăn & bổ sung hiệu ứng **lăn 2.5D gai thép xoay vòng** gây sát thương đẩy lùi liên tục trên đường lăn.
-- **Tinh chỉnh v1.25**: giảm **10% tốc độ di chuyển** mọi thẻ bài, giảm **10% kích cỡ tháp** (`princessRadius: 1.19`, `kingRadius: 1.46`), cho phép **thả quân sát viền ngoài cùng**, tách tab **`Bộ bài | Kiểu tháp`** ngay trên tab Kho bài ở HomeScreen, ẩn cúp/thành tích/icon lịch sử trên thanh trên cùng, **thống kê tỉ lệ thắng/thua theo từng nhân vật AI** (bỏ tính vương miện & chuỗi) và thêm tùy chọn **Toàn màn hình** trong Cài đặt.
-- **Trận đấu full màn hình & kéo-thả từng ô chính xác**: sân đấu mở rộng **100% bề rộng không chừa dải tối hai bên**, khay thẻ thu gọn `70pt` nhường tối đa không gian sân, **giữ nguyên kích thước trụ**, hỗ trợ **vuốt thẳng thẻ từ khay lên sân** kèm **lưới ô hợp lệ, ô đích khóa 4 góc & snap chuẩn tâm ô**.
-- **Độ khó (`Trung bình` / `Khó` / `Siêu khó`)**: dầu địch **`1.00×` / `1.05×` (+5%) / `1.10×` (+10%)** (`AI vs AI` vẫn `1.00×` cho cả 2 AI), **máu trụ địch (`1.10×` / `1.25×` / `1.55×`)** và tốc độ phản ứng AI (`0.55s` / `0.28s` / `0.16s`).
-- **Tầm bắn cân bằng**: các thẻ bắn xa (`3.00–3.95` ô) buộc phải qua hẳn cầu và tiến vào tầm bắn của trụ (`6.6` ô) mới tấn công được trụ.
-- **Hệ thống AI thông minh với 20 nhân vật & 20 lối đánh khác nhau** (`Chỉ thủ`, `Chỉ công`, `Kiểm soát`, `Phép lan`, `Đóng băng`, `Đập nặng`, `Biển quân`, `Đột kích`, `Phản làn`, `Trùm toàn diện`, `Không kích`, `Chia 2 làn`, `Xoay phép`, `Pháo tỉa`, `Pháo đài`, `Bẫy phép`, `Quay nhanh`, `Bộc phá`, `Bào mòn`, `Bùng nổ x2`) — dẫn trước hướng di chuyển khi ném phép, không chồng phép 2v2, cắt tuyến sau & tối ưu trao đổi Elixir.
-- **Tất cả phép thuật & bình thuốc đều có thời gian chờ kích hoạt** (`0.85s` với bình 2E, `1.15s` với 3E, `1.45s` với 4E): bình `Freeze` / `Rage` / `Poison` bay vòng cung từ Tháp Vua kèm vòng đếm tiến độ rõ nét trên mục tiêu.
-- **Đồng đội 2v2 báo trước thẻ định thả**: lá bài AI đồng đội sắp đánh sẽ **nhô lên & phát sáng vàng** ~`0.95s` trước khi rơi.
-- **Chọn thẻ mượt & AI tương tác sôi nổi**: chạm thẻ chỉ **chọn/nâng lên** (không bấm lại để hủy, tránh lỗi khi vuốt thẻ đang chọn); đối thủ thả emoji **gấp 3 lần** (`cooldown 1.5s`, phản hồi theo tình huống).
-- **HomeScreen động theo chế độ**: đổi tông trời, biểu trưng & đảo sân đấu mini khi gạt `1v1` / `2v2` / `AI vs AI`; nút **`CHIẾN ĐẤU`** gọn ~50% căn giữa không dấu `!`; giữ gọn 3 ô `Bộ 1/2/3` và lịch sử **10 trận** (bỏ qua trận `AI vs AI`).
-- **31+14 = 45 hiệu ứng âm thanh offline (.wav `44.1 kHz`)** cho thẻ bài, chiêu thức riêng từng lính (nâng cấp tổng hợp `44.1 kHz` giàu âm trầm, độ vang & `AudioPool` đa kênh cho 2v2), emote, sập tháp & thắng/thua (âm bắn trụ dịu nhỏ nền) + **3 bản nhạc nền BGM `44.1 kHz`** (Sảnh chờ / Giao tranh / x2 Elixir) có thanh trượt âm lượng riêng.
-- **Hiệu ứng ra chiêu & sân đấu mạnh mẽ**: chém lưỡi liềm năng lượng (`P.E.K.K.A`/`Mini P.E.K.K.A`/`Knight`/`Prince`), xoay rìu kép (`Valkyrie`/`Dark Prince`), sao va chạm (`Giant`/`Hog`/`Royal Giant`), đuôi lửa sao chổi (`Fireball`/`Wizard`/`Baby Dragon`), tia sét chẻ nhánh (`Zap`), bông tuyết vỡ (`Freeze`/`Ice Wizard`), cơn lốc `Rage`, mây độc `Poison`, mưa 20 mũi tên (`Arrows`), cây cối, cờ phướn bay theo gió, vết cháy/băng/độc lưu trên cỏ, pháo hoa ăn mừng & ảnh lính `128×128` sắc nét Retina.
-- **Chế độ `1v1`, `2v2` & `AI vs AI` offline**: chọn **1v1**, **2v2** (Bạn + 1 Đồng đội AI hiện cả 4 lá bài & thanh Elixir riêng đấu 2 AI đối thủ, máu tháp +45%, Elixir `0.85×`/người), hoặc **AI vs AI** (xem trực tiếp 2 nhân vật AI tự đấu nhau kèm bộ bài 2 bên & nút tua tốc độ **`1×/2×`**).
-- **Nhịp thả bài công bằng**: cả 2 phe đều khởi đầu từ **`0` Elixir** (thả bài đầu trận tuân theo thời gian hồi dầu); mỗi phe chỉ được thả **1 thẻ bài tại 1 thời điểm** (không thả đồng thời nhiều thẻ); kết thúc trận hiển thị **3 giây trụ nổ + emoji đối thủ** rồi mới hiện pop-up kết quả.
-- **Thời gian triệu hồi & ra chiêu tỉ lệ thuận với Elixir**: thẻ bài càng tốn dầu sẽ có vòng chờ xuất hiện và độ trễ ra đòn/phép đầu tiên càng lâu (`2E` nhanh nhất → `7E` P.E.K.K.A chậm nhất), hiển thị trực quan bằng vòng đếm tiến độ vàng trên sân.
-- **Lưu offline (`shared_preferences`)**: 3 ô bộ bài độc lập (Giant / Hog Cycle / P.E.K.K.A), chế độ & độ khó AI, cài đặt âm lượng, bảng thành tích & **lịch sử 10 trận gần nhất** (xem rõ 8 lá bài của đối thủ 1/2 & đồng đội).
-- **10 Nhân vật AI có tên & lối đánh riêng** (Trần Kiên chỉ thủ đợi đi trước, Lê Bạo chỉ công, Minh Khôn kiểm soát, Bà Lửa phép lan, Hoàng Băng đóng băng, Hùng Titan đập nặng, Vy Bầy Đàn, Kha Sấm Sét, An Tĩnh phản làn, Vua Đấu Trường) với **độ khó tăng ~3–4×** (`Dễ` / `Trung bình` / `Khó`) và cơ chế **khóa chặt mục tiêu** (đang đánh lính/trụ nào sẽ giữ đến khi hạ gục, không quay đầu khi địch đi tới từ phía sau).
-- **Emoji trong trận**: bóng thoại nổi nhỏ gọn không che sân, nút mở bảng emote ở khay dưới phóng to **gấp 2× diện tích** dễ bấm.
-- **Độ rung kết thúc trận**: tự động ngắt tối đa sau **3 giây** kể từ khi trận đấu khép lại.
+---
 
-## Build file `.ipa` không ký (TrollStore)
+## Luật chơi cơ bản
 
-### Cách 1: Codemagic (nhanh, Mac M2, miễn phí 500 phút/tháng)
-1. Đăng nhập https://codemagic.io bằng tài khoản GitHub → **Add application** → chọn repo **`haidangstylee/RoyaleLite`**.
-2. Chọn workflow **`Build Unsigned IPA (TrollStore)`** (tự nhận từ file `codemagic.yaml`) → bấm **Start new build**.
-3. Sau khoảng 2–4 phút, tải **`RoyaleLite-unsigned.ipa`** ở mục **Artifacts** và cài trực tiếp qua **TrollStore** (hoặc tải lên Release `v1.0`).
+### Sân đấu & Tháp
+- Sân đấu chia **2 làn đường** ngăn cách bởi dòng sông ở giữa và **2 cây cầu**.
+- Mỗi bên có **2 Tháp Công Chúa (Queen)** ở 2 làn và **1 Tháp Vua (King)** phía sau:
+  - Tháp Công Chúa tự động bắn khi địch bước hẳn vào sân nhà (**lùi `0.5` ô từ mép cầu**).
+  - Tháp Vua ban đầu ngủ, chỉ thức dậy bắn khi **nhận sát thương** hoặc **1 Tháp Công Chúa bên mình sụp đổ**.
+- Phá **1 Tháp Công Chúa** được mở rộng vùng thả quân sang nửa đầu sân đối phương ở làn đó; phá **Tháp Vua** sẽ **thắng ngay lập tức**.
 
-### Cách 2: GitHub Actions
-1. Vào tab **Actions** trên repo GitHub.
-2. Chọn workflow **Build Unsigned IPA (TrollStore)** (tự chạy khi push lên `main`/`master`, tag `v*`, hoặc bấm **Run workflow**).
-3. Khi build xong, tải artifact **`RoyaleLite-unsigned-ipa`** (`RoyaleLite-unsigned.ipa`) hoặc lấy trực tiếp từ mục **Releases**.
+### Thời gian trận đấu & Elixir
+- Cả hai phe đều khởi đầu từ **`0` Elixir** (tối đa **`10` Elixir**).
+- **2 phút đầu**: tốc độ hồi Elixir tiêu chuẩn (`1` Elixir / `2.8s`).
+- **60 giây cuối (`x2 Elixir`)**: tốc độ hồi tăng gấp đôi (`1` Elixir / `1.4s`).
+- **Hiệp phụ (`Overtime` 60s)**: nếu hòa sau 3 phút, ai phá thêm được 1 tháp trước sẽ thắng vàng ngay.
+- **`Tiebreaker`**: nếu hết hiệp phụ vẫn hòa, máu các tháp còn lại bị rút dần cho đến khi tháp yếu nhất sụp đổ.
+
+### Điều khiển & Cơ chế chiến đấu
+- Trên tay luôn có **4 lá bài + 1 lá kế tiếp (`Next`)**; chạm để chọn hoặc **vuốt thẳng từ khay lên sân đấu** kèm **lưới ô hợp lệ & khóa 4 góc ô đích**.
+- Thẻ càng nhiều Elixir thì **thời gian xuất hiện** (vòng đếm tiến độ vàng) và **thời gian bay bình phép** càng lâu.
+- **`The Log`** chỉ được thả ở **sân nhà mình**, xem trước đường lăn dài `9.6` ô; các phép thuật khác thả được mọi vị trí trên sân.
+- **Đổi mục tiêu linh hoạt**: lính, công trình và tháp sẽ chuyển sang đối tượng hợp lệ **gần hơn rõ rệt** nếu **chưa tung đòn nào**; sau khi **đã ra chiêu đầu tiên**, mục tiêu được **khóa chặt** cho đến khi bị hạ hoặc ra khỏi tầm.
+- Mỗi phe AI chỉ thả **1 thẻ tại 1 thời điểm** để giữ nhịp giao tranh công bằng.
+
+---
+
+## Chế độ chơi & Độ khó
+
+### 3 Chế độ đấu
+- **`1v1`**: Đấu đơn đối đầu **1 trong 20 nhân vật AI** (chọn ngẫu nhiên hoặc tự chọn).
+- **`2v2`**: **Bạn + 1 Đồng đội AI** đấu **2 AI đối thủ** (máu tháp **`+45%`**, Elixir **`0.85×`/người**). Bạn thấy trực tiếp 4 lá bài của đồng đội — lá bài đồng đội sắp đánh sẽ **nhô lên & phát sáng vàng** trước khi thả.
+- **`AI vs AI`**: Khán đài xem **2 nhân vật AI tự động đấu nhau** công bằng (hồi dầu `1.0×` hai bên, có nút tua **`1× / 2×`**). Không tính vào thống kê hay lịch sử đấu.
+
+### 3 Mức độ khó
+| Mức độ | Dầu AI địch | Máu trụ AI địch | Tốc độ phản ứng AI |
+| :--- | :---: | :---: | :---: |
+| **Trung bình** | `1.00×` | `1.10×` | `0.55s` |
+| **Khó** | `1.05×` (+5%) | `1.25×` | `0.28s` |
+| **Siêu khó** | `1.10×` (+10%) | `1.55×` | `0.16s` |
+
+---
+
+## Hệ thống 20 Nhân vật AI & Học hỏi thích nghi
+- **20 nhân vật có tên và 20 lối đánh riêng biệt** (*Chỉ thủ, Chỉ công, Kiểm soát, Phép lan, Đóng băng, Đập nặng, Biển quân, Đột kích, Phản làn, Trùm toàn diện, Không kích, Chia 2 làn, Xoay phép, Pháo tỉa, Pháo đài, Bẫy phép, Quay nhanh, Bộc phá, Bào mòn, Bùng nổ x2*).
+- Các nhân vật đều sử dụng đủ **64 thẻ bài** (bao gồm 12 công trình phòng thủ), biết **đặt tháp theo đúng tầm bắn & né vùng mù**, **né bom rơi `1.5s`**, **ước tính Elixir đối thủ** để trừng phạt phản làn và **tránh thả bầy đàn vào vòng sét `Electro Giant`**.
+- **Trí nhớ AI học hỏi (dùng chung)**: AI tự động ghi nhớ **thẻ bài & làn đường bạn hay đánh**, đồng thời **rút kinh nghiệm từ sai lầm** (phép hụt, tháp đặt hụt tầm `0` phát bắn, lính chết sớm) để chơi ngày càng khôn ngoan hơn. Có nút **Đặt lại trí nhớ AI** trong Cài đặt.
+
+---
+
+## Kho 64 lá bài
+
+### Tank (đánh công trình / trụ máu dày)
+- **Cổ điển**: `Giant`, `Hog Rider`, `Mini Golem`, `Battle Ram` *(đột kích x2, vỡ bung 2 Barbarian)*, `Royal Giant` *(pháo tầm xa)*, `Ice Golem` *(chết nổ sương làm chậm)*.
+- **Mới**:
+  - `Giant Skeleton`: chết **rơi bom xuống đất, `1.5s` sau nổ lớn `460`**.
+  - `Electro Giant`: vòng điện **`2.85` ô** quanh người, **phản giật sét `68` (+ choáng `0.25s`)** lên mọi kẻ tấn công (cận chiến, tầm xa & trụ) đứng trong vòng.
+  - `Golem`: siêu Tank chết nổ lan và tách thành **2 Mini Golem**.
+  - `Ram Rider`: lao nhanh húc công trình.
+
+### Đấu sĩ cận chiến
+- **Cổ điển**: `Knight`, `Valkyrie` *(xoay rìu lan)*, `Mini P.E.K.K.A`, `P.E.K.K.A`, `Prince` *(đột kích x2)*, `Dark Prince` *(khiên + đột kích lan x2)*.
+- **Mới**:
+  - `Bandit`: trong **`3.0–5.2` ô** tụ lực **`0.65s`** rồi **phóng lướt `0.28s` bất tử & miễn bị chọn làm mục tiêu**, chém **`2×` (`280`)**.
+  - `Lumberjack`: hy sinh làm rơi bình **`Rage`** ngay tại chỗ.
+  - `Royal Ghost`: **chém lan đa mục tiêu (`1.45` ô)**, vào trận **tàng hình** & tự tàng hình lại sau **`1.6s`** ngừng đánh *(miễn bị chọn mục tiêu, vẫn trúng phép/nổ lan)*.
+  - `Mega Knight`: đáp đất nổ **`380`**, gặp địch mặt đất cách **`3.2–5.2` ô** sẽ **gồng nhảy vòng cung rồi giậm nổ lan `380`**.
+  - `Goblin Brawler`: đấu sĩ nhanh khỏe (cũng bung ra khi `Goblin Cage` vỡ).
+
+### Tầm xa
+- **Cổ điển**: `Archers`, `Musketeer`, `Wizard` *(cầu lửa lan)*, `Ice Wizard` *(băng làm chậm lan)*, `Bomber` *(bom lan)*, `Dart Goblin` *(bắn cực nhanh)*.
+- **Mới**:
+  - `Firecracker`: bắn pháo hoa nổ lan tầm xa.
+  - `Hunter`: súng săn tỏa **6 viên đạn chùm (`45 × 6 = 270`)** hình quạt `±22°` — càng áp sát càng cực rát!
+  - `Executioner`: ném **rìu boomerang kép xoay tít** bay xuyên **`4.3` ô**, khựng `0.18s` rồi quay về cắt lượt 2 (`82.5 + 82.5`).
+  - `Sparky`: tích điện bắn phát đại bác cực mạnh.
+
+### Bầy đàn & Tinh linh
+- **Cổ điển**: `Skeleton Army`, `Goblin Gang`, `Barbarians`.
+- **Mới**:
+  - `Fire Spirit`: **nhảy vòng cung `2.35` ô** lao thẳng vào địch phát nổ lửa lan.
+  - `Ice Spirit`: **nhảy vòng cung `2.35` ô** lao nổ và **đóng băng `1.3s`**.
+  - `Guards`: 3 bộ xương cầm giáo dài có **khiên bảo vệ**.
+
+### Không quân
+- **Cổ điển**: `Minions`, `Mega Minion`, `Bats`, `Baby Dragon` *(phun lửa lan)*, `Balloon` *(chết **rơi bom `1.5s`**)*.
+- **Mới**:
+  - `Lava Hound`: Tank bay cực trâu, chết tách **4 Bats**.
+  - `Inferno Dragon`: rồng bay **tia lửa tăng sát thương dần** (`1.0× → 2.6× → 5.2×`, tầm `2.45` ô, đổi mục tiêu hoặc rời tầm reset tia).
+
+### 12 Công trình & Tháp phòng thủ
+- **Pháo thủ & phòng thủ**: `Cannon`, `Tesla` *(tự thụt xuống đất tàng hình khi rảnh)*, `Inferno Tower` *(tia đốt Tank tăng sát thương dần, tầm `4.0` ô)*, `Bomb Tower` *(bắn bom lan, vỡ **rơi bom `1.5s`**)*.
+- **Tầm siêu xa (Siege)**: `Mortar` *(bắn cầu tầm `9.6` ô, có vùng mù `< 3.0` ô)*, `X-Bow` *(nỏ liên thanh tầm `9.2` ô)*.
+- **Nhà sinh quân & kinh tế**: `Tombstone` *(sinh Skeleton)*, `Goblin Hut` *(sinh Spear Goblin)*, `Barbarian Hut` *(sinh 2 Barbarian)*, `Furnace` *(thả `Fire Spirit` định kỳ)*, `Elixir Collector` *(bơm `+1` Elixir định kỳ + `+1` khi vỡ)*, `Goblin Cage` *(vỡ bung `Goblin Brawler`)*.
+
+### Phép thuật
+- `Arrows` *(mưa tên diện rộng)*, `Fireball` *(sát thương lớn, đẩy lùi)*, `Zap` *(giật sét, choáng ngắn)*, `Freeze` *(đóng băng lính & trụ)*, `Rage` *(tăng tốc đánh/chạy đồng minh)*, `Poison` *(độc rút máu & làm chậm theo thời gian)*.
+- **Mới**:
+  - `The Log`: **chỉ thả ở sân nhà mình**, khúc gỗ gai **lăn `9.6` ô** gây sát thương & đẩy lùi liên tục mọi lính mặt đất + trụ trên đường lăn.
+  - `Tornado`: xoáy hút gom địch (không hút công trình) về tâm và gây sát thương.
+
+---
+
+## Tùy biến, Bộ bài & Tiện ích
+- **3 ô Bộ bài (`Bộ 1 / 2 / 3`)**: chạm ô thẻ bài bên trái nút **`BATTLE`** ở màn chính để xem trọn 8 lá bài, chuyển nhanh hoặc sửa bộ bài; có nút **Chọn ngẫu nhiên 8 lá** và bộ lọc theo vai trò (gồm cả **`Công trình`**).
+- **10 kiểu tháp 2.5D tùy chỉnh** (`Cổ điển`, `Hoàng kim`, `Băng giá`, `Hỏa ngục`, `Lục bảo`, `Bóng đêm`, `Anh đào`, `Cơ khí`, `Công nghệ`, `Hải tặc`) — chọn riêng cho **Tháp của bạn** và **Tháp đối thủ**.
+- **Emoji trong trận**: 8 biểu cảm trực quan (không kèm âm thanh), đối thủ thả emoji tương tác theo diễn biến trận; cuối trận có **3 giây** xem trụ nổ & emoji rồi mới hiện bảng kết quả.
+- **Thống kê & Lịch sử đấu**: lưu **10 trận gần nhất** (xem lại bộ 8 lá của đối thủ/đồng đội) và bảng **tỉ lệ thắng/thua theo từng nhân vật AI**.
+- **Cài đặt**: chỉnh âm lượng **BGM / SFX** riêng, bật/tắt **Toàn màn hình**, và nút **Đặt lại trí nhớ AI**.
