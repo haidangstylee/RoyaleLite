@@ -248,6 +248,8 @@ class AiController {
     final hasAnyAlliedTank = _findForwardAlliedTank(engine) != null;
     final deckHasSwarm = List.generate(4, (i) => deck.cardAt(i))
         .any((c) => c.isSwarm);
+    final partnerRecentlyPlayed = _partnerLastCardId != null &&
+        (engine.matchTime - _partnerLastTime) <= 7.5;
     // Chỉ phối hợp SAU KHI đồng đội đã thả bài xuống sân (không đọc lá người chơi đang chọn)
     final String? allyIntentCardId =
         (engine.isTwoVsTwo && partnerRecentlyPlayed) ? _partnerLastCardId : null;
@@ -266,8 +268,6 @@ class AiController {
         style == AiPlaystyle.counterWait ||
         (style == AiPlaystyle.lateOvertime && !isLatePhase);
 
-    final partnerRecentlyPlayed =
-        _partnerLastCardId != null && (engine.matchTime - _partnerLastTime) <= 7.5;
     final leftEnemies = _enemiesInLane(engine, 0, dangerZoneOnly: true);
     final rightEnemies = _enemiesInLane(engine, 2, dangerZoneOnly: true);
     final leftThreat = _scoreLaneThreat(engine, 0, leftEnemies);
