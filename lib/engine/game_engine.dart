@@ -120,7 +120,7 @@ class GameEngine extends ChangeNotifier {
   bool get isAiVsAi => mode == GameMode.aiVsAi;
   bool get _hasBlueAi => isTwoVsTwo || isAiVsAi;
   bool get _showResultOverlay =>
-      phase == MatchPhase.ended && _postMatchTimer >= 3.0;
+      phase == MatchPhase.ended && _postMatchTimer >= 4.5;
 
   final List<TowerModel> towers = [];
   final List<UnitModel> units = [];
