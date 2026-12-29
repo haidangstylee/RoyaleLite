@@ -15,6 +15,7 @@ enum ProjectileKind {
   mortarShell,
   xbowBolt,
   boomerangAxe,
+  pellet,
   spellArrows,
   spellFireball,
   spellFreeze,
@@ -52,6 +53,7 @@ class ProjectileModel {
   final int? sourceUid;
   final String? sourceTowerId;
   final double maxRange;
+  final Set<int>? sharedReflectOnce;
   int boomerangPhase;
   double phaseTimer;
   final Set<int> hitUnitIds = <int>{};
@@ -83,6 +85,7 @@ class ProjectileModel {
     this.sourceUid,
     this.sourceTowerId,
     this.maxRange = 0.0,
+    this.sharedReflectOnce,
   })  : x = startX,
         y = startY,
         elapsed = 0.0,

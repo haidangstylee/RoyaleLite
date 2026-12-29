@@ -31,6 +31,8 @@ class SubUnitSpec {
   final double deathSplashRadius;
   final double deathKnockback;
   final double deathSlowDuration;
+  final double deathBombDelay;
+  final double stealthDelay;
   final double slowOnHitDuration;
   final double shieldHp;
   final double chargeDistance;
@@ -83,6 +85,8 @@ class SubUnitSpec {
     this.deathSplashRadius = 0.0,
     this.deathKnockback = 0.0,
     this.deathSlowDuration = 0.0,
+    this.deathBombDelay = 0.0,
+    this.stealthDelay = 0.0,
     this.slowOnHitDuration = 0.0,
     this.shieldHp = 0.0,
     this.chargeDistance = 0.0,

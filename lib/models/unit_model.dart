@@ -32,6 +32,8 @@ class UnitModel {
   final double deathSplashRadius;
   final double deathKnockback;
   final double deathSlowDuration;
+  final double deathBombDelay;
+  final double stealthDelay;
   final double slowOnHitDuration;
   final double chargeDistance;
   final double chargeMultiplier;
@@ -80,6 +82,8 @@ class UnitModel {
   double walkDistanceCharged;
   bool isCharged;
   bool isHidden;
+  bool isStealthed;
+  double stealthTimer;
   double beamChargeTime;
   double periodicTimer;
   bool spawnImpactDone;
@@ -128,6 +132,8 @@ class UnitModel {
     required this.deathSplashRadius,
     required this.deathKnockback,
     this.deathSlowDuration = 0.0,
+    this.deathBombDelay = 0.0,
+    this.stealthDelay = 0.0,
     this.slowOnHitDuration = 0.0,
     this.chargeDistance = 0.0,
     this.chargeMultiplier = 1.0,
@@ -178,6 +184,8 @@ class UnitModel {
         walkDistanceCharged = 0.0,
         isCharged = false,
         isHidden = hiddenWhenIdle,
+        isStealthed = stealthDelay > 0.0,
+        stealthTimer = 0.0,
         beamChargeTime = 0.0,
         periodicTimer = periodicSpawnInterval * 0.55,
         spawnImpactDone = spawnDamage <= 0.0,
@@ -199,7 +207,7 @@ class UnitModel {
   bool get isJumpWindup => leapWindupTimer > 0.0;
   bool get isLeaping => leapAirTimer > 0.0;
   bool get isDashing => isLeaping && isDashLeap;
-  bool get isUntargetable => isHidden || isDashing;
+  bool get isUntargetable => isHidden || isDashing || isStealthed;
   double get leapProgress => jumpAirDuration > 0.0
       ? (1.0 - (leapAirTimer / jumpAirDuration)).clamp(0.0, 1.0)
       : 0.0;

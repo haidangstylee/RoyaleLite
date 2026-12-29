@@ -231,6 +231,7 @@ class Unit25dPainter {
       isCharged: u.isCharged,
       hasShield: u.hasShield,
       isHidden: u.isHidden,
+      isStealthed: u.isStealthed,
       uid: u.uid,
     );
 
@@ -296,6 +297,7 @@ class Unit25dPainter {
     required bool isCharged,
     required bool hasShield,
     required bool isHidden,
+    bool isStealthed = false,
     required int uid,
   }) {
     switch (unitCode) {
@@ -336,7 +338,7 @@ class Unit25dPainter {
       case 'lumberjack':
         return _drawLumberjack(canvas, s, stride, swing, hit);
       case 'royal_ghost':
-        return _drawRoyalGhost(canvas, s, stride, swing, hit);
+        return _drawRoyalGhost(canvas, s, stride, swing, hit, isStealthed);
       case 'mega_knight':
         return _drawMegaKnight(canvas, s, stride, swing, hit);
       case 'goblin_brawler':
@@ -1993,11 +1995,55 @@ class Unit25dPainter {
     return s * 1.84;
   }
 
-  double _drawRoyalGhost(Canvas canvas, double s, double stride, double swing, bool hit) {
-    _outlinedOval(canvas, Rect.fromCenter(center: Offset(0, -s * 0.66), width: s * 0.94, height: s * 1.04), _c(const Color(0xFF67E8F9).withAlpha(220), hit), strokeColor: const Color(0xFF0E7490));
-    _outlinedCircle(canvas, Offset(0, -s * 1.32 - stride.abs() * s * 0.06), s * 0.36, _c(const Color(0xFFCFFAFE), hit), strokeColor: const Color(0xFF0E7490));
-    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 1.66), width: s * 0.56, height: s * 0.22), Radius.circular(s * 0.06)), _c(_gold, hit));
-    _drawSword(canvas, Offset(s * 0.48, -s * 0.78), 0.35 + swing * 1.4, s * 1.04, s * 0.20, const Color(0xFF22D3EE), _gold, hit: hit);
+  double _drawRoyalGhost(
+    Canvas canvas,
+    double s,
+    double stride,
+    double swing,
+    bool hit,
+    bool isStealthed,
+  ) {
+    final a = isStealthed ? 102 : 225;
+    final strokeA = isStealthed ? 95 : 255;
+    if (isStealthed) {
+      _fill.color = const Color(0xFF67E8F9).withAlpha(36);
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset(0, -s * 0.70), width: s * 1.28, height: s * 1.48),
+        _fill,
+      );
+    }
+    _outlinedOval(
+      canvas,
+      Rect.fromCenter(center: Offset(0, -s * 0.66), width: s * 0.94, height: s * 1.04),
+      _c(const Color(0xFF67E8F9).withAlpha(a), hit),
+      strokeColor: const Color(0xFF0E7490).withAlpha(strokeA),
+    );
+    _outlinedCircle(
+      canvas,
+      Offset(0, -s * 1.32 - stride.abs() * s * 0.06),
+      s * 0.36,
+      _c(const Color(0xFFCFFAFE).withAlpha(a), hit),
+      strokeColor: const Color(0xFF0E7490).withAlpha(strokeA),
+    );
+    _outlinedRRect(
+      canvas,
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(center: Offset(0, -s * 1.66), width: s * 0.56, height: s * 0.22),
+        Radius.circular(s * 0.06),
+      ),
+      _c(_gold.withAlpha(isStealthed ? 110 : 255), hit),
+      strokeColor: _ink.withAlpha(strokeA),
+    );
+    _drawSword(
+      canvas,
+      Offset(s * 0.48, -s * 0.78),
+      0.35 + swing * 1.4,
+      s * 1.04,
+      s * 0.20,
+      const Color(0xFF22D3EE).withAlpha(isStealthed ? 110 : 255),
+      _gold.withAlpha(isStealthed ? 110 : 255),
+      hit: hit,
+    );
     return s * 1.84;
   }
 

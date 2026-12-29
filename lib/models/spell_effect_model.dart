@@ -52,7 +52,7 @@ class SpellEffectModel {
   bool get isDone => elapsed >= duration;
 }
 
-enum ZoneKind { rage, poison, tornado }
+enum ZoneKind { rage, poison, tornado, deathBomb }
 
 /// Vùng phép duy trì theo thời gian (Rage tăng tốc đồng minh, Poison rút máu địch)
 class ActiveSpellZone {
@@ -64,6 +64,7 @@ class ActiveSpellZone {
   final double duration;
   final double damagePerTick;
   final double crownTowerRatio;
+  final double knockback;
   double elapsed;
   double tickTimer;
 
@@ -76,6 +77,7 @@ class ActiveSpellZone {
     required this.duration,
     this.damagePerTick = 0.0,
     this.crownTowerRatio = 0.35,
+    this.knockback = 0.0,
   })  : elapsed = 0.0,
         tickTimer = 0.0;
 

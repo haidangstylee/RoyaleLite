@@ -648,6 +648,8 @@ class GameEngine extends ChangeNotifier {
       deathSplashRadius: spec.deathSplashRadius,
       deathKnockback: spec.deathKnockback,
       deathSlowDuration: spec.deathSlowDuration,
+      deathBombDelay: spec.deathBombDelay,
+      stealthDelay: spec.stealthDelay,
       slowOnHitDuration: spec.slowOnHitDuration,
       chargeDistance: spec.chargeDistance,
       chargeMultiplier: spec.chargeMultiplier,
@@ -1247,6 +1249,33 @@ class GameEngine extends ChangeNotifier {
           }
         }
       }
+      if (z.kind == ZoneKind.deathBomb && z.isDone) {
+        _addEffect(SpellEffectModel(
+          kind: EffectKind.deathBoom,
+          x: z.x,
+          y: z.y,
+          radius: z.radius,
+          color: const Color(0xFFF97316),
+          duration: 0.50,
+        ));
+        _triggerShake(0.22, 4.2);
+        onSfx?.call(SfxKind.spellFireball, 0.80);
+        for (final other in units) {
+          if (other.team == z.team || other.isDead) continue;
+          if (other.distanceTo(z.x, z.y) <= z.radius + other.radius) {
+            _damageUnit(other, z.damagePerTick, showNumber: true);
+            if (z.knockback > 0.0) {
+              other.applyKnockback(z.x, z.y, z.knockback);
+            }
+          }
+        }
+        for (final t in towers) {
+          if (t.team == z.team || t.isDestroyed) continue;
+          if (t.distanceTo(z.x, z.y) <= z.radius + t.radius) {
+            _damageTower(t, z.damagePerTick * z.crownTowerRatio);
+          }
+        }
+      }
       if (z.kind == ZoneKind.poison) {
         _addDecal(GroundDecal(
           kind: DecalKind.poisonStain,
@@ -1546,6 +1575,23 @@ class GameEngine extends ChangeNotifier {
       if (u.deployTimer > 0.0) {
         u.deployTimer = max(0.0, u.deployTimer - dt);
         continue;
+      }
+
+      // Royal Ghost tự tàng hình sau 1.6s không ra đòn
+      if (u.stealthDelay > 0.0 && !u.isStealthed) {
+        u.stealthTimer -= dt;
+        if (u.stealthTimer <= 0.0) {
+          u.isStealthed = true;
+          _spawnBurst(
+            u.x,
+            u.y,
+            count: 4,
+            color: const Color(0xFF67E8F9),
+            speed: 1.4,
+            shape: ParticleShape.circle,
+            size: 2.6,
+          );
+        }
       }
 
       // Đòn đáp đất nổ lan khi xuất hiện (Mega Knight)
@@ -2298,6 +2344,22 @@ class GameEngine extends ChangeNotifier {
     double ty,
   ) {
     u.hasAttackedCurrentTarget = true;
+    // Royal Ghost hiện hình ngay khi tấn công
+    if (u.stealthDelay > 0.0) {
+      if (u.isStealthed) {
+        _spawnBurst(
+          u.x,
+          u.y,
+          count: 5,
+          color: const Color(0xFFCFFAFE),
+          speed: 2.0,
+          shape: ParticleShape.circle,
+          size: 2.8,
+        );
+      }
+      u.isStealthed = false;
+      u.stealthTimer = u.stealthDelay;
+    }
     // Spirit tự nổ lan (Fire Spirit / Ice Spirit)
     if (u.suicideSplash) {
       final isIce = u.freezeOnHitDuration > 0.0;
@@ -2346,6 +2408,45 @@ class GameEngine extends ChangeNotifier {
     }
 
     if (u.isRanged) {
+      if (u.unitCode == 'hunter') {
+        final baseAng = atan2(ty - u.y, tx - u.x);
+        const pelletCount = 6;
+        const spreadRad = 44.0 * pi / 180.0;
+        const pelletRange = 3.8;
+        final volleyReflected = <int>{};
+        final dmgPerPellet = u.damage / pelletCount;
+        onUnitAttackSfx?.call(u, u.team == Team.player, true);
+        _spawnBurst(
+          u.x + cos(baseAng) * 0.5,
+          u.y + sin(baseAng) * 0.5,
+          count: 6,
+          color: const Color(0xFFFDE047),
+          speed: 3.4,
+          shape: ParticleShape.spark,
+          size: 2.8,
+        );
+        for (var i = 0; i < pelletCount; i++) {
+          final frac = (i / (pelletCount - 1)) - 0.5;
+          final a = baseAng + frac * spreadRad;
+          projectiles.add(ProjectileModel(
+            uid: _nextUid++,
+            team: u.team,
+            kind: ProjectileKind.pellet,
+            color: u.secondaryColor,
+            startX: u.x,
+            startY: u.y,
+            targetX: u.x + cos(a) * pelletRange,
+            targetY: u.y + sin(a) * pelletRange,
+            speed: u.projectileSpeed,
+            damage: dmgPerPellet,
+            sourceUid: u.uid,
+            maxRange: pelletRange,
+            sharedReflectOnce: volleyReflected,
+          ));
+        }
+        return;
+      }
+
       if (u.unitCode == 'executioner') {
         final ddx = tx - u.x;
         final ddy = ty - u.y;
@@ -2839,6 +2940,56 @@ class GameEngine extends ChangeNotifier {
         continue;
       }
 
+      // Đạn chì súng săn Hunter: bay thẳng, trúng địch đầu tiên trên đường đạn rồi biến mất
+      if (p.kind == ProjectileKind.pellet) {
+        final dx = p.targetX - p.x;
+        final dy = p.targetY - p.y;
+        final dist = sqrt(dx * dx + dy * dy);
+        final step = p.speed * dt;
+        final nextX = dist <= step ? p.targetX : p.x + (dx / dist) * step;
+        final nextY = dist <= step ? p.targetY : p.y + (dy / dist) * step;
+        p.x = nextX;
+        p.y = nextY;
+        final srcUnit = p.sourceUid != null ? _findUnitByUid(p.sourceUid!) : null;
+        var hit = false;
+        for (final u in units) {
+          if (u.team == p.team || u.isDead || u.isUntargetable) continue;
+          if (u.distanceTo(p.x, p.y) <= u.radius + 0.30) {
+            _damageUnit(u, p.damage, showNumber: true);
+            _spawnBurst(
+              p.x,
+              p.y,
+              count: 3,
+              color: const Color(0xFFFDE68A),
+              speed: 2.2,
+              shape: ParticleShape.spark,
+              size: 2.0,
+            );
+            _tryTriggerReflectZap(
+              u,
+              attackerUnit: srcUnit,
+              sharedReflectOnce: p.sharedReflectOnce,
+            );
+            hit = true;
+            break;
+          }
+        }
+        if (!hit) {
+          for (final t in towers) {
+            if (t.team == p.team || t.isDestroyed) continue;
+            if (t.distanceTo(p.x, p.y) <= t.radius + 0.25) {
+              _damageTower(t, p.damage);
+              hit = true;
+              break;
+            }
+          }
+        }
+        if (hit || dist <= step || dist <= 0.15) {
+          p.isDone = true;
+        }
+        continue;
+      }
+
       if (p.targetUid != null) {
         final target = _findUnitByUid(p.targetUid!);
         if (target != null && !target.isDead) {
@@ -3288,10 +3439,14 @@ class GameEngine extends ChangeNotifier {
     UnitModel defender, {
     UnitModel? attackerUnit,
     TowerModel? attackerTower,
+    Set<int>? sharedReflectOnce,
   }) {
     if (defender.reflectDamage <= 0.0 ||
         defender.isDead ||
         defender.isDeploying) {
+      return;
+    }
+    if (sharedReflectOnce != null && !sharedReflectOnce.add(defender.uid)) {
       return;
     }
     final aura = defender.reflectRadius > 0.0 ? defender.reflectRadius : 2.85;
@@ -3502,39 +3657,63 @@ class GameEngine extends ChangeNotifier {
 
     for (final g in specialDeaths) {
       if (g.deathDamage > 0.0) {
-        final isIce = g.deathSlowDuration > 0.0;
-        _addEffect(SpellEffectModel(
-          kind: isIce ? EffectKind.freezeBlast : EffectKind.deathBoom,
-          x: g.x,
-          y: g.y,
-          radius: g.deathSplashRadius,
-          color: isIce ? const Color(0xFF7DD3FC) : const Color(0xFFF97316),
-          duration: 0.48,
-        ));
-        _triggerShake(isIce ? 0.12 : 0.22, isIce ? 2.2 : 4.2);
-        onSfx?.call(
-          isIce ? SfxKind.spellFreeze : SfxKind.spellFireball,
-          0.72,
-        );
-        for (final other in units) {
-          if (other.team == g.team || other.isDead) continue;
-          if (g.distanceTo(other.x, other.y) <=
-              g.deathSplashRadius + other.radius) {
-            _damageUnit(other, g.deathDamage, showNumber: true);
-            if (g.deathKnockback > 0.0) {
-              other.applyKnockback(g.x, g.y, g.deathKnockback);
-            }
-            if (g.deathSlowDuration > 0.0) {
-              other.applySlow(g.deathSlowDuration);
+        if (g.deathBombDelay > 0.0) {
+          // Thả quả bom nằm trên đất, chờ 1.5s mới nổ (Giant Skeleton, Balloon, Bomb Tower)
+          activeZones.add(ActiveSpellZone(
+            kind: ZoneKind.deathBomb,
+            team: g.team,
+            x: g.x,
+            y: g.y,
+            radius: g.deathSplashRadius,
+            duration: g.deathBombDelay,
+            damagePerTick: g.deathDamage,
+            crownTowerRatio: 0.65,
+            knockback: g.deathKnockback,
+          ));
+          _spawnBurst(
+            g.x,
+            g.y,
+            count: 6,
+            color: const Color(0xFFFDE68A),
+            speed: 2.0,
+            shape: ParticleShape.spark,
+            size: 2.4,
+          );
+        } else {
+          final isIce = g.deathSlowDuration > 0.0;
+          _addEffect(SpellEffectModel(
+            kind: isIce ? EffectKind.freezeBlast : EffectKind.deathBoom,
+            x: g.x,
+            y: g.y,
+            radius: g.deathSplashRadius,
+            color: isIce ? const Color(0xFF7DD3FC) : const Color(0xFFF97316),
+            duration: 0.48,
+          ));
+          _triggerShake(isIce ? 0.12 : 0.22, isIce ? 2.2 : 4.2);
+          onSfx?.call(
+            isIce ? SfxKind.spellFreeze : SfxKind.spellFireball,
+            0.72,
+          );
+          for (final other in units) {
+            if (other.team == g.team || other.isDead) continue;
+            if (g.distanceTo(other.x, other.y) <=
+                g.deathSplashRadius + other.radius) {
+              _damageUnit(other, g.deathDamage, showNumber: true);
+              if (g.deathKnockback > 0.0) {
+                other.applyKnockback(g.x, g.y, g.deathKnockback);
+              }
+              if (g.deathSlowDuration > 0.0) {
+                other.applySlow(g.deathSlowDuration);
+              }
             }
           }
-        }
-        for (final t in towers) {
-          if (t.team == g.team || t.isDestroyed) continue;
-          if (g.distanceTo(t.x, t.y) <= g.deathSplashRadius + t.radius) {
-            _damageTower(t, g.deathDamage * 0.65);
-            if (g.deathSlowDuration > 0.0) {
-              t.applySlow(g.deathSlowDuration);
+          for (final t in towers) {
+            if (t.team == g.team || t.isDestroyed) continue;
+            if (g.distanceTo(t.x, t.y) <= g.deathSplashRadius + t.radius) {
+              _damageTower(t, g.deathDamage * 0.65);
+              if (g.deathSlowDuration > 0.0) {
+                t.applySlow(g.deathSlowDuration);
+              }
             }
           }
         }

@@ -585,6 +585,59 @@ class ArenaPainter extends CustomPainter {
             ..lineTo(rx + 4, ry + 3);
           canvas.drawPath(chev, _strokePaint);
         }
+      } else if (z.kind == ZoneKind.deathBomb) {
+        final t = z.progress;
+        final urgent = t >= 0.67;
+        final warnFlash = urgent ? (0.5 + 0.5 * sin(engine.matchTime * 36.0)) : 0.0;
+        final jitterX = urgent ? sin(engine.matchTime * 60.0) * 1.8 : 0.0;
+
+        // Vòng cảnh báo đỏ/cam co dần theo ngòi nổ 1.5s
+        _fillPaint.color =
+            const Color(0xFFEF4444).withAlpha((30 + warnFlash * 46).round());
+        canvas.drawCircle(center, r, _fillPaint);
+        _strokePaint
+          ..color = const Color(0xFFF97316).withAlpha(180)
+          ..strokeWidth = 1.8;
+        canvas.drawCircle(center, r, _strokePaint);
+        _strokePaint
+          ..color = const Color(0xFFFEE082).withAlpha(220)
+          ..strokeWidth = 2.6;
+        canvas.drawArc(
+          Rect.fromCircle(center: center, radius: r),
+          -pi / 2,
+          2 * pi * (1.0 - t),
+          false,
+          _strokePaint,
+        );
+
+        // Quả bom rơi nằm trên mặt đất
+        final bc = center.translate(jitterX, -2.0);
+        final br = max(7.5, unitScale * 0.50);
+        _fillPaint.color = Colors.black.withAlpha(90);
+        canvas.drawOval(
+          Rect.fromCenter(center: center.translate(0, 5), width: br * 2.1, height: br * 0.9),
+          _fillPaint,
+        );
+        _fillPaint.color = urgent && warnFlash > 0.55
+            ? const Color(0xFFDC2626)
+            : const Color(0xFF1E293B);
+        canvas.drawCircle(bc, br, _fillPaint);
+        _strokePaint
+          ..color = const Color(0xFF0F172A)
+          ..strokeWidth = 1.8;
+        canvas.drawCircle(bc, br, _strokePaint);
+        _fillPaint.color = const Color(0xFF94A3B8).withAlpha(190);
+        canvas.drawCircle(bc.translate(-br * 0.30, -br * 0.30), br * 0.25, _fillPaint);
+        // Dây ngòi cháy tóe lửa trên đỉnh bom
+        final tip = bc.translate(br * 0.55, -br * 1.15);
+        _strokePaint
+          ..color = const Color(0xFFFDE68A)
+          ..strokeWidth = 1.8;
+        canvas.drawLine(bc.translate(0, -br * 0.92), tip, _strokePaint);
+        _fillPaint.color = const Color(0xFFF97316);
+        canvas.drawCircle(tip, 3.6 + sin(engine.matchTime * 40.0).abs() * 1.6, _fillPaint);
+        _fillPaint.color = const Color(0xFFFEF9C3);
+        canvas.drawCircle(tip, 1.9, _fillPaint);
       } else if (z.kind == ZoneKind.tornado) {
         _fillPaint.color =
             const Color(0xFF06B6D4).withAlpha((fade * 58).round());
@@ -1064,6 +1117,7 @@ class ArenaPainter extends CustomPainter {
         height: barHeight,
         ratio: u.hpRatio,
         isPlayer: isPlayer,
+        opacity: u.isStealthed ? 0.45 : 1.0,
       );
       if (u.hasShield) {
         _fillPaint.color = const Color(0xFF0F172A).withAlpha(225);
@@ -1523,6 +1577,14 @@ class ArenaPainter extends CustomPainter {
             Offset(px + dx * 6, py + dy * 6),
             _strokePaint,
           );
+          break;
+        case ProjectileKind.pellet:
+          _fillPaint.color = const Color(0xFFFDE047).withAlpha(140);
+          canvas.drawCircle(Offset(px - dx * 4, py - dy * 4), unitScale * 0.14, _fillPaint);
+          _fillPaint.color = const Color(0xFF1E293B);
+          canvas.drawCircle(Offset(px, py), unitScale * 0.22, _fillPaint);
+          _fillPaint.color = const Color(0xFFFDE68A);
+          canvas.drawCircle(Offset(px + 1, py - 1), unitScale * 0.10, _fillPaint);
           break;
         case ProjectileKind.boomerangAxe:
           // Bóng đổ dưới đất
@@ -2158,9 +2220,10 @@ class ArenaPainter extends CustomPainter {
     required double ratio,
     required bool isPlayer,
     String? label,
+    double opacity = 1.0,
   }) {
     final bgRect = Rect.fromLTWH(cx - width / 2, top, width, height);
-    _fillPaint.color = const Color(0xFF0F172A).withAlpha(220);
+    _fillPaint.color = const Color(0xFF0F172A).withAlpha((220 * opacity).round());
     canvas.drawRRect(
       RRect.fromRectAndRadius(bgRect, Radius.circular(height / 2)),
       _fillPaint,
@@ -2169,7 +2232,8 @@ class ArenaPainter extends CustomPainter {
     final fillWidth = (width - 2.0) * ratio.clamp(0.0, 1.0);
     if (fillWidth > 0) {
       _fillPaint.color =
-          isPlayer ? const Color(0xFF0EA5E9) : const Color(0xFFDC2626);
+          (isPlayer ? const Color(0xFF0EA5E9) : const Color(0xFFDC2626))
+              .withAlpha((255 * opacity).round());
       canvas.drawRRect(
         RRect.fromRectAndRadius(
           Rect.fromLTWH(
