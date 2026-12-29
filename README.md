@@ -37,11 +37,11 @@ Game chiến thuật thẻ bài 2D offline phong cách đấu trường 2 làn �
 - **`AI vs AI`**: Khán đài xem **2 nhân vật AI tự động đấu nhau** công bằng (**cả 2 AI ngang trình `Siêu khó` với đủ 58 kỹ năng Pro**, hồi dầu `1.0×` hai bên, có nút tua **`1× / 2×`**); hiển thị **thẻ bài cả 2 bên AI nhô lên trên khay** ~`0.95s` trước khi rơi. Hai AI vẫn **tự học kinh nghiệm chiến thuật** (phép trúng/trượt, tháp hụt tầm, lính hiệu quả) mà không ghi đè thói quen chọn bài/làn của riêng bạn.
 
 ### 3 Mức độ khó
-| Mức độ | Dầu AI địch | Máu trụ AI địch | Sát thương trụ AI địch | Tốc độ phản ứng AI |
-| :--- | :---: | :---: | :---: | :---: |
-| **Trung bình** | `1.00×` | `1.10×` | `1.00×` | `0.72s` |
-| **Khó** | `1.05×` (+5%) | `1.25×` | `1.10×` (+10%) | `0.45s` |
-| **Siêu khó** | `1.10×` (+10%) | `1.55×` | `1.15×` (+15%) | `0.30s` |
+| Mức độ | Dầu AI địch | Máu trụ AI địch | Sát thương trụ AI địch | Delay counter | Nhịp phản ứng |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Trung bình** | `1.00×` | `1.10×` | `1.00×` | `1.10s` | `0.72s` |
+| **Khó** | `1.10×` (+10%) | `1.25×` | `1.10×` (+10%) | `0.80s` | `0.45s` |
+| **Siêu khó** | `1.15×` (+15%) | `1.55×` | `1.15×` (+15%) | `0.55s` | `0.30s` |
 
 ---
 

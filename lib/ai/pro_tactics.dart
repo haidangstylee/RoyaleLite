@@ -85,8 +85,9 @@ class EnemyCycleTracker {
     double? y,
     double matchTime = 0.0,
     required bool isPlayerTeam,
+    bool isTwoVsTwo = false,
   }) {
-    elixirSpentByEnemy += card.elixir;
+    elixirSpentByEnemy += card.elixir * (isTwoVsTwo ? 0.5 : 1.0);
     seenCards.add(card.id);
     recentQueue.remove(card.id);
     recentQueue.add(card.id);
@@ -432,18 +433,24 @@ class ProTactics {
     return null;
   }
 
-  /// Kỹ năng #36: Phép đón đầu khi Win-Condition sắp áp sát tháp địch
+  /// Kỹ năng #36: Phép đón đầu khi Win-Condition sắp áp sát tháp địch (có kiểm tra dầu dư)
   static (double, double, double)? findPredictiveSpell(
     GameEngine engine,
     CardModel spell,
     EnemyCycleTracker tracker, {
     required bool isPlayerTeam,
     required double skill,
+    required double currentElixir,
   }) {
     if (skill < 0.70 || !tracker.enemyHasSwarm) return null;
     if (spell.spellKind != SpellKind.log &&
         spell.spellKind != SpellKind.arrows &&
         spell.spellKind != SpellKind.fireball) {
+      return null;
+    }
+    if (spell.spellKind == SpellKind.fireball) {
+      if (currentElixir < 7.0) return null;
+    } else if (currentElixir < spell.elixir + 2.0) {
       return null;
     }
     final myTeam = isPlayerTeam ? Team.player : Team.ai;
@@ -551,40 +558,9 @@ class ProTactics {
       );
     }
 
-    // #23: Thả tank phụ sau lưng Executioner / Hunter để xoay hướng đạn khỏi tháp
-    if (crossed &&
-        !card.isSwarm &&
-        card.category == CardCategory.melee &&
-        (front.unitCode == 'executioner' || front.unitCode == 'hunter') &&
-        skill >= 0.68) {
-      final behindY = isPlayerTeam
-          ? (front.y - 0.9).clamp(ArenaConstants.riverBottom + 0.3, 18.8)
-          : (front.y + 0.9).clamp(5.2, ArenaConstants.riverTop - 0.3);
-      return (front.x.clamp(1.4, ArenaConstants.width - 1.4), behindY);
-    }
-
-    // #2 gốc: Cross-Lane Kiting — kéo P.E.K.K.A / Mega Knight / Prince qua giữa sân ăn 2 trụ
-    final isKiteable = front.unitCode == 'pekka' ||
-        front.unitCode == 'mini_pekka' ||
-        front.unitCode == 'prince' ||
-        front.unitCode == 'dark_prince' ||
-        front.unitCode == 'mega_knight' ||
-        front.unitCode == 'giant_skeleton' ||
-        front.unitCode == 'valkyrie';
-    final isKiter = card.id == 'ice_golem' ||
-        card.id == 'knight' ||
-        card.id == 'guards' ||
-        card.id == 'goblin_gang' ||
-        card.id == 'bats';
-    if (isKiteable && isKiter && crossed && skill >= 0.60) {
-      final lane = ArenaConstants.laneOfX(front.x);
-      final kiteX = lane == 0 ? 10.6 : 7.4;
-      final kiteY = isPlayerTeam ? 14.3 : 9.7;
-      return (kiteX, kiteY);
-    }
-
-    // #19: Tránh thả bầy vào tầm nhảy 2.6–4.2 ô của Mega Knight (đặt sát < 2.0 hoặc bỏ qua)
+    // #19: Tránh thả bầy vào tầm nhảy 2.6–4.2 ô của Mega Knight (ưu tiên trước Kiting)
     if (front.unitCode == 'mega_knight' &&
+        crossed &&
         card.category != CardCategory.ranged &&
         card.category != CardCategory.flying) {
       final mx = front.x.clamp(1.5, ArenaConstants.width - 1.5);
@@ -592,6 +568,41 @@ class ProTactics {
           ? (front.y + 0.85).clamp(ArenaConstants.riverBottom + 0.35, 19.0)
           : (front.y - 0.85).clamp(5.0, ArenaConstants.riverTop - 0.35);
       return (mx, my);
+    }
+
+    // #23: Thả tank phụ sau lưng Executioner / Hunter (chỉ khi đã qua cầu ≥ 1.2 ô để đủ chỗ)
+    final deepCrossed = isPlayerTeam
+        ? front.y >= ArenaConstants.riverBottom + 1.2
+        : front.y <= ArenaConstants.riverTop - 1.2;
+    if (deepCrossed &&
+        !card.isSwarm &&
+        card.category == CardCategory.melee &&
+        (front.unitCode == 'executioner' || front.unitCode == 'hunter') &&
+        skill >= 0.68) {
+      final behindY = isPlayerTeam
+          ? (front.y - 0.95).clamp(ArenaConstants.riverBottom + 0.3, 18.8)
+          : (front.y + 0.95).clamp(5.2, ArenaConstants.riverTop - 0.3);
+      return (front.x.clamp(1.4, ArenaConstants.width - 1.4), behindY);
+    }
+
+    // #2 gốc: Cross-Lane Kiting — kéo P.E.K.K.A / Prince qua giữa sân (chỉ khi chưa sát tháp Queen)
+    final canKiteY = isPlayerTeam ? front.y <= 16.2 : front.y >= 7.8;
+    final isKiteable = front.unitCode == 'pekka' ||
+        front.unitCode == 'mini_pekka' ||
+        front.unitCode == 'prince' ||
+        front.unitCode == 'dark_prince' ||
+        front.unitCode == 'giant_skeleton' ||
+        front.unitCode == 'valkyrie';
+    final isKiter = card.id == 'ice_golem' ||
+        card.id == 'knight' ||
+        card.id == 'guards' ||
+        card.id == 'goblin_gang' ||
+        card.id == 'bats';
+    if (isKiteable && isKiter && crossed && canKiteY && skill >= 0.60) {
+      final lane = ArenaConstants.laneOfX(front.x);
+      final kiteX = lane == 0 ? 10.6 : 7.4;
+      final kiteY = isPlayerTeam ? 14.3 : 9.7;
+      return (kiteX, kiteY);
     }
 
     // #6 gốc: Anti-Spell Spacing cho lính tầm xa (tránh chồng sát tháp Queen hoặc bạn)

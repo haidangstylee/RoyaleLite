@@ -19,7 +19,7 @@ extension GameModeX on GameMode {
   String get description {
     switch (this) {
       case GameMode.oneVsOne:
-        return 'Solo 1v1 đối đầu 1 trong 10 nhân vật AI';
+        return 'Solo 1v1 đối đầu 1 trong 20 nhân vật AI';
       case GameMode.twoVsTwo:
         return 'Bạn + 1 Đồng đội AI đấu 2 AI đối thủ (tháp +45% HP)';
       case GameMode.aiVsAi:
@@ -43,23 +43,35 @@ extension AiDifficultyX on AiDifficulty {
   String get description {
     switch (this) {
       case AiDifficulty.medium:
-        return 'Dầu ngang bạn (1.00x) • Trụ địch 1.10x HP • Phản ứng 0.55s';
+        return 'Dầu 1.00x • HP trụ 1.10x • ST trụ 1.00x • Trễ 1.10s';
       case AiDifficulty.hard:
-        return 'Dầu địch +5% (1.05x) • Trụ địch 1.25x HP • Phản ứng 0.28s';
+        return 'Dầu +10% (1.10x) • HP trụ 1.25x • ST trụ +10% • Trễ 0.80s';
       case AiDifficulty.superHard:
-        return 'Dầu địch +10% (1.10x) • Trụ địch 1.55x HP • Phản ứng 0.16s';
+        return 'Dầu +15% (1.15x) • HP trụ 1.55x • ST trụ +15% • Trễ 0.55s';
     }
   }
 
-  /// Trung bình ngang bạn (1.00×), Khó +5% (1.05×), Siêu khó +10% (1.10×)
+  /// Trung bình ngang bạn (1.00×), Khó +10% (1.10×), Siêu khó +15% (1.15×)
   double get elixirRateMultiplier {
     switch (this) {
       case AiDifficulty.medium:
         return 1.00;
       case AiDifficulty.hard:
-        return 1.05;
-      case AiDifficulty.superHard:
         return 1.10;
+      case AiDifficulty.superHard:
+        return 1.15;
+    }
+  }
+
+  /// Độ trễ tối thiểu sau khi đối thủ vừa thả bài (giây)
+  double get counterDeployDelay {
+    switch (this) {
+      case AiDifficulty.medium:
+        return 1.10;
+      case AiDifficulty.hard:
+        return 0.80;
+      case AiDifficulty.superHard:
+        return 0.55;
     }
   }
 

@@ -541,14 +541,27 @@ class GameEngine extends ChangeNotifier {
     previewY = null;
 
     playerHasPlayedCard = true;
-    _ai.observeEnemyCard(card, x: x, y: y, matchTime: matchTime);
-    _ai2?.observeEnemyCard(card, x: x, y: y, matchTime: matchTime);
+    _ai.observeEnemyCard(
+      card,
+      x: x,
+      y: y,
+      matchTime: matchTime,
+      isTwoVsTwo: isTwoVsTwo,
+    );
+    _ai2?.observeEnemyCard(
+      card,
+      x: x,
+      y: y,
+      matchTime: matchTime,
+      isTwoVsTwo: isTwoVsTwo,
+    );
     if (!isAiVsAi) {
       AiMemory.instance.recordEnemyCard(card.id, ArenaConstants.laneOfX(x));
     }
-    // Giãn nhịp tự nhiên giống con người để AI không thả counter ngay lập tức
-    _aiTeamDeployCooldown = max(_aiTeamDeployCooldown, 1.15);
-    _blueTeamDeployCooldown = max(_blueTeamDeployCooldown, 1.15);
+    // Độ trễ phản ứng theo độ khó: Trung bình 1.10s, Khó 0.80s, Siêu khó 0.55s
+    final cDelay = difficulty.counterDeployDelay;
+    _aiTeamDeployCooldown = max(_aiTeamDeployCooldown, cDelay);
+    _blueTeamDeployCooldown = max(_blueTeamDeployCooldown, cDelay);
     _executeCard(Team.player, card, x, y);
     onHaptic?.call(HapticKind.dropCard);
     _emitHudNow();
@@ -612,8 +625,10 @@ class GameEngine extends ChangeNotifier {
       allyElixir -= card.elixir;
       playerHasPlayedCard = true;
       _blueTeamDeployCooldown = deployGap;
-      _aiTeamDeployCooldown =
-          max(_aiTeamDeployCooldown, isAiVsAi ? 1.15 : 0.75);
+      _aiTeamDeployCooldown = max(
+        _aiTeamDeployCooldown,
+        isAiVsAi ? 0.70 : difficulty.counterDeployDelay,
+      );
     } else if (seatIndex == 2) {
       ai2Elixir -= card.elixir;
       aiTeamHasPlayedCard = true;
@@ -623,15 +638,33 @@ class GameEngine extends ChangeNotifier {
       aiTeamHasPlayedCard = true;
       _aiTeamDeployCooldown = deployGap;
       if (isAiVsAi) {
-        _blueTeamDeployCooldown = max(_blueTeamDeployCooldown, 1.15);
+        _blueTeamDeployCooldown = max(_blueTeamDeployCooldown, 0.70);
       }
     }
     deck.playCardAt(handIndex);
     if (isAlly) {
-      _ai.observeEnemyCard(card, x: clampedX, y: clampedY, matchTime: matchTime);
-      _ai2?.observeEnemyCard(card, x: clampedX, y: clampedY, matchTime: matchTime);
+      _ai.observeEnemyCard(
+        card,
+        x: clampedX,
+        y: clampedY,
+        matchTime: matchTime,
+        isTwoVsTwo: isTwoVsTwo,
+      );
+      _ai2?.observeEnemyCard(
+        card,
+        x: clampedX,
+        y: clampedY,
+        matchTime: matchTime,
+        isTwoVsTwo: isTwoVsTwo,
+      );
     } else {
-      _allyAi?.observeEnemyCard(card, x: clampedX, y: clampedY, matchTime: matchTime);
+      _allyAi?.observeEnemyCard(
+        card,
+        x: clampedX,
+        y: clampedY,
+        matchTime: matchTime,
+        isTwoVsTwo: isTwoVsTwo,
+      );
     }
     _executeCard(team, card, clampedX, clampedY);
 

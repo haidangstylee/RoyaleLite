@@ -93,14 +93,18 @@ class AiController {
     double? x,
     double? y,
     double matchTime = 0.0,
+    bool isTwoVsTwo = false,
   }) {
-    _estimatedEnemyElixir = max(0.0, _estimatedEnemyElixir - card.elixir);
+    final scale = isTwoVsTwo ? 0.5 : 1.0;
+    _estimatedEnemyElixir =
+        max(0.0, _estimatedEnemyElixir - card.elixir * scale);
     _tracker.observeEnemyPlay(
       card,
       x: x,
       y: y,
       matchTime: matchTime,
       isPlayerTeam: _isPlayerTeam,
+      isTwoVsTwo: isTwoVsTwo,
     );
   }
 
@@ -226,12 +230,20 @@ class AiController {
     final hasAnyAlliedTank = _findForwardAlliedTank(engine) != null;
     final deckHasSwarm = List.generate(4, (i) => deck.cardAt(i))
         .any((c) => c.isSwarm);
-    final allyIntentCardId = (_isPlayerTeam &&
-            engine.isTwoVsTwo &&
-            engine.allyIntentHandIndex != null &&
-            engine.allyDeck != null)
-        ? engine.allyDeck!.cardAt(engine.allyIntentHandIndex!).id
-        : null;
+    String? allyIntentCardId;
+    if (engine.isTwoVsTwo && _isPlayerTeam) {
+      final selIdx = engine.selectedHandIndex;
+      if (selIdx != null && selIdx >= 0 && selIdx < 4) {
+        allyIntentCardId = engine.playerDeck.cardAt(selIdx).id;
+      } else {
+        for (final u in engine.units) {
+          if (u.team == team && !u.isDead && u.isDeploying) {
+            allyIntentCardId = u.cardId;
+            break;
+          }
+        }
+      }
+    }
     final isLatePhase = engine.isDoubleElixir ||
         engine.phase == MatchPhase.overtime ||
         engine.matchTime >= 120.0;
@@ -375,6 +387,7 @@ class AiController {
             y: stVal.$2,
             score: stVal.$3,
           ));
+          continue;
         }
       }
       final pred = ProTactics.findPredictiveSpell(
@@ -383,6 +396,7 @@ class AiController {
         _tracker,
         isPlayerTeam: _isPlayerTeam,
         skill: skill,
+        currentElixir: currentElixir,
       );
       if (pred != null &&
           !_hasIncomingAlliedSpellNear(engine, pred.$1, pred.$2, 2.6)) {
@@ -820,8 +834,9 @@ class AiController {
 
     final shouldPush = (primaryThreat <= (isRushStyle ? 2.8 : 1.0) &&
             currentElixir >= pushElixirThreshold) ||
-        currentElixir >= 9.6 ||
+        (currentElixir >= 9.6 && primaryThreat <= 4.0) ||
         (_tracker.hasRecentHeavyCommit(engine.matchTime) &&
+            primaryThreat <= 3.5 &&
             currentElixir >= 4.8 &&
             skill >= 0.55);
 
@@ -1219,6 +1234,12 @@ class AiController {
   }
 
   int _chooseStrategicPushLane(GameEngine engine, AiPlaystyle style) {
+    // Khi đối thủ vừa thả bài nặng (vd. P.E.K.K.A / Golem cuối nhà) -> đánh úp đúng làn ngược lại!
+    if (_tracker.hasRecentHeavyCommit(engine.matchTime) &&
+        _tracker.lastHeavyLane != null &&
+        ProTactics.skillLevelFor(difficulty) >= 0.55) {
+      return _tracker.lastHeavyLane == 0 ? 2 : 0;
+    }
     // Học làn đối thủ hay đẩy → ưu tiên đánh úp làn ngược lại (tránh đâm thẳng vào vùng thủ quen)
     final favLane = AiMemory.instance.enemyFavoriteLane;
     if (favLane != -1 && _rng.nextDouble() < 0.42) {
