@@ -1167,27 +1167,29 @@ class GameEngine extends ChangeNotifier {
     if (impactFlashTimer > 0.0) {
       impactFlashTimer = max(0.0, impactFlashTimer - dt);
     }
-    _dustTimer += dt;
-    if (_dustTimer >= 0.18) {
-      _dustTimer = 0.0;
-      for (final u in units) {
-        if (u.isDead || u.isDeploying || u.isFlying || u.isFrozen) continue;
-        if (u.isCharged ||
-            u.unitCode == 'giant' ||
-            u.unitCode == 'mini_golem' ||
-            u.unitCode == 'pekka' ||
-            u.unitCode == 'hog_rider') {
-          _spawnBurst(
-            u.x,
-            u.y + u.radius * 0.35,
-            count: u.isCharged ? 2 : 1,
-            color: u.isCharged
-                ? const Color(0xFFFDE047)
-                : const Color(0xFFE7E5E4),
-            speed: u.isCharged ? 2.2 : 1.1,
-            shape: ParticleShape.circle,
-            size: u.isCharged ? 2.8 : 2.2,
-          );
+    if (phase != MatchPhase.tiebreaker) {
+      _dustTimer += dt;
+      if (_dustTimer >= 0.18) {
+        _dustTimer = 0.0;
+        for (final u in units) {
+          if (u.isDead || u.isDeploying || u.isFlying || u.isFrozen) continue;
+          if (u.isCharged ||
+              u.unitCode == 'giant' ||
+              u.unitCode == 'mini_golem' ||
+              u.unitCode == 'pekka' ||
+              u.unitCode == 'hog_rider') {
+            _spawnBurst(
+              u.x,
+              u.y + u.radius * 0.35,
+              count: u.isCharged ? 2 : 1,
+              color: u.isCharged
+                  ? const Color(0xFFFDE047)
+                  : const Color(0xFFE7E5E4),
+              speed: u.isCharged ? 2.2 : 1.1,
+              shape: ParticleShape.circle,
+              size: u.isCharged ? 2.8 : 2.2,
+            );
+          }
         }
       }
     }
@@ -1368,15 +1370,15 @@ class GameEngine extends ChangeNotifier {
           );
         }
       }
+      _updateActiveZones(dt);
+      _updateTowers(dt);
+      _updateUnits(dt);
+      _applyUnitSeparation(dt);
+      _processDeaths();
+      _updateProjectiles(dt);
+      _processDeaths();
     }
 
-    _updateActiveZones(dt);
-    _updateTowers(dt);
-    _updateUnits(dt);
-    _applyUnitSeparation(dt);
-    _processDeaths();
-    _updateProjectiles(dt);
-    _processDeaths();
     _updateEffects(dt);
     _updateDecals(dt);
     _updateParticles(dt);
@@ -1593,6 +1595,19 @@ class GameEngine extends ChangeNotifier {
         selectedHandIndex = null;
         previewX = null;
         previewY = null;
+        aiIntentHandIndex = null;
+        _aiIntentTimer = 0.0;
+        allyIntentHandIndex = null;
+        _allyIntentTimer = 0.0;
+        projectiles.clear();
+        activeZones.clear();
+        for (final u in units) {
+          u.hitFlashTimer = 0.0;
+        }
+        for (final t in towers) {
+          t.hitFlashTimer = 0.0;
+          t.recoilTimer = 0.0;
+        }
         _showBanner('TIEBREAKER!', 0.8);
         onHaptic?.call(HapticKind.phaseAlert);
         onSfx?.call(SfxKind.fanfareAlert, 0.96);
@@ -1610,14 +1625,37 @@ class GameEngine extends ChangeNotifier {
 
     for (final t in towers) {
       if (t.isDestroyed) continue;
+      if (t.hitFlashTimer > 0.0) {
+        t.hitFlashTimer = max(0.0, t.hitFlashTimer - dt);
+      }
+      if (t.recoilTimer > 0.0) {
+        t.recoilTimer = max(0.0, t.recoilTimer - dt);
+      }
+      if (t.kingActivateTimer > 0.0) {
+        t.kingActivateTimer = max(0.0, t.kingActivateTimer - dt);
+      }
       t.hp = max(0.0, t.hp - drain);
-      t.hitFlashTimer = 0.08;
       if (t.team == Team.player) {
         if (t.hp < lowestPlayerHp) lowestPlayerHp = t.hp;
         if (t.hp <= 0.0) {
           t.isDestroyed = true;
           playerLostTower = true;
           aiCrowns = min(3, aiCrowns + (t.type == TowerType.king ? 3 : 1));
+          _addEffect(SpellEffectModel(
+            kind: EffectKind.towerCollapse,
+            x: t.x,
+            y: t.y,
+            radius: t.radius * 2.5,
+            color: const Color(0xFFF59E0B),
+            duration: 0.85,
+          ));
+          _addDecal(GroundDecal(
+            kind: DecalKind.rubble,
+            x: t.x,
+            y: t.y,
+            radius: t.radius * 1.45,
+            duration: 180.0,
+          ));
         }
       } else {
         if (t.hp < lowestAiHp) lowestAiHp = t.hp;
@@ -1626,11 +1664,29 @@ class GameEngine extends ChangeNotifier {
           aiLostTower = true;
           playerCrowns =
               min(3, playerCrowns + (t.type == TowerType.king ? 3 : 1));
+          _addEffect(SpellEffectModel(
+            kind: EffectKind.towerCollapse,
+            x: t.x,
+            y: t.y,
+            radius: t.radius * 2.5,
+            color: const Color(0xFFF59E0B),
+            duration: 0.85,
+          ));
+          _addDecal(GroundDecal(
+            kind: DecalKind.rubble,
+            x: t.x,
+            y: t.y,
+            radius: t.radius * 1.45,
+            duration: 180.0,
+          ));
         }
       }
     }
 
     if (playerLostTower || aiLostTower) {
+      _triggerShake(0.38, 7.5);
+      onHaptic?.call(HapticKind.towerDown);
+      onSfx?.call(SfxKind.towerDown, 1.00);
       if (aiLostTower && !playerLostTower) {
         _finishMatch(MatchResult.playerWin, 'Thắng bằng Tiebreaker');
       } else if (playerLostTower && !aiLostTower) {
