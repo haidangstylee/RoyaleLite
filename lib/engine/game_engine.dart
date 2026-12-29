@@ -66,6 +66,32 @@ class _PendingTrade {
 }
 
 class GameEngine extends ChangeNotifier {
+  static const Set<String> _unarmedTowerMeleeCodes = {
+    'giant',
+    'golem',
+    'mini_golem',
+    'ice_golem',
+    'electro_giant',
+    'goblin_brawler',
+    'mega_knight',
+    'giant_skeleton',
+    'battle_ram',
+  };
+
+  /// Tầm đánh thực tế khi mục tiêu là trụ (Balloon tiến thêm 1 ô; cận chiến tay không áp sát tường trụ)
+  static double towerAttackReachFor(UnitModel u, double towerRadius) {
+    if (u.unitCode == 'balloon') {
+      return towerRadius + 0.15;
+    }
+    if (u.unitCode == 'bat') {
+      return towerRadius * 0.85 + u.radius;
+    }
+    if (_unarmedTowerMeleeCodes.contains(u.unitCode)) {
+      return u.radius + towerRadius * 0.94 + 0.14;
+    }
+    return u.range + towerRadius;
+  }
+
   static const int _maxFloatingTexts = 44;
   static const int _maxEffects = 130;
   static const int _maxDecals = 34;
@@ -2244,7 +2270,9 @@ class GameEngine extends ChangeNotifier {
       final dist = sqrt(dx * dx + dy * dy);
       u.facingAngle = atan2(dy, dx);
 
-      final attackReach = u.range + targetRadius;
+      final attackReach = towerTarget != null
+          ? towerAttackReachFor(u, targetRadius)
+          : u.range + targetRadius;
       final insideMin = u.minRange <= 0.0 || dist >= u.minRange;
       final inAttackRange = dist <= attackReach && insideMin;
 

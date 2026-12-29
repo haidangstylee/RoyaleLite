@@ -2385,7 +2385,7 @@ class CardCatalog {
       targetPreference: TargetPreference.groundAndAir,
       movementLayer: MovementLayer.flying,
       spawnCount: 1,
-      hp: 860,
+      hp: 731,
       damage: 38,
       attackInterval: 0.40,
       moveSpeed: 1.48,
@@ -2395,7 +2395,7 @@ class CardCatalog {
         SubUnitSpec(
           unitCode: 'inferno_dragon',
           count: 1,
-          hp: 860,
+          hp: 731,
           damage: 38,
           attackInterval: 0.40,
           moveSpeed: 1.48,

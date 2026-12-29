@@ -1360,7 +1360,9 @@ class AiController {
       if (effHp <= 0.0) continue;
       final dist = u.distanceTo(myTower.x, myTower.y);
       final distToRange = max(0.0, dist - (myTower.range + u.radius));
-      final hitReach = myTower.radius + u.radius + (u.isRanged ? u.range : 0.2);
+      final hitReach = u.isRanged
+          ? myTower.radius + u.radius + u.range
+          : GameEngine.towerAttackReachFor(u, myTower.radius);
       final distToHit = max(0.0, dist - hitReach);
       final spd = (u.isFrozen || u.isStunned)
           ? 0.0
