@@ -23,7 +23,7 @@ Game chiến thuật thẻ bài 2D offline phong cách đấu trường 2 làn �
 ### Điều khiển & Cơ chế chiến đấu
 - Trên tay luôn có **4 lá bài + 1 lá kế tiếp (`Next`)**; chạm để chọn hoặc **vuốt thẳng từ khay lên sân đấu** kèm **lưới ô hợp lệ & khóa 4 góc ô đích**.
 - Thẻ càng nhiều Elixir thì **thời gian xuất hiện** (vòng đếm tiến độ vàng) và **thời gian bay bình phép** càng lâu.
-- **`The Log`** chỉ được thả ở **sân nhà mình**, xem trước đường lăn dài `9.6` ô; các phép thuật khác thả được mọi vị trí trên sân.
+- **`The Log`** chỉ được thả ở **sân nhà mình**, xem trước đường lăn dài **`11.2` ô** (lăn tới tận King Tower bên kia); các phép thuật khác thả được mọi vị trí trên sân.
 - **Đổi mục tiêu linh hoạt**: lính, công trình và tháp sẽ chuyển sang đối tượng hợp lệ **gần hơn rõ rệt** nếu **chưa tung đòn nào**; sau khi **đã ra chiêu đầu tiên**, mục tiêu được **khóa chặt** cho đến khi bị hạ, ra khỏi tầm, hoặc bị **dính sét/đóng băng** (`Zap`, phản giật `Electro Giant`, `Freeze`, `Ice Spirit` — hết khống chế sẽ chọn lại mục tiêu gần nhất và reset tia `Inferno`).
 - Mỗi phe AI chỉ thả **1 thẻ tại 1 thời điểm** để giữ nhịp giao tranh công bằng.
 
@@ -34,14 +34,14 @@ Game chiến thuật thẻ bài 2D offline phong cách đấu trường 2 làn �
 ### 3 Chế độ đấu
 - **`1v1`**: Đấu đơn đối đầu **1 trong 20 nhân vật AI** (chọn ngẫu nhiên hoặc tự chọn).
 - **`2v2`**: **Bạn + 1 Đồng đội AI** đấu **2 AI đối thủ** (máu tháp **`+45%`**, Elixir **`0.85×`/người**). Bạn thấy trực tiếp 4 lá bài của đồng đội — lá bài đồng đội sắp đánh sẽ **nhô lên & phát sáng vàng** trước khi thả.
-- **`AI vs AI`**: Khán đài xem **2 nhân vật AI tự động đấu nhau** công bằng (**cả 2 AI ngang trình `Siêu khó` với đủ 58 kỹ năng Pro**, hồi dầu `1.0×` hai bên, có nút tua **`1× / 2×`**); hiển thị **thẻ bài cả 2 bên AI nhô lên + vòng dự báo vị trí thả** trên sân ~`0.95s` trước khi rơi. Hai AI vẫn **tự học kinh nghiệm chiến thuật** (phép trúng/trượt, tháp hụt tầm, lính hiệu quả) mà không ghi đè thói quen chọn bài/làn của riêng bạn.
+- **`AI vs AI`**: Khán đài xem **2 nhân vật AI tự động đấu nhau** công bằng (**cả 2 AI ngang trình `Siêu khó` với đủ 58 kỹ năng Pro**, hồi dầu `1.0×` hai bên, có nút tua **`1× / 2×`**); hiển thị **thẻ bài cả 2 bên AI nhô lên trên khay** ~`0.95s` trước khi rơi. Hai AI vẫn **tự học kinh nghiệm chiến thuật** (phép trúng/trượt, tháp hụt tầm, lính hiệu quả) mà không ghi đè thói quen chọn bài/làn của riêng bạn.
 
 ### 3 Mức độ khó
-| Mức độ | Dầu AI địch | Máu trụ AI địch | Tốc độ phản ứng AI |
-| :--- | :---: | :---: | :---: |
-| **Trung bình** | `1.00×` | `1.10×` | `0.55s` |
-| **Khó** | `1.05×` (+5%) | `1.25×` | `0.28s` |
-| **Siêu khó** | `1.10×` (+10%) | `1.55×` | `0.16s` |
+| Mức độ | Dầu AI địch | Máu trụ AI địch | Sát thương trụ AI địch | Tốc độ phản ứng AI |
+| :--- | :---: | :---: | :---: | :---: |
+| **Trung bình** | `1.00×` | `1.10×` | `1.00×` | `0.72s` |
+| **Khó** | `1.05×` (+5%) | `1.25×` | `1.10×` (+10%) | `0.45s` |
+| **Siêu khó** | `1.10×` (+10%) | `1.55×` | `1.15×` (+15%) | `0.30s` |
 
 ---
 
@@ -100,7 +100,7 @@ Game chiến thuật thẻ bài 2D offline phong cách đấu trường 2 làn �
 ### Phép thuật
 - `Arrows` *(mưa tên diện rộng)*, `Fireball` *(sát thương lớn, đẩy lùi)*, `Zap` *(giật sét, choáng ngắn)*, `Freeze` *(đóng băng lính & trụ)*, `Rage` *(tăng tốc đánh/chạy đồng minh)*, `Poison` *(độc rút máu & làm chậm theo thời gian)*.
 - **Mới**:
-  - `The Log`: **chỉ thả ở sân nhà mình**, khúc gỗ gai **lăn `9.6` ô** gây sát thương & đẩy lùi liên tục mọi lính mặt đất + trụ trên đường lăn.
+  - `The Log`: **chỉ thả ở sân nhà mình**, khúc gỗ gai **lăn `11.2` ô** (tới tận King Tower địch) gây sát thương & đẩy lùi liên tục mọi lính mặt đất + trụ trên đường lăn.
   - `Tornado`: xoáy hút gom địch (không hút công trình) về tâm và gây sát thương.
 
 ---

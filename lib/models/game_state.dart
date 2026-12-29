@@ -75,15 +75,27 @@ extension AiDifficultyX on AiDifficulty {
     }
   }
 
-  /// Tốc độ phản ứng AI (giây)
+  /// Hệ số sát thương trụ của AI địch (Trung bình 1.0×, Khó +10%, Siêu khó +15%)
+  double get enemyTowerDamageMultiplier {
+    switch (this) {
+      case AiDifficulty.medium:
+        return 1.00;
+      case AiDifficulty.hard:
+        return 1.10;
+      case AiDifficulty.superHard:
+        return 1.15;
+    }
+  }
+
+  /// Tốc độ phản ứng AI (giây — thêm độ trễ tự nhiên giống người chơi)
   double get reactionInterval {
     switch (this) {
       case AiDifficulty.medium:
-        return 0.55;
+        return 0.72;
       case AiDifficulty.hard:
-        return 0.28;
+        return 0.45;
       case AiDifficulty.superHard:
-        return 0.16;
+        return 0.30;
     }
   }
 }

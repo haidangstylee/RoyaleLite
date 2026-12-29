@@ -59,6 +59,7 @@ class ArenaConstants {
   static List<TowerModel> createInitialTowers({
     double hpMultiplier = 1.0,
     double aiHpMultiplier = 1.0,
+    double aiDamageMultiplier = 1.0,
     QueenTowerMode playerQueenMode = QueenTowerMode.classic,
     QueenTowerMode opponentQueenMode = QueenTowerMode.classic,
   }) {
@@ -66,6 +67,8 @@ class ArenaConstants {
     final kHp = kingHp * hpMultiplier;
     final ePHp = princessHp * hpMultiplier * aiHpMultiplier;
     final eKHp = kingHp * hpMultiplier * aiHpMultiplier;
+    final ePDamage = opponentQueenMode.damage * aiDamageMultiplier;
+    final eKDamage = kingDamage * aiDamageMultiplier;
     return [
       TowerModel(
         id: 'ai_king',
@@ -76,7 +79,7 @@ class ArenaConstants {
         y: 2.35,
         radius: kingRadius,
         maxHp: eKHp,
-        damage: kingDamage,
+        damage: eKDamage,
         attackInterval: kingInterval,
         range: kingRange,
         isActive: false,
@@ -90,7 +93,7 @@ class ArenaConstants {
         y: princessY,
         radius: princessRadius,
         maxHp: ePHp,
-        damage: opponentQueenMode.damage,
+        damage: ePDamage,
         attackInterval: opponentQueenMode.attackInterval,
         range: princessRange,
         isActive: true,
@@ -105,7 +108,7 @@ class ArenaConstants {
         y: princessY,
         radius: princessRadius,
         maxHp: ePHp,
-        damage: opponentQueenMode.damage,
+        damage: ePDamage,
         attackInterval: opponentQueenMode.attackInterval,
         range: princessRange,
         isActive: true,

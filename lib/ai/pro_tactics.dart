@@ -213,7 +213,7 @@ class ProTactics {
     return best.isFinite ? best : 0.0;
   }
 
-  /// Kỹ năng #47: Dứt điểm chính xác bằng phép (kể cả `The Log` lăn trúng Queen từ sân nhà!)
+  /// Kỹ năng #47: Dứt điểm chính xác bằng phép (kể cả `The Log` lăn tới Queen hoặc King từ sân nhà!)
   static (double, double)? logLethalTarget(
     GameEngine engine,
     CardModel logCard, {
@@ -222,13 +222,12 @@ class ProTactics {
     final enemyTeam = isPlayerTeam ? Team.ai : Team.player;
     for (final t in engine.towers) {
       if (t.team != enemyTeam || t.isDestroyed) continue;
-      if (t.type != TowerType.princess) continue;
       if (t.hp > logCard.crownTowerSpellDamage) continue;
       final dropY = isPlayerTeam
           ? ArenaConstants.riverBottom + 0.45
           : ArenaConstants.riverTop - 0.45;
       final rollDist = (t.y - dropY).abs();
-      if (rollDist <= 9.4) {
+      if (rollDist <= 11.0) {
         return (t.x, dropY);
       }
     }

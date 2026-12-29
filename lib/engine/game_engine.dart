@@ -293,6 +293,8 @@ class GameEngine extends ChangeNotifier {
         hpMultiplier:
             isTwoVsTwo ? ArenaConstants.twoVsTwoTowerHpMultiplier : 1.0,
         aiHpMultiplier: isAiVsAi ? 1.0 : difficulty.enemyTowerHpMultiplier,
+        aiDamageMultiplier:
+            isAiVsAi ? 1.0 : difficulty.enemyTowerDamageMultiplier,
         playerQueenMode: playerQueenMode,
         opponentQueenMode: opponentQueenMode,
       ));
@@ -544,9 +546,9 @@ class GameEngine extends ChangeNotifier {
     if (!isAiVsAi) {
       AiMemory.instance.recordEnemyCard(card.id, ArenaConstants.laneOfX(x));
     }
-    // Giãn nhịp để địch & đồng đội AI không thả trùng đúng thời điểm bạn vừa thả
-    _aiTeamDeployCooldown = max(_aiTeamDeployCooldown, 0.70);
-    _blueTeamDeployCooldown = max(_blueTeamDeployCooldown, 0.85);
+    // Giãn nhịp tự nhiên giống con người để AI không thả counter ngay lập tức
+    _aiTeamDeployCooldown = max(_aiTeamDeployCooldown, 1.15);
+    _blueTeamDeployCooldown = max(_blueTeamDeployCooldown, 1.15);
     _executeCard(Team.player, card, x, y);
     onHaptic?.call(HapticKind.dropCard);
     _emitHudNow();
@@ -610,7 +612,8 @@ class GameEngine extends ChangeNotifier {
       allyElixir -= card.elixir;
       playerHasPlayedCard = true;
       _blueTeamDeployCooldown = deployGap;
-      _aiTeamDeployCooldown = max(_aiTeamDeployCooldown, 0.45);
+      _aiTeamDeployCooldown =
+          max(_aiTeamDeployCooldown, isAiVsAi ? 1.15 : 0.75);
     } else if (seatIndex == 2) {
       ai2Elixir -= card.elixir;
       aiTeamHasPlayedCard = true;
@@ -620,7 +623,7 @@ class GameEngine extends ChangeNotifier {
       aiTeamHasPlayedCard = true;
       _aiTeamDeployCooldown = deployGap;
       if (isAiVsAi) {
-        _blueTeamDeployCooldown = max(_blueTeamDeployCooldown, 0.45);
+        _blueTeamDeployCooldown = max(_blueTeamDeployCooldown, 1.15);
       }
     }
     deck.playCardAt(handIndex);
@@ -923,8 +926,8 @@ class GameEngine extends ChangeNotifier {
           startY: y,
           targetX: x,
           targetY: team == Team.player
-              ? max(0.8, y - 9.6)
-              : min(ArenaConstants.height - 0.8, y + 9.6),
+              ? max(0.8, y - 11.2)
+              : min(ArenaConstants.height - 0.8, y + 11.2),
           speed: 0.0,
           damage: card.damage,
           splashRadius: card.spellRadius,
