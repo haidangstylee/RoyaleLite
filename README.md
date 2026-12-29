@@ -47,8 +47,8 @@ Game chiến thuật thẻ bài 2D offline phong cách đấu trường 2 làn �
 
 ## Hệ thống 20 Nhân vật AI & Học hỏi thích nghi
 - **20 nhân vật có tên và 20 lối đánh riêng biệt** (*Chỉ thủ, Chỉ công, Kiểm soát, Phép lan, Đóng băng, Đập nặng, Biển quân, Đột kích, Phản làn, Trùm toàn diện, Không kích, Chia 2 làn, Xoay phép, Pháo tỉa, Pháo đài, Bẫy phép, Quay nhanh, Bộc phá, Bào mòn, Bùng nổ x2*).
-- Các nhân vật đều sử dụng đủ **64 thẻ bài** (bao gồm 12 công trình phòng thủ), biết **đặt tháp theo đúng tầm bắn & né vùng mù**, **né bom rơi `1.5s`**, **ước tính Elixir đối thủ** để trừng phạt phản làn và **tránh thả bầy đàn vào vòng sét `Electro Giant`**.
-- **Trí nhớ AI học hỏi (dùng chung)**: AI tự động ghi nhớ **thẻ bài & làn đường bạn hay đánh**, đồng thời **rút kinh nghiệm từ sai lầm** (phép hụt, tháp đặt hụt tầm `0` phát bắn, lính chết sớm) để chơi ngày càng khôn ngoan hơn. Có nút **Đặt lại trí nhớ AI** trong Cài đặt.
+- Các nhân vật đều sử dụng đủ **64 thẻ bài** (bao gồm 12 công trình phòng thủ), tích hợp hệ thống **58 kỹ năng Pro Player** phân tầng theo độ khó (`Trung bình` nhẹ → `Khó` chắc tay → `Siêu khó` chuẩn pro): đếm chu kỳ 4 lá địch, tính lời/lỗ Elixir, `King Tower Activation` bằng `Tornado`, `Cross-Lane Kiting`, trừng phạt làn ngược & `Pump`, `Pocket Play`, `Back-play Tank`, `Split Push`, `Counter-push`, chặn `Bandit` sát người, né tầm nhảy `Mega Knight`, quây `Sparky`/`Wizard`, xoay lưng `Executioner`/`Hunter`, áp sát `Hunter`, `Zap`/`Log` ngắt `Inferno` & `Charge`, `Predictive Spell`, `Exact Lethal` (kể cả `The Log`), `Tornado` gom vào bom `1.5s` / `Electro Giant`, phối hợp `2v2`, và né phép đôi.
+- **Trí nhớ AI học hỏi**: ghi nhớ **thẻ bài & làn đường bạn hay đánh**, đồng thời học **cặp khắc chế 1–1 riêng theo từng nhân vật** (`charCounterBonus`) và **rút kinh nghiệm từ sai lầm** (phép hụt, tháp đặt hụt tầm `0` phát bắn, lính chết sớm). Có nút **Đặt lại trí nhớ AI** trong Cài đặt.
 
 ---
 

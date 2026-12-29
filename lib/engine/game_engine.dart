@@ -539,8 +539,8 @@ class GameEngine extends ChangeNotifier {
     previewY = null;
 
     playerHasPlayedCard = true;
-    _ai.observeEnemyCard(card);
-    _ai2?.observeEnemyCard(card);
+    _ai.observeEnemyCard(card, x: x, y: y, matchTime: matchTime);
+    _ai2?.observeEnemyCard(card, x: x, y: y, matchTime: matchTime);
     if (!isAiVsAi) {
       AiMemory.instance.recordEnemyCard(card.id, ArenaConstants.laneOfX(x));
     }
@@ -624,6 +624,12 @@ class GameEngine extends ChangeNotifier {
       }
     }
     deck.playCardAt(handIndex);
+    if (isAlly) {
+      _ai.observeEnemyCard(card, x: clampedX, y: clampedY, matchTime: matchTime);
+      _ai2?.observeEnemyCard(card, x: clampedX, y: clampedY, matchTime: matchTime);
+    } else {
+      _allyAi?.observeEnemyCard(card, x: clampedX, y: clampedY, matchTime: matchTime);
+    }
     _executeCard(team, card, clampedX, clampedY);
 
     if (isAlly && allyCharacter != null && !isAiVsAi) {
@@ -3282,10 +3288,20 @@ class GameEngine extends ChangeNotifier {
       onHaptic?.call(HapticKind.spellHit);
       if (p.team == Team.ai || isAiVsAi) {
         final logHits = p.hitUnitIds.length + p.hitTowerIds.length;
+        final charId =
+            p.team == Team.ai ? aiCharacter.id : allyCharacter?.id;
         if (logHits >= 3) {
-          AiMemory.instance.recordPlayOutcome('log', reward: 1.2);
+          AiMemory.instance.recordPlayOutcome(
+            'log',
+            reward: 1.2,
+            characterId: charId,
+          );
         } else if (logHits == 0) {
-          AiMemory.instance.recordPlayOutcome('log', reward: -1.8);
+          AiMemory.instance.recordPlayOutcome(
+            'log',
+            reward: -1.8,
+            characterId: charId,
+          );
         }
       }
       return;
@@ -3538,10 +3554,19 @@ class GameEngine extends ChangeNotifier {
           : isArrows
               ? 'arrows'
               : 'fireball';
+      final charId = p.team == Team.ai ? aiCharacter.id : allyCharacter?.id;
       if (spellHits >= 3) {
-        AiMemory.instance.recordPlayOutcome(spellId, reward: 1.2);
+        AiMemory.instance.recordPlayOutcome(
+          spellId,
+          reward: 1.2,
+          characterId: charId,
+        );
       } else if (spellHits == 0) {
-        AiMemory.instance.recordPlayOutcome(spellId, reward: -1.8);
+        AiMemory.instance.recordPlayOutcome(
+          spellId,
+          reward: -1.8,
+          characterId: charId,
+        );
       }
     }
   }
@@ -3884,22 +3909,56 @@ class GameEngine extends ChangeNotifier {
     _emitHudNow();
   }
 
+  String? _findNearestEnemyCardId(UnitModel u) {
+    UnitModel? best;
+    var bestDist = double.infinity;
+    for (final other in units) {
+      if (other.team == u.team || other.isDead) continue;
+      final d = u.distanceTo(other.x, other.y);
+      if (d <= 6.5 && d < bestDist) {
+        bestDist = d;
+        best = other;
+      }
+    }
+    return best?.cardId;
+  }
+
   void _processDeaths() {
     final specialDeaths = <UnitModel>[];
     for (final u in units) {
       if (!u.isDead) continue;
       if (u.team == Team.ai || isAiVsAi) {
+        final charId = u.team == Team.ai ? aiCharacter.id : allyCharacter?.id;
+        final againstId = _findNearestEnemyCardId(u);
         if (u.isBuilding && u.damage > 0.0) {
           if (u.attackCount == 0) {
-            AiMemory.instance.recordBuildingZeroShotMistake(u.cardId);
+            AiMemory.instance.recordBuildingZeroShotMistake(
+              u.cardId,
+              againstCardId: againstId,
+              characterId: charId,
+            );
           } else if (u.attackCount >= 3) {
-            AiMemory.instance.recordBuildingEffective(u.cardId);
+            AiMemory.instance.recordBuildingEffective(
+              u.cardId,
+              againstCardId: againstId,
+              characterId: charId,
+            );
           }
         } else if (!u.isBuilding && !u.isBuildingHunter) {
           if (u.attackCount == 0) {
-            AiMemory.instance.recordPlayOutcome(u.cardId, reward: -0.7);
+            AiMemory.instance.recordPlayOutcome(
+              u.cardId,
+              reward: -0.7,
+              againstCardId: againstId,
+              characterId: charId,
+            );
           } else if (u.attackCount >= 3) {
-            AiMemory.instance.recordPlayOutcome(u.cardId, reward: 0.45);
+            AiMemory.instance.recordPlayOutcome(
+              u.cardId,
+              reward: 0.45,
+              againstCardId: againstId,
+              characterId: charId,
+            );
           }
         }
       }

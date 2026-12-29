@@ -16,6 +16,8 @@ class AiMemory {
   final List<int> enemyLaneCount = <int>[0, 0];
   final Map<String, double> cardBonus = <String, double>{};
   final Map<String, double> counterBonus = <String, double>{};
+  final Map<String, Map<String, double>> charCounterBonus =
+      <String, Map<String, double>>{};
   double buildingOffsetBias = 0.0;
 
   static const Set<String> _swarmIds = {
@@ -81,6 +83,7 @@ class AiMemory {
     String cardId, {
     required double reward,
     String? againstCardId,
+    String? characterId,
   }) {
     final cur = cardBonus[cardId] ?? 0.0;
     cardBonus[cardId] = (cur + reward).clamp(-16.0, 16.0);
@@ -88,28 +91,66 @@ class AiMemory {
       final key = '$againstCardId|$cardId';
       final cCur = counterBonus[key] ?? 0.0;
       counterBonus[key] = (cCur + reward * 0.9).clamp(-14.0, 14.0);
+      if (characterId != null && characterId.isNotEmpty) {
+        final bucket = charCounterBonus.putIfAbsent(
+          characterId,
+          () => <String, double>{},
+        );
+        final pCur = bucket[key] ?? 0.0;
+        bucket[key] = (pCur + reward).clamp(-16.0, 16.0);
+        if (bucket.length > 28) {
+          bucket.removeWhere((_, v) => v.abs() < 0.9);
+        }
+      }
     }
   }
 
-  void recordBuildingZeroShotMistake(String cardId) {
+  void recordBuildingZeroShotMistake(
+    String cardId, {
+    String? againstCardId,
+    String? characterId,
+  }) {
     // Dịch vị trí đặt tháp hơi sát cầu hơn ở những trận sau để không bị đặt hụt tầm
     buildingOffsetBias = (buildingOffsetBias + 0.16).clamp(-0.6, 1.4);
-    recordPlayOutcome(cardId, reward: -1.6);
+    recordPlayOutcome(
+      cardId,
+      reward: -1.6,
+      againstCardId: againstCardId,
+      characterId: characterId,
+    );
   }
 
-  void recordBuildingEffective(String cardId) {
-    recordPlayOutcome(cardId, reward: 0.9);
+  void recordBuildingEffective(
+    String cardId, {
+    String? againstCardId,
+    String? characterId,
+  }) {
+    recordPlayOutcome(
+      cardId,
+      reward: 0.9,
+      againstCardId: againstCardId,
+      characterId: characterId,
+    );
   }
 
-  double scoreBonusFor(String cardId, {Iterable<String>? threatCardIds}) {
+  double scoreBonusFor(
+    String cardId, {
+    Iterable<String>? threatCardIds,
+    String? characterId,
+  }) {
     var score = cardBonus[cardId] ?? 0.0;
     if (threatCardIds != null) {
       var bestPair = 0.0;
+      final charBucket =
+          characterId != null ? charCounterBonus[characterId] : null;
       for (final enemyId in threatCardIds) {
-        final pair = counterBonus['$enemyId|$cardId'] ?? 0.0;
-        if (pair.abs() > bestPair.abs()) bestPair = pair;
+        final key = '$enemyId|$cardId';
+        final globalPair = counterBonus[key] ?? 0.0;
+        final charPair = charBucket != null ? (charBucket[key] ?? 0.0) : 0.0;
+        final combined = globalPair * 0.55 + charPair * 0.75;
+        if (combined.abs() > bestPair.abs()) bestPair = combined;
       }
-      score += bestPair;
+      score += bestPair.clamp(-14.0, 14.0);
     }
     return score;
   }
@@ -133,6 +174,11 @@ class AiMemory {
     if (counterBonus.length > 180) {
       counterBonus.removeWhere((_, v) => v.abs() < 1.0);
     }
+    charCounterBonus.forEach((_, bucket) {
+      if (bucket.length > 24) {
+        bucket.removeWhere((_, v) => v.abs() < 1.2);
+      }
+    });
   }
 
   String toJsonString() => jsonEncode({
@@ -141,6 +187,7 @@ class AiMemory {
         'lanes': enemyLaneCount,
         'bonus': cardBonus,
         'counter': counterBonus,
+        'cCounter': charCounterBonus,
         'bBias': buildingOffsetBias,
       });
 
@@ -181,6 +228,20 @@ class AiMemory {
           if (v is num) counterBonus[k] = v.toDouble().clamp(-14.0, 14.0);
         });
       }
+
+      charCounterBonus.clear();
+      final cc = decoded['cCounter'];
+      if (cc is Map<String, dynamic>) {
+        cc.forEach((charId, rawBucket) {
+          if (rawBucket is Map<String, dynamic>) {
+            final bucket = <String, double>{};
+            rawBucket.forEach((k, v) {
+              if (v is num) bucket[k] = v.toDouble().clamp(-16.0, 16.0);
+            });
+            if (bucket.isNotEmpty) charCounterBonus[charId] = bucket;
+          }
+        });
+      }
     } catch (_) {}
   }
 
@@ -191,6 +252,7 @@ class AiMemory {
     enemyLaneCount[1] = 0;
     cardBonus.clear();
     counterBonus.clear();
+    charCounterBonus.clear();
     buildingOffsetBias = 0.0;
   }
 }

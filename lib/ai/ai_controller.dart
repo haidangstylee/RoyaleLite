@@ -9,6 +9,7 @@ import '../models/game_state.dart';
 import '../models/spell_effect_model.dart';
 import '../models/unit_model.dart';
 import 'ai_memory.dart';
+import 'pro_tactics.dart';
 
 class _PlayOption {
   final int handIndex;
@@ -57,6 +58,7 @@ class AiController {
   double _decisionTimer = 0.6;
   int _lastPushLane = 0;
   double _estimatedEnemyElixir = 0.0;
+  final EnemyCycleTracker _tracker = EnemyCycleTracker();
 
   AiController({
     required this.difficulty,
@@ -76,6 +78,7 @@ class AiController {
     character = newCharacter;
     _lastPushLane = _rng.nextBool() ? 0 : 2;
     _estimatedEnemyElixir = 0.0;
+    _tracker.reset();
     final base = difficulty == AiDifficulty.superHard
         ? 0.18
         : difficulty == AiDifficulty.hard
@@ -84,9 +87,21 @@ class AiController {
     _decisionTimer = base + initialDelay;
   }
 
-  /// Ước tính Elixir đối thủ công bằng (không nhìn bài tay bí mật)
-  void observeEnemyCard(CardModel card) {
+  /// Ước tính Elixir & theo dõi chu kỳ bài đối thủ công bằng (không nhìn bài tay bí mật)
+  void observeEnemyCard(
+    CardModel card, {
+    double? x,
+    double? y,
+    double matchTime = 0.0,
+  }) {
     _estimatedEnemyElixir = max(0.0, _estimatedEnemyElixir - card.elixir);
+    _tracker.observeEnemyPlay(
+      card,
+      x: x,
+      y: y,
+      matchTime: matchTime,
+      isPlayerTeam: _isPlayerTeam,
+    );
   }
 
   void update(
@@ -120,7 +135,13 @@ class AiController {
       deck: deck,
       currentElixir: currentElixir,
       opponentHasPlayedCard: opponentHasPlayedCard,
-      playCard: playCard,
+      playCard: (idx, x, y) {
+        final ok = playCard(idx, x, y);
+        if (ok) {
+          _tracker.observeOwnPlay(deck.cardAt(idx));
+        }
+        return ok;
+      },
     );
 
     final base = difficulty.reactionInterval;
@@ -189,6 +210,28 @@ class AiController {
     required double jitter,
   }) {
     final style = character.playstyle;
+    final skill = ProTactics.skillLevelFor(difficulty);
+    final hasAlliedSiege = engine.units.any(
+      (u) =>
+          u.team == team &&
+          !u.isDead &&
+          (u.cardId == 'mortar' || u.cardId == 'xbow'),
+    );
+    final hasAlliedSurvivorPush = engine.units.any((u) {
+      if (u.team != team || u.isDead || u.isBuilding || u.hpRatio < 0.40) {
+        return false;
+      }
+      return _isPlayerTeam ? u.y <= 17.5 : u.y >= 6.5;
+    });
+    final hasAnyAlliedTank = _findForwardAlliedTank(engine) != null;
+    final deckHasSwarm = List.generate(4, (i) => deck.cardAt(i))
+        .any((c) => c.isSwarm);
+    final allyIntentCardId = (_isPlayerTeam &&
+            engine.isTwoVsTwo &&
+            engine.allyIntentHandIndex != null &&
+            engine.allyDeck != null)
+        ? engine.allyDeck!.cardAt(engine.allyIntentHandIndex!).id
+        : null;
     final isLatePhase = engine.isDoubleElixir ||
         engine.phase == MatchPhase.overtime ||
         engine.matchTime >= 120.0;
@@ -242,6 +285,113 @@ class AiController {
           x: leadPos.$1,
           y: leadPos.$2,
           score: 100.0 + allyCluster.value * 6.5 + rageBonus,
+        ));
+      }
+    }
+
+    // 1b. Kỹ năng Pro Spell: King Activation, Tornado Synergy, Zap Reset Inferno, Log Charge Interrupt, Structure Value, Predictive Spell
+    for (var i = 0; i < 4; i++) {
+      final card = deck.cardAt(i);
+      if (!card.isSpell || card.elixir > currentElixir) continue;
+      if (card.spellKind == SpellKind.tornado) {
+        final kingAct = ProTactics.findKingActivationTornado(
+          engine,
+          isPlayerTeam: _isPlayerTeam,
+          skill: skill,
+          style: style,
+        );
+        if (kingAct != null &&
+            !_hasIncomingAlliedSpellNear(engine, kingAct.$1, kingAct.$2, 2.4)) {
+          options.add(_PlayOption(
+            handIndex: i,
+            card: card,
+            x: kingAct.$1,
+            y: kingAct.$2,
+            score: kingAct.$3,
+          ));
+          continue;
+        }
+        final syn = ProTactics.findTornadoSynergy(
+          engine,
+          isPlayerTeam: _isPlayerTeam,
+          skill: skill,
+        );
+        if (syn != null &&
+            !_hasIncomingAlliedSpellNear(engine, syn.$1, syn.$2, 2.4)) {
+          options.add(_PlayOption(
+            handIndex: i,
+            card: card,
+            x: syn.$1,
+            y: syn.$2,
+            score: syn.$3,
+          ));
+        }
+      } else if (card.spellKind == SpellKind.zap) {
+        final rst = ProTactics.findZapResetTarget(
+          engine,
+          isPlayerTeam: _isPlayerTeam,
+          skill: skill,
+        );
+        if (rst != null &&
+            !_hasIncomingAlliedSpellNear(engine, rst.$1, rst.$2, 2.0)) {
+          options.add(_PlayOption(
+            handIndex: i,
+            card: card,
+            x: rst.$1,
+            y: rst.$2,
+            score: rst.$3,
+          ));
+        }
+      } else if (card.spellKind == SpellKind.log) {
+        final inter = ProTactics.findLogChargeInterrupt(
+          engine,
+          isPlayerTeam: _isPlayerTeam,
+          skill: skill,
+        );
+        if (inter != null &&
+            !_hasIncomingAlliedSpellNear(engine, inter.$1, inter.$2, 2.2)) {
+          options.add(_PlayOption(
+            handIndex: i,
+            card: card,
+            x: inter.$1,
+            y: inter.$2,
+            score: inter.$3,
+          ));
+        }
+      } else if (card.spellKind == SpellKind.fireball ||
+          card.spellKind == SpellKind.poison) {
+        final stVal = ProTactics.findStructureSpellValue(
+          engine,
+          card,
+          isPlayerTeam: _isPlayerTeam,
+          skill: skill,
+        );
+        if (stVal != null &&
+            !_hasIncomingAlliedSpellNear(engine, stVal.$1, stVal.$2, 2.3)) {
+          options.add(_PlayOption(
+            handIndex: i,
+            card: card,
+            x: stVal.$1,
+            y: stVal.$2,
+            score: stVal.$3,
+          ));
+        }
+      }
+      final pred = ProTactics.findPredictiveSpell(
+        engine,
+        card,
+        _tracker,
+        isPlayerTeam: _isPlayerTeam,
+        skill: skill,
+      );
+      if (pred != null &&
+          !_hasIncomingAlliedSpellNear(engine, pred.$1, pred.$2, 2.6)) {
+        options.add(_PlayOption(
+          handIndex: i,
+          card: card,
+          x: pred.$1,
+          y: pred.$2,
+          score: pred.$3,
         ));
       }
     }
@@ -371,6 +521,23 @@ class AiController {
         score += AiMemory.instance.scoreBonusFor(
           card.id,
           threatCardIds: threatCardIds,
+          characterId: character.id,
+        );
+        score += ProTactics.cardScoreDelta(
+          engine: engine,
+          card: card,
+          tracker: _tracker,
+          style: style,
+          currentElixir: currentElixir,
+          skill: skill,
+          isPlayerTeam: _isPlayerTeam,
+          isDefense: true,
+          hasTankOnField: hasAnyAlliedTank,
+          hasAlliedSiege: hasAlliedSiege,
+          hasAlliedSurvivorPush: hasAlliedSurvivorPush,
+          primaryThreat: primaryThreat,
+          deckHasSwarm: deckHasSwarm,
+          allyIntentCardId: allyIntentCardId,
         );
 
         // Học từ lối chơi đối thủ: giữ & ưu tiên thẻ khắc chế bộ bài bạn hay dùng
@@ -396,7 +563,7 @@ class AiController {
           score += 11.0;
         }
 
-        // Né thả bầy đàn giấy thẳng vào vòng phản sét 2.85 ô của Electro Giant
+        // Né thả bầy đàn giấy thẳng vào vòng phản sét 2.28 ô của Electro Giant
         if (hasElectroGiantThreat) {
           if (card.isSwarm) {
             score -= 48.0;
@@ -499,14 +666,16 @@ class AiController {
 
         // Trừng phạt làn ngược khi địch cạn Elixir hoặc dồn Tank nặng
         final enemyLowElixir = _estimatedEnemyElixir <= 3.0;
+        final recentHeavy = _tracker.hasRecentHeavyCommit(engine.matchTime);
         final canPunishOpposite = (style == AiPlaystyle.counterWait ||
                 style == AiPlaystyle.baitTrap ||
                 style == AiPlaystyle.dualLane ||
                 style == AiPlaystyle.hyperCycle ||
                 style == AiPlaystyle.grandmaster ||
                 enemyLowElixir ||
-                hasHeavyCommit) &&
-            currentElixir >= 6.4 &&
+                hasHeavyCommit ||
+                recentHeavy) &&
+            currentElixir >= (recentHeavy ? 4.8 : 6.4) &&
             (card.id == 'hog_rider' ||
                 card.id == 'ram_rider' ||
                 card.id == 'battle_ram' ||
@@ -516,14 +685,18 @@ class AiController {
                 card.id == 'prince' ||
                 card.id == 'dark_prince');
         if (canPunishOpposite) {
-          final oppLane = primaryLane == 0 ? 2 : 0;
-          final oppPt = _pickPushPoint(oppLane, card);
+          final heavyLane = recentHeavy && _tracker.lastHeavyLane != null
+              ? _tracker.lastHeavyLane!
+              : primaryLane;
+          final oppLane = heavyLane == 0 ? 2 : 0;
+          final oppPt = _pickPushPoint(oppLane, card, engine: engine);
           options.add(_PlayOption(
             handIndex: i,
             card: card,
             x: oppPt.$1,
             y: oppPt.$2,
             score: 89.0 +
+                (recentHeavy ? 18.0 * skill : 0.0) +
                 (style == AiPlaystyle.counterWait ||
                         style == AiPlaystyle.baitTrap
                     ? 14.0
@@ -532,8 +705,13 @@ class AiController {
           ));
         }
 
-        final defPoint =
-            _pickSmartDefensePoint(engine, primaryLane, primaryEnemies, card);
+        final defPoint = _pickSmartDefensePoint(
+          engine,
+          primaryLane,
+          primaryEnemies,
+          card,
+          skill: skill,
+        );
         options.add(_PlayOption(
           handIndex: i,
           card: card,
@@ -555,6 +733,17 @@ class AiController {
         if (card.spellKind == SpellKind.freeze ||
             card.spellKind == SpellKind.poison ||
             card.spellKind == SpellKind.fireball) {
+          // Kỹ năng #39: chỉ thả Freeze khi quân đã sát tháp để tránh hết thời gian đóng băng sớm
+          if (card.spellKind == SpellKind.freeze &&
+              skill >= 0.55 &&
+              !ProTactics.isGoodFreezeTiming(
+                engine,
+                attackingTower.$1,
+                attackingTower.$2,
+                isPlayerTeam: _isPlayerTeam,
+              )) {
+            continue;
+          }
           var bonus = 0.0;
           if (style == AiPlaystyle.frost && card.spellKind == SpellKind.freeze) {
             bonus = 24.0;
@@ -629,8 +818,12 @@ class AiController {
                         ? (engine.isDoubleElixir ? 7.8 : 9.4)
                         : (engine.isDoubleElixir ? 4.6 : 5.8);
 
-    final shouldPush = primaryThreat <= (isRushStyle ? 2.8 : 1.0) &&
-        currentElixir >= pushElixirThreshold;
+    final shouldPush = (primaryThreat <= (isRushStyle ? 2.8 : 1.0) &&
+            currentElixir >= pushElixirThreshold) ||
+        currentElixir >= 9.6 ||
+        (_tracker.hasRecentHeavyCommit(engine.matchTime) &&
+            currentElixir >= 4.8 &&
+            skill >= 0.55);
 
     if (shouldPush) {
       final chosenLane = _chooseStrategicPushLane(engine, style);
@@ -642,11 +835,53 @@ class AiController {
 
         final pushPoint = _nudgeOutOfDeathBombs(
           engine,
-          _pickPushPoint(chosenLane, card),
+          _pickPushPoint(chosenLane, card, engine: engine),
         );
         var score = 50.0 + _rng.nextDouble() * jitter;
         if (character.signatureCards.contains(card.id)) score += 16.0;
-        score += AiMemory.instance.scoreBonusFor(card.id) * 0.7;
+        score += AiMemory.instance.scoreBonusFor(
+              card.id,
+              characterId: character.id,
+            ) *
+            0.7;
+        score += ProTactics.cardScoreDelta(
+          engine: engine,
+          card: card,
+          tracker: _tracker,
+          style: style,
+          currentElixir: currentElixir,
+          skill: skill,
+          isPlayerTeam: _isPlayerTeam,
+          isDefense: false,
+          hasTankOnField: hasAnyAlliedTank,
+          hasAlliedSiege: hasAlliedSiege,
+          hasAlliedSurvivorPush: hasAlliedSurvivorPush,
+          primaryThreat: primaryThreat,
+          deckHasSwarm: deckHasSwarm,
+          allyIntentCardId: allyIntentCardId,
+        );
+        // Kỹ năng #20: Đặt sẵn Tesla khi dẫn trước hoặc rảnh ở cuối trận
+        if (card.id == 'tesla' &&
+            primaryThreat < 0.4 &&
+            currentElixir >= 8.2 &&
+            (isLatePhase || ProTactics.crownLead(engine, isPlayerTeam: _isPlayerTeam) > 0)) {
+          score += 20.0 * skill;
+        }
+        // Kỹ năng #30: Ice Golem / Knight dẫn đầu bọc Hog / Battle Ram / Balloon
+        if ((card.id == 'ice_golem' || card.id == 'knight') &&
+            List.generate(4, (k) => deck.cardAt(k)).any((c) =>
+                c.id == 'hog_rider' ||
+                c.id == 'battle_ram' ||
+                c.id == 'balloon') &&
+            currentElixir >= 7.0) {
+          score += 18.0 * skill;
+        }
+        // Kỹ năng #12: Out-cycle bằng bài rẻ 1–2E khi chưa có khắc chế/phép cần
+        if (card.elixir <= 2 &&
+            (_tracker.enemyHasHeavy || _tracker.enemyHasSwarm) &&
+            currentElixir >= 6.0) {
+          score += 12.0 * skill;
+        }
         // Không đặt X-Bow nếu không đủ dầu bảo kê
         if (card.id == 'xbow' && currentElixir < 7.0) {
           score -= 34.0;
@@ -768,10 +1003,26 @@ class AiController {
 
     for (var i = 0; i < 4; i++) {
       final card = deck.cardAt(i);
-      if (!card.isSpell ||
-          card.spellKind == SpellKind.log ||
-          card.damage <= 0 ||
-          card.elixir > currentElixir) {
+      if (!card.isSpell || card.damage <= 0 || card.elixir > currentElixir) {
+        continue;
+      }
+      if (card.spellKind == SpellKind.log) {
+        final logLethal = ProTactics.logLethalTarget(
+          engine,
+          card,
+          isPlayerTeam: _isPlayerTeam,
+        );
+        if (logLethal != null &&
+            !_hasIncomingAlliedSpellNear(
+                engine, logLethal.$1, logLethal.$2, 2.2)) {
+          return _PlayOption(
+            handIndex: i,
+            card: card,
+            x: logLethal.$1,
+            y: logLethal.$2,
+            score: 999.0,
+          );
+        }
         continue;
       }
       for (final tower in enemyTowers) {
@@ -894,6 +1145,18 @@ class AiController {
     if (myTower != null && !myTower.isDestroyed && myTower.hpRatio < 0.45) {
       score *= 1.32;
     }
+    // Kỹ năng #44: Bảo vệ tháp yếu nhất trong Overtime / cuối trận
+    if (engine.phase == MatchPhase.overtime &&
+        myTower != null &&
+        !myTower.isDestroyed) {
+      final otherId = _isPlayerTeam
+          ? (lane == 0 ? 'p_right' : 'p_left')
+          : (lane == 0 ? 'ai_right' : 'ai_left');
+      final other = engine.findTowerById(otherId);
+      if (other != null && !other.isDestroyed && myTower.hp < other.hp) {
+        score *= 1.24;
+      }
+    }
     return score;
   }
 
@@ -986,11 +1249,24 @@ class AiController {
     GameEngine engine,
     int lane,
     List<UnitModel> laneEnemies,
-    CardModel card,
-  ) {
+    CardModel card, {
+    double skill = 0.72,
+  }) {
     final baseLaneX =
         lane == 0 ? ArenaConstants.leftLaneX : ArenaConstants.rightLaneX;
     if (laneEnemies.isEmpty) return (baseLaneX, _myY(7.6));
+
+    // Kỹ năng Pro: Kite, Chặn Bandit sát, Surround, Xoay lưng splash, Hunter áp sát, Anti-Spell Spacing
+    final proPt = ProTactics.pickProDefensePoint(
+      engine,
+      laneEnemies,
+      card,
+      isPlayerTeam: _isPlayerTeam,
+      skill: skill,
+    );
+    if (proPt != null) {
+      return _nudgeOutOfDeathBombs(engine, proPt);
+    }
 
     // Khi cả Tank lẫn lính hỗ trợ đã qua sông → thả lính cận chiến cắt thẳng vào tuyến sau
     UnitModel? backlineSupport;
@@ -1083,7 +1359,13 @@ class AiController {
           : (py + dy * pullRatio).clamp(4.8, ArenaConstants.riverTop - 0.45);
     }
 
-    return _nudgeOutOfDeathBombs(engine, (px, py));
+    final antiSpellPt = ProTactics.applyBuildingAntiSpell(
+      (px, py),
+      engine,
+      isPlayerTeam: _isPlayerTeam,
+      hasAirThreat: laneEnemies.any((u) => u.isFlying),
+    );
+    return _nudgeOutOfDeathBombs(engine, antiSpellPt);
   }
 
   /// Tránh thả lính / công trình vào vùng bom rơi 1.5s sắp nổ
@@ -1108,7 +1390,23 @@ class AiController {
     return (x, y);
   }
 
-  (double, double) _pickPushPoint(int lane, CardModel card) {
+  (double, double) _pickPushPoint(
+    int lane,
+    CardModel card, {
+    GameEngine? engine,
+  }) {
+    if (engine != null) {
+      final proPush = ProTactics.pickProPushPoint(
+        engine,
+        lane,
+        card,
+        _tracker,
+        isPlayerTeam: _isPlayerTeam,
+        skill: ProTactics.skillLevelFor(difficulty),
+        isDoubleElixir: engine.isDoubleElixir,
+      );
+      if (proPush != null) return proPush;
+    }
     final baseLaneX =
         lane == 0 ? ArenaConstants.leftLaneX : ArenaConstants.rightLaneX;
     final x = (baseLaneX + (_rng.nextDouble() - 0.5) * 1.2).clamp(1.5, 16.5);
@@ -1154,7 +1452,9 @@ class AiController {
   ) {
     _ClusterResult? best;
     for (final anchor in engine.units) {
-      if (anchor.team != targetTeam || anchor.isDead) continue;
+      if (anchor.team != targetTeam || anchor.isDead || anchor.isDashing) {
+        continue;
+      }
 
       var sx = 0.0;
       var sy = 0.0;
@@ -1163,7 +1463,9 @@ class AiController {
       var count = 0;
       var value = 0.0;
       for (final other in engine.units) {
-        if (other.team != targetTeam || other.isDead) continue;
+        if (other.team != targetTeam || other.isDead || other.isDashing) {
+          continue;
+        }
         if (anchor.distanceTo(other.x, other.y) <= radius) {
           sx += other.x;
           sy += other.y;
