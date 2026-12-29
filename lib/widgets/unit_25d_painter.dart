@@ -949,19 +949,29 @@ class Unit25dPainter {
 
   double _drawValkyrie(Canvas canvas, double s, double stride, double swing, bool hit) {
     _drawLegs(canvas, s, stride, const Color(0xFF7C2D12), spread: 0.24, legW: 0.21, legH: 0.38, hit: hit);
-    // Rìu đôi khổng lồ quay tròn khi đánh
+    // Rìu đôi khổng lồ quay tròn tít khi đánh (>2 vòng xoáy)
     canvas.save();
     canvas.translate(0, -s * 0.80);
-    canvas.rotate(swing * pi * 2.0 + 0.35);
+    if (swing > 0.05) {
+      _stroke
+        ..color = const Color(0xFFFB923C).withAlpha((swing * 165).round().clamp(0, 200))
+        ..strokeWidth = max(2.8, s * 0.24);
+      canvas.drawCircle(Offset.zero, s * 0.94, _stroke);
+      _stroke
+        ..color = const Color(0xFFFEF08A).withAlpha((swing * 190).round().clamp(0, 220))
+        ..strokeWidth = max(1.4, s * 0.09);
+      canvas.drawCircle(Offset.zero, s * 1.04, _stroke);
+    }
+    canvas.rotate(swing * pi * 4.5 + 0.35);
     _stroke
       ..color = _c(_wood, hit)
       ..strokeWidth = max(2.0, s * 0.12);
-    canvas.drawLine(Offset(-s * 0.88, 0), Offset(s * 0.88, 0), _stroke);
+    canvas.drawLine(Offset(-s * 0.94, 0), Offset(s * 0.94, 0), _stroke);
     for (final side in const [-1.0, 1.0]) {
       final axe = Path()
-        ..moveTo(side * s * 0.72, -s * 0.28)
-        ..quadraticBezierTo(side * s * 1.16, 0, side * s * 0.72, s * 0.28)
-        ..lineTo(side * s * 0.62, 0)
+        ..moveTo(side * s * 0.76, -s * 0.32)
+        ..quadraticBezierTo(side * s * 1.24, 0, side * s * 0.76, s * 0.32)
+        ..lineTo(side * s * 0.64, 0)
         ..close();
       _outlinedPath(canvas, axe, _c(const Color(0xFFFB923C), hit));
     }
@@ -1044,7 +1054,18 @@ class Unit25dPainter {
       ),
       _c(const Color(0xFF0F172A), hit),
     );
-    final visor = Color.lerp(const Color(0xFF22D3EE), Colors.white, 0.25 + 0.25 * sin(matchTime * 8.0))!;
+    final visor = Color.lerp(
+      const Color(0xFF22D3EE),
+      Colors.white,
+      (0.25 + 0.25 * sin(matchTime * 8.0) + swing * 0.5).clamp(0.0, 1.0),
+    )!;
+    if (swing > 0.08) {
+      _fill.color = const Color(0xFF22D3EE).withAlpha(115);
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset(s * 0.08, -s * 1.38), width: s * 0.88, height: s * 0.32),
+        _fill,
+      );
+    }
     _outlinedRRect(
       canvas,
       RRect.fromRectAndRadius(
@@ -1106,10 +1127,12 @@ class Unit25dPainter {
     final thrust = swing * s * 0.42;
     if (charged) {
       _stroke
-        ..color = const Color(0xFFFDE047).withAlpha(185)
-        ..strokeWidth = s * 0.30
+        ..color = const Color(0xFFFDE047).withAlpha(195)
+        ..strokeWidth = s * 0.34
         ..strokeCap = StrokeCap.round;
-      canvas.drawLine(Offset(s * 0.2, -s * 1.0), Offset(s * 1.68 + thrust, -s * 1.02), _stroke);
+      canvas.drawLine(Offset(s * 0.2, -s * 1.0), Offset(s * 1.72 + thrust, -s * 1.02), _stroke);
+      _fill.color = const Color(0xFFFEF9C3).withAlpha(235);
+      canvas.drawCircle(Offset(s * 1.66 + thrust, -s * 1.02), s * 0.22, _fill);
     }
     final lance = Path()
       ..moveTo(-s * 0.26 + thrust, -s * 1.14)
@@ -1233,6 +1256,13 @@ class Unit25dPainter {
       ),
       _c(const Color(0xFF0F172A), hit),
     );
+    if (swing > 0.08) {
+      _fill.color = const Color(0xFFE879F9).withAlpha(135);
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset(s * 0.04, -s * 1.56), width: s * 0.96, height: s * 0.34),
+        _fill,
+      );
+    }
     _fill.color = _c(eyeGlow, hit);
     canvas.drawRect(Rect.fromCenter(center: Offset(-s * 0.14, -s * 1.56), width: s * 0.22, height: s * 0.12), _fill);
     canvas.drawRect(Rect.fromCenter(center: Offset(s * 0.22, -s * 1.56), width: s * 0.22, height: s * 0.12), _fill);
@@ -1362,11 +1392,23 @@ class Unit25dPainter {
       ..close();
     _outlinedPath(canvas, hood, _c(const Color(0xFF1E40AF), hit));
     _drawEyes(canvas, s * 0.08, -s * 1.34, s, sep: 0.12, r: 0.06);
-    // Quả cầu lửa bập bùng ở bàn tay
-    final fPulse = s * (0.24 + 0.05 * sin(matchTime * 11.0) + swing * 0.12);
-    _outlinedCircle(canvas, Offset(s * 0.56 + swing * s * 0.24, -s * 0.92), fPulse, _c(const Color(0xFFF97316), hit), strokeColor: const Color(0xFFDC2626));
+    // Quả cầu lửa rực cháy + hào quang & 3 tàn lửa xoay quanh bàn tay
+    final orbPos = Offset(s * 0.56 + swing * s * 0.26, -s * 0.92);
+    final fPulse = s * (0.28 + 0.06 * sin(matchTime * 11.0) + swing * 0.16);
+    _fill.color = const Color(0xFFDC2626).withAlpha(88);
+    canvas.drawCircle(orbPos, fPulse * 1.55, _fill);
+    _outlinedCircle(canvas, orbPos, fPulse, _c(const Color(0xFFF97316), hit), strokeColor: const Color(0xFFDC2626));
     _fill.color = const Color(0xFFFEF08A);
-    canvas.drawCircle(Offset(s * 0.56 + swing * s * 0.24, -s * 0.92), fPulse * 0.52, _fill);
+    canvas.drawCircle(orbPos, fPulse * 0.58, _fill);
+    for (var i = 0; i < 3; i++) {
+      final a = matchTime * 7.5 + i * (2 * pi / 3);
+      _fill.color = i.isEven ? const Color(0xFFFDE047) : const Color(0xFFFB923C);
+      canvas.drawCircle(
+        Offset(orbPos.dx + cos(a) * fPulse * 1.25, orbPos.dy + sin(a) * fPulse * 1.25),
+        max(1.3, s * 0.08),
+        _fill,
+      );
+    }
     return s * 1.88;
   }
 
@@ -1408,8 +1450,25 @@ class Unit25dPainter {
       ..close();
     _outlinedPath(canvas, hair, _c(const Color(0xFF7DD3FC), hit));
     _drawEyes(canvas, s * 0.08, -s * 1.36, s, color: const Color(0xFF0369A1), sep: 0.12, r: 0.065);
-    final iPulse = s * (0.21 + 0.04 * sin(matchTime * 10.0) + swing * 0.10);
-    _outlinedCircle(canvas, Offset(s * 0.56 + swing * s * 0.22, -s * 0.92), iPulse, _c(const Color(0xFF38BDF8), hit), strokeColor: Colors.white);
+    // Tinh thể băng 6 cạnh xoay lấp lánh + hào quang xanh lam
+    final iPos = Offset(s * 0.56 + swing * s * 0.24, -s * 0.92);
+    final iPulse = s * (0.25 + 0.05 * sin(matchTime * 10.0) + swing * 0.14);
+    _fill.color = const Color(0xFF7DD3FC).withAlpha(95);
+    canvas.drawCircle(iPos, iPulse * 1.55, _fill);
+    _outlinedCircle(canvas, iPos, iPulse, _c(const Color(0xFF38BDF8), hit), strokeColor: Colors.white);
+    _stroke
+      ..color = Colors.white.withAlpha(235)
+      ..strokeWidth = max(1.1, s * 0.07)
+      ..strokeCap = StrokeCap.round;
+    for (var i = 0; i < 3; i++) {
+      final a = matchTime * 4.5 + i * (pi / 3);
+      final cr = iPulse * 1.25;
+      canvas.drawLine(
+        Offset(iPos.dx - cos(a) * cr, iPos.dy - sin(a) * cr),
+        Offset(iPos.dx + cos(a) * cr, iPos.dy + sin(a) * cr),
+        _stroke,
+      );
+    }
     return s * 2.00;
   }
 
@@ -1727,12 +1786,24 @@ class Unit25dPainter {
     }
     _drawEyes(canvas, s * 0.14, -s * 1.26, s, color: const Color(0xFFFEF08A), sep: 0.16, r: 0.11);
     _drawEyes(canvas, s * 0.17, -s * 1.26, s, color: _ink, sep: 0.16, r: 0.055);
-    // Tia lửa nhỏ trước miệng khi khạc lửa
+    // Luồng lửa 3 lớp hình nón khi Baby Dragon khạc lửa
     if (swing > 0.05) {
+      final m = Offset(s * 0.58, -s * 1.06);
+      final reach = s * (0.62 + swing * 0.55);
+      final coneOuter = Path()
+        ..moveTo(m.dx, m.dy)
+        ..lineTo(m.dx + reach, m.dy - s * 0.34)
+        ..lineTo(m.dx + reach * 1.08, m.dy)
+        ..lineTo(m.dx + reach, m.dy + s * 0.34)
+        ..close();
+      _fill.color = const Color(0xFFDC2626).withAlpha(200);
+      canvas.drawPath(coneOuter, _fill);
       _fill.color = const Color(0xFFF97316);
-      canvas.drawCircle(Offset(s * 0.64, -s * 1.06), s * (0.24 + swing * 0.12), _fill);
+      canvas.drawCircle(Offset(m.dx + reach * 0.42, m.dy), s * (0.30 + swing * 0.14), _fill);
       _fill.color = const Color(0xFFFEF08A);
-      canvas.drawCircle(Offset(s * 0.64, -s * 1.06), s * 0.13, _fill);
+      canvas.drawCircle(Offset(m.dx + reach * 0.28, m.dy), s * (0.18 + swing * 0.08), _fill);
+      _fill.color = Colors.white.withAlpha(220);
+      canvas.drawCircle(m, s * 0.10, _fill);
     }
     return s * 1.86;
   }
@@ -1836,9 +1907,37 @@ class Unit25dPainter {
       _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.22), width: s * 0.96, height: s * 0.40), Radius.circular(s * 0.10)), _c(_steel, hit));
       return s * 0.62;
     }
+    // Vòng năng lượng xanh dưới chân bệ khi Tesla trồi lên
+    _stroke
+      ..color = const Color(0xFF38BDF8).withAlpha(140)
+      ..strokeWidth = max(1.4, s * 0.08);
+    canvas.drawOval(Rect.fromCenter(center: Offset(0, -s * 0.16), width: s * 1.62, height: s * 0.84), _stroke);
     _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.80), width: s * 0.58, height: s * 1.06), Radius.circular(s * 0.14)), _c(_steel, hit));
+    // Các vòng cuộn đồng/thép quấn quanh thân trụ
+    _stroke
+      ..color = const Color(0xFFFDE68A).withAlpha(200)
+      ..strokeWidth = max(1.2, s * 0.08);
+    for (var i = 0; i < 3; i++) {
+      final cyCoil = -s * (0.48 + i * 0.26);
+      canvas.drawLine(Offset(-s * 0.30, cyCoil), Offset(s * 0.30, cyCoil), _stroke);
+    }
     final glow = Color.lerp(const Color(0xFF38BDF8), Colors.white, 0.35 + 0.35 * sin(matchTime * 12.0))!;
+    _fill.color = const Color(0xFF38BDF8).withAlpha(88);
+    canvas.drawCircle(Offset(0, -s * 1.38), s * 0.54, _fill);
     _outlinedCircle(canvas, Offset(0, -s * 1.38), s * 0.34, _c(glow, hit), strokeColor: const Color(0xFF0284C7));
+    // Tia sét nhỏ tí tách quanh quả cầu đỉnh
+    _stroke
+      ..color = const Color(0xFFFEF9C3).withAlpha(220)
+      ..strokeWidth = max(1.1, s * 0.06)
+      ..strokeCap = StrokeCap.round;
+    for (var i = 0; i < 3; i++) {
+      final a = matchTime * 9.0 + i * (2 * pi / 3);
+      final sx0 = cos(a) * s * 0.30;
+      final sy0 = -s * 1.38 + sin(a) * s * 0.30;
+      final sx1 = cos(a + 0.25) * s * 0.54;
+      final sy1 = -s * 1.38 + sin(a + 0.25) * s * 0.54;
+      canvas.drawLine(Offset(sx0, sy0), Offset(sx1, sy1), _stroke);
+    }
     return s * 1.76;
   }
 
@@ -1846,6 +1945,18 @@ class Unit25dPainter {
     _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.72), width: s * 0.96, height: s * 1.24), Radius.circular(s * 0.20)), _c(const Color(0xFF451A03), hit));
     _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.34), width: s * 1.22, height: s * 0.42), Radius.circular(s * 0.12)), _c(const Color(0xFF9A3412), hit));
     final eyeR = s * (0.30 + 0.05 * sin(matchTime * 10.0));
+    // Vòng lửa xoay quanh mắt đỉnh Inferno Tower
+    _stroke
+      ..color = const Color(0xFFFDE047).withAlpha(200)
+      ..strokeWidth = max(1.6, s * 0.10)
+      ..strokeCap = StrokeCap.round;
+    canvas.drawArc(
+      Rect.fromCircle(center: Offset(0, -s * 1.44), radius: eyeR * 1.65),
+      matchTime * 5.2,
+      pi * 1.15,
+      false,
+      _stroke,
+    );
     _outlinedCircle(canvas, Offset(0, -s * 1.44), eyeR * 1.25, _c(const Color(0xFFEA580C), hit));
     _fill.color = const Color(0xFFFEF08A);
     canvas.drawCircle(Offset(0, -s * 1.44), eyeR * 0.65, _fill);
@@ -2037,12 +2148,13 @@ class Unit25dPainter {
     _drawSword(
       canvas,
       Offset(s * 0.48, -s * 0.78),
-      0.35 + swing * 1.4,
-      s * 1.04,
-      s * 0.20,
-      const Color(0xFF22D3EE).withAlpha(isStealthed ? 110 : 255),
-      _gold.withAlpha(isStealthed ? 110 : 255),
+      0.32 + swing * 1.65,
+      s * 1.48,
+      s * 0.30,
+      const Color(0xFF22D3EE).withAlpha(isStealthed ? 118 : 255),
+      _gold.withAlpha(isStealthed ? 118 : 255),
       hit: hit,
+      glowColor: const Color(0xFF67E8F9).withAlpha(isStealthed ? 80 : 210),
     );
     return s * 1.84;
   }
@@ -2072,6 +2184,17 @@ class Unit25dPainter {
     _drawLegs(canvas, s, stride * 1.2, const Color(0xFF881337), spread: 0.20, legW: 0.20, legH: 0.36, hit: hit);
     _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(0, -s * 0.72), width: s * 0.70, height: s * 0.62), Radius.circular(s * 0.20)), _c(const Color(0xFFE11D48), hit));
     _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(s * 0.52 - swing * s * 0.16, -s * 0.76), width: s * 0.84, height: s * 0.28), Radius.circular(s * 0.10)), _c(_gold, hit));
+    if (swing > 0.08) {
+      // Khói giật lùi & tia pháo hoa đa sắc khi Firecracker bắn
+      _fill.color = const Color(0xFFE2E8F0).withAlpha(165);
+      canvas.drawCircle(Offset(s * 0.08 - swing * s * 0.30, -s * 0.76), s * 0.24, _fill);
+      _fill.color = const Color(0xFFFDE047);
+      canvas.drawCircle(Offset(s * 0.96, -s * 0.76), s * 0.22, _fill);
+      _fill.color = const Color(0xFFF43F5E);
+      canvas.drawCircle(Offset(s * 1.08, -s * 0.90), s * 0.11, _fill);
+      _fill.color = const Color(0xFF38BDF8);
+      canvas.drawCircle(Offset(s * 1.08, -s * 0.62), s * 0.11, _fill);
+    }
     _outlinedCircle(canvas, Offset(0, -s * 1.32), s * 0.36, _c(_skin, hit));
     _outlinedOval(canvas, Rect.fromCenter(center: Offset(0, -s * 1.60), width: s * 0.76, height: s * 0.30), _c(const Color(0xFFF43F5E), hit));
     _drawEyes(canvas, s * 0.08, -s * 1.32, s, sep: 0.12, r: 0.06);
@@ -2102,7 +2225,20 @@ class Unit25dPainter {
     _outlinedCircle(canvas, Offset(-s * 0.42, -s * 0.26), s * 0.24, _c(_steelDark, hit));
     _outlinedCircle(canvas, Offset(s * 0.42, -s * 0.26), s * 0.24, _c(_steelDark, hit));
     final charge = Color.lerp(const Color(0xFF0891B2), const Color(0xFFFEF08A), 0.5 + 0.5 * sin(matchTime * 11.0))!;
-    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(s * 0.12 - swing * s * 0.16, -s * 0.84), width: s * 1.18, height: s * 0.62), Radius.circular(s * 0.18)), _c(_goldDark, hit));
+    final coilCenter = Offset(s * 0.12 - swing * s * 0.16, -s * 0.84);
+    _outlinedRRect(canvas, RRect.fromRectAndRadius(Rect.fromCenter(center: coilCenter, width: s * 1.18, height: s * 0.62), Radius.circular(s * 0.18)), _c(_goldDark, hit));
+    // 3 vòng tụ điện sáng dần quanh thân Sparky
+    for (var i = 0; i < 3; i++) {
+      final pRing = ((matchTime * 2.2 + i * 0.33) % 1.0);
+      _stroke
+        ..color = Color.lerp(const Color(0xFF38BDF8), const Color(0xFFFEF08A), pRing)!
+            .withAlpha((120 + 115 * pRing).round())
+        ..strokeWidth = max(1.4, s * 0.08);
+      final rx = coilCenter.dx - s * 0.28 + i * s * 0.28;
+      canvas.drawLine(Offset(rx, coilCenter.dy - s * 0.34), Offset(rx, coilCenter.dy + s * 0.34), _stroke);
+    }
+    _fill.color = const Color(0xFF38BDF8).withAlpha(90);
+    canvas.drawCircle(Offset(s * 0.72 - swing * s * 0.16, -s * 0.84), s * 0.44, _fill);
     _outlinedCircle(canvas, Offset(s * 0.72 - swing * s * 0.16, -s * 0.84), s * 0.28, _c(charge, hit));
     return s * 1.24;
   }

@@ -829,15 +829,18 @@ class ArenaPainter extends CustomPainter {
           false,
           _strokePaint,
         );
-        // Bong bóng độc nổi liên tục
-        _fillPaint.color =
-            const Color(0xFFA7F3D0).withAlpha((fade * 185).round());
-        for (var i = 0; i < 6; i++) {
-          final a = engine.matchTime * 1.6 + i * (2 * pi / 6);
-          final dist = r * (0.24 + ((i * 29) % 58) / 100.0);
+        // Bong bóng độc xanh-tím nổi vỡ liên tục trong vùng Poison
+        for (var i = 0; i < 10; i++) {
+          final a = engine.matchTime * 1.8 + i * (2 * pi / 10);
+          final dist = r * (0.18 + ((i * 31) % 68) / 100.0);
+          final lift = ((engine.matchTime * 1.9 + i * 0.17) % 1.0) * 6.0;
+          _fillPaint.color = (i.isEven
+                  ? const Color(0xFFA7F3D0)
+                  : const Color(0xFFD8B4FE))
+              .withAlpha((fade * 200).round());
           canvas.drawCircle(
-            Offset(center.dx + cos(a) * dist, center.dy + sin(a) * dist),
-            unitScale * (0.16 + 0.09 * sin(engine.matchTime * 5 + i).abs()),
+            Offset(center.dx + cos(a) * dist, center.dy + sin(a) * dist - lift),
+            unitScale * (0.17 + 0.11 * sin(engine.matchTime * 6 + i).abs()),
             _fillPaint,
           );
         }
@@ -1287,12 +1290,15 @@ class ArenaPainter extends CustomPainter {
           ..strokeWidth = beamW * 0.55;
         canvas.drawLine(src, dst, _strokePaint);
 
-        if (isDragon) {
+        if (isDragon || u.unitCode == 'inferno_tower') {
           // Điểm sáng tụ năng lượng tại mục tiêu phình dần theo charge
+          final orbP = isDragon
+              ? chargeP
+              : (u.beamChargeTime / 2.4).clamp(0.0, 1.0);
           final pulse = 0.90 + 0.16 * sin(engine.matchTime * 18.0);
-          final orbR = (3.4 + chargeP * 6.8) * pulse;
+          final orbR = (3.4 + orbP * 6.8) * pulse;
           _fillPaint.color =
-              tierColor.withAlpha((140 + chargeP * 85).round().clamp(0, 255));
+              tierColor.withAlpha((140 + orbP * 85).round().clamp(0, 255));
           canvas.drawCircle(dst, orbR, _fillPaint);
           _fillPaint.color = Colors.white.withAlpha(235);
           canvas.drawCircle(dst, orbR * 0.48, _fillPaint);
@@ -1852,53 +1858,72 @@ class ArenaPainter extends CustomPainter {
           canvas.drawCircle(Offset(px + 6, py - 9), unitScale * 0.10, _fillPaint);
           break;
         case ProjectileKind.iceShard:
-          for (var i = 1; i <= 2; i++) {
-            _fillPaint.color = const Color(0xFF7DD3FC).withAlpha(140 - i * 45);
+          for (var i = 1; i <= 3; i++) {
+            _fillPaint.color = const Color(0xFF7DD3FC).withAlpha(165 - i * 42);
             canvas.drawCircle(
-              Offset(px - dx * i * 7, py - dy * i * 7),
-              unitScale * (0.24 - i * 0.05),
+              Offset(px - dx * i * 6.5, py - dy * i * 6.5),
+              unitScale * (0.28 - i * 0.05),
               _fillPaint,
             );
           }
+          final spinA = engine.matchTime * 12.0;
+          _strokePaint
+            ..color = Colors.white.withAlpha(235)
+            ..strokeWidth = 2.0
+            ..strokeCap = StrokeCap.round;
+          for (var i = 0; i < 3; i++) {
+            final a = spinA + i * (pi / 3);
+            canvas.drawLine(
+              Offset(px - cos(a) * 7.5, py - sin(a) * 7.5),
+              Offset(px + cos(a) * 7.5, py + sin(a) * 7.5),
+              _strokePaint,
+            );
+          }
           final shard = Path()
-            ..moveTo(px + dx * 8, py + dy * 8)
-            ..lineTo(px - dy * 4.5, py + dx * 4.5)
-            ..lineTo(px - dx * 8, py - dy * 8)
-            ..lineTo(px + dy * 4.5, py - dx * 4.5)
+            ..moveTo(px + dx * 9.5, py + dy * 9.5)
+            ..lineTo(px - dy * 5.2, py + dx * 5.2)
+            ..lineTo(px - dx * 9.5, py - dy * 9.5)
+            ..lineTo(px + dy * 5.2, py - dx * 5.2)
             ..close();
           _fillPaint.color = const Color(0xFF38BDF8);
           canvas.drawPath(shard, _fillPaint);
           _fillPaint.color = const Color(0xFFE0F2FE);
-          canvas.drawCircle(Offset(px, py), unitScale * 0.14, _fillPaint);
+          canvas.drawCircle(Offset(px, py), unitScale * 0.17, _fillPaint);
           break;
         case ProjectileKind.fireBreath:
-          for (var i = 1; i <= 3; i++) {
-            _fillPaint.color =
-                const Color(0xFFF97316).withAlpha((165 - i * 42).clamp(25, 180));
+          for (var i = 1; i <= 4; i++) {
+            _fillPaint.color = (i == 1
+                    ? const Color(0xFFEF4444)
+                    : const Color(0xFFF97316))
+                .withAlpha((185 - i * 38).clamp(30, 195));
             canvas.drawCircle(
               Offset(px - dx * i * 6.5, py - dy * i * 6.5),
-              unitScale * (0.34 - i * 0.07),
+              unitScale * (0.40 - i * 0.065),
               _fillPaint,
             );
           }
-          _fillPaint.color = const Color(0xFFEA580C);
-          canvas.drawCircle(Offset(px, py), unitScale * 0.40, _fillPaint);
-          _fillPaint.color = const Color(0xFFFDE047);
-          canvas.drawCircle(Offset(px, py), unitScale * 0.22, _fillPaint);
+          _fillPaint.color = const Color(0xFFDC2626);
+          canvas.drawCircle(Offset(px, py), unitScale * 0.46, _fillPaint);
+          _fillPaint.color = const Color(0xFFF97316);
+          canvas.drawCircle(Offset(px, py), unitScale * 0.34, _fillPaint);
+          _fillPaint.color = const Color(0xFFFEF08A);
+          canvas.drawCircle(Offset(px, py), unitScale * 0.20, _fillPaint);
           break;
         case ProjectileKind.magicOrb:
-          for (var i = 1; i <= 2; i++) {
-            _fillPaint.color = p.color.withAlpha(140 - i * 45);
+          for (var i = 1; i <= 3; i++) {
+            _fillPaint.color = p.color.withAlpha(175 - i * 44);
             canvas.drawCircle(
               Offset(px - dx * i * 6.5, py - dy * i * 6.5),
-              unitScale * (0.28 - i * 0.06),
+              unitScale * (0.35 - i * 0.065),
               _fillPaint,
             );
           }
+          _fillPaint.color = const Color(0xFFDC2626).withAlpha(115);
+          canvas.drawCircle(Offset(px, py), unitScale * 0.48, _fillPaint);
           _fillPaint.color = p.color;
-          canvas.drawCircle(Offset(px, py), unitScale * 0.34, _fillPaint);
+          canvas.drawCircle(Offset(px, py), unitScale * 0.38, _fillPaint);
           _fillPaint.color = const Color(0xFFFEF9C3);
-          canvas.drawCircle(Offset(px, py), unitScale * 0.16, _fillPaint);
+          canvas.drawCircle(Offset(px, py), unitScale * 0.19, _fillPaint);
           break;
         default:
           // Arrow / Spear / Dart có vệt tốc độ
@@ -2085,33 +2110,45 @@ class ArenaPainter extends CustomPainter {
           );
           break;
 
-        // Vòng gió lốc xoáy phụ khi Valkyrie / Dark Prince xoay rìu
+        // Vòng gió lốc xoáy cường hóa khi Valkyrie / Dark Prince xoay rìu
         case EffectKind.spinSlash:
-          final rot = t * pi * 2.4;
-          final arcRect = Rect.fromCircle(center: center, radius: r * 0.90);
-          _fillPaint.color = e.color.withAlpha((inv * 80).round());
-          canvas.drawCircle(center, r * 0.94, _fillPaint);
+          final rot = t * pi * 4.8;
+          final arcRect = Rect.fromCircle(center: center, radius: r * 0.94);
+          final innerRect = Rect.fromCircle(center: center, radius: r * 0.66);
+          _fillPaint.color = e.color.withAlpha((inv * 92).round());
+          canvas.drawCircle(center, r * 0.98, _fillPaint);
           _strokePaint
-            ..color = Colors.white.withAlpha((inv * 145).round())
-            ..strokeWidth = 2.2;
-          canvas.drawCircle(center, r * (0.45 + 0.58 * t), _strokePaint);
+            ..color = Colors.white.withAlpha((inv * 165).round())
+            ..strokeWidth = 2.4;
+          canvas.drawCircle(center, r * (0.42 + 0.64 * t), _strokePaint);
           _strokePaint
             ..color = e.color.withAlpha(alpha)
-            ..strokeWidth = 5.8 * inv + 1.5
+            ..strokeWidth = 6.8 * inv + 1.8
             ..strokeCap = StrokeCap.round;
-          canvas.drawArc(arcRect, rot, pi * 0.82, false, _strokePaint);
-          canvas.drawArc(arcRect, rot + pi, pi * 0.82, false, _strokePaint);
+          for (var i = 0; i < 3; i++) {
+            final a0 = rot + i * (2 * pi / 3);
+            canvas.drawArc(arcRect, a0, pi * 0.56, false, _strokePaint);
+          }
           _strokePaint
-            ..color = const Color(0xFFFEF9C3).withAlpha((inv * 235).round())
-            ..strokeWidth = 2.6 * inv + 0.7;
-          canvas.drawArc(arcRect, rot + 0.14, pi * 0.58, false, _strokePaint);
-          canvas.drawArc(
-            arcRect,
-            rot + pi + 0.14,
-            pi * 0.58,
-            false,
-            _strokePaint,
-          );
+            ..color = const Color(0xFFFEF9C3).withAlpha((inv * 240).round())
+            ..strokeWidth = 3.0 * inv + 0.9;
+          for (var i = 0; i < 3; i++) {
+            final a0 = -rot * 0.75 + i * (2 * pi / 3) + 0.25;
+            canvas.drawArc(innerRect, a0, pi * 0.48, false, _strokePaint);
+          }
+          // Tia lửa văng quanh chu vi vòng xoay
+          _fillPaint.color = const Color(0xFFFEF08A).withAlpha((inv * 235).round());
+          for (var i = 0; i < 6; i++) {
+            final sa = rot * 1.1 + i * (pi / 3);
+            canvas.drawCircle(
+              Offset(
+                center.dx + cos(sa) * r * (0.86 + 0.24 * t),
+                center.dy + sin(sa) * r * (0.86 + 0.24 * t),
+              ),
+              2.6 * inv + 0.8,
+              _fillPaint,
+            );
+          }
           break;
 
         case EffectKind.impactStar:
@@ -2237,6 +2274,17 @@ class ArenaPainter extends CustomPainter {
               _strokePaint,
             );
           }
+          // Bông tuyết nhỏ lấp lánh rơi nhẹ trong vùng Freeze/FrostNova
+          _fillPaint.color = Colors.white.withAlpha((inv * 215).round());
+          for (var i = 0; i < 8; i++) {
+            final sa = i * (pi / 4) + t * 0.8;
+            final sd = r * (0.28 + ((i * 19) % 58) / 100.0);
+            canvas.drawCircle(
+              Offset(center.dx + cos(sa) * sd, center.dy + sin(sa) * sd + t * 8.0),
+              2.2 * inv + 0.6,
+              _fillPaint,
+            );
+          }
           break;
 
         case EffectKind.zapFlash:
@@ -2293,16 +2341,28 @@ class ArenaPainter extends CustomPainter {
             ..lineTo(dst.dx, dst.dy - 4);
           _strokePaint
             ..color = const Color(0xFF38BDF8).withAlpha(alpha)
-            ..strokeWidth = 4.6 * inv + 1.2
+            ..strokeWidth = 5.4 * inv + 1.5
             ..strokeCap = StrokeCap.round
             ..strokeJoin = StrokeJoin.round;
           canvas.drawPath(arc, _strokePaint);
+          // Tia sét nhánh phụ chẻ ra từ giữa cung
+          final branch = Path()
+            ..moveTo(center.dx + adx * 0.56 - nx * jag * 0.85,
+                center.dy - 4 + ady * 0.56 - ny * jag * 0.85)
+            ..lineTo(center.dx + adx * 0.72 - nx * jag * 1.45,
+                center.dy - 2 + ady * 0.72 - ny * jag * 1.45);
+          _strokePaint
+            ..color = const Color(0xFF7DD3FC).withAlpha((inv * 205).round())
+            ..strokeWidth = 2.6 * inv + 0.7;
+          canvas.drawPath(branch, _strokePaint);
           _strokePaint
             ..color = const Color(0xFFFEF9C3).withAlpha(alpha)
-            ..strokeWidth = 2.0 * inv + 0.6;
+            ..strokeWidth = 2.4 * inv + 0.8;
           canvas.drawPath(arc, _strokePaint);
-          _fillPaint.color = const Color(0xFFFEF9C3).withAlpha((inv * 190).round());
-          canvas.drawCircle(Offset(dst.dx, dst.dy - 4), 5.0 * inv + 2.0, _fillPaint);
+          _fillPaint.color = const Color(0xFF38BDF8).withAlpha((inv * 145).round());
+          canvas.drawCircle(Offset(dst.dx, dst.dy - 4), 8.2 * inv + 2.5, _fillPaint);
+          _fillPaint.color = const Color(0xFFFEF9C3).withAlpha((inv * 225).round());
+          canvas.drawCircle(Offset(dst.dx, dst.dy - 4), 5.2 * inv + 1.8, _fillPaint);
           break;
 
         case EffectKind.fireRing:

@@ -2062,7 +2062,7 @@ class GameEngine extends ChangeNotifier {
         }
         if (u.attackCooldown <= 0.0) {
           u.attackCooldown = u.attackInterval;
-          u.attackAnimTimer = 0.22;
+          u.attackAnimTimer = u.unitCode == 'valkyrie' ? 0.36 : 0.22;
           _performUnitAttack(u, unitTarget, towerTarget, tx, ty);
         }
       } else {
@@ -2883,18 +2883,30 @@ class GameEngine extends ChangeNotifier {
 
     if (u.isSelfSplash) {
       onUnitAttackSfx?.call(u, u.team == Team.player, wasCharged);
-      _addEffect(SpellEffectModel(
-        kind: EffectKind.spinSlash,
-        x: u.x,
-        y: u.y,
-        radius: u.splashRadius * 1.05,
-        color: wasCharged
-            ? const Color(0xFFFDE047)
-            : (u.unitCode == 'dark_prince'
-                ? const Color(0xFFCBD5E1)
-                : const Color(0xFFFB923C)),
-        duration: 0.32,
-      ));
+      if (u.unitCode == 'royal_ghost') {
+        _addEffect(SpellEffectModel(
+          kind: EffectKind.slashArc,
+          x: u.x,
+          y: u.y,
+          radius: u.splashRadius * 1.38,
+          color: const Color(0xFF67E8F9),
+          duration: 0.30,
+          angle: u.facingAngle,
+        ));
+      } else {
+        _addEffect(SpellEffectModel(
+          kind: EffectKind.spinSlash,
+          x: u.x,
+          y: u.y,
+          radius: u.splashRadius * (u.unitCode == 'valkyrie' ? 1.18 : 1.05),
+          color: wasCharged
+              ? const Color(0xFFFDE047)
+              : (u.unitCode == 'dark_prince'
+                  ? const Color(0xFFCBD5E1)
+                  : const Color(0xFFFB923C)),
+          duration: u.unitCode == 'valkyrie' ? 0.42 : 0.32,
+        ));
+      }
       _spawnBurst(
         u.x,
         u.y,
