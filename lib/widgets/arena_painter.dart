@@ -141,7 +141,7 @@ class ArenaPainter extends CustomPainter {
       ..color = const Color(0xFFB4955F).withAlpha(110)
       ..strokeWidth = 1.2;
     for (final bx in ArenaConstants.bridgeXs) {
-      for (var gy = 5.4; gy < ArenaConstants.height - 5.2; gy += 1.6) {
+      for (var gy = 4.6; gy < ArenaConstants.height - 4.4; gy += 1.6) {
         if (gy > ArenaConstants.riverTop - 0.5 &&
             gy < ArenaConstants.riverBottom + 0.5) {
           continue;
@@ -655,16 +655,19 @@ class ArenaPainter extends CustomPainter {
     if (selectedIdx == null) return;
     final card = engine.playerDeck.cardAt(selectedIdx);
 
-    if (!card.isSpell) {
+    final isLog = card.spellKind == SpellKind.log;
+    final isOwnHalfOnly = !card.isSpell || isLog;
+
+    if (isOwnHalfOnly) {
       final aiLeftDown = engine.findTowerById('ai_left')?.isDestroyed ?? false;
       final aiRightDown = engine.findTowerById('ai_right')?.isDestroyed ?? false;
 
       _fillPaint.color = const Color(0xFFDC2626).withAlpha(65);
-      final leftMaxY = (aiLeftDown
+      final leftMaxY = (!isLog && aiLeftDown
               ? ArenaConstants.playerExtendedMinY
               : ArenaConstants.riverBottom) *
           sy;
-      final rightMaxY = (aiRightDown
+      final rightMaxY = (!isLog && aiRightDown
               ? ArenaConstants.playerExtendedMinY
               : ArenaConstants.riverBottom) *
           sy;
@@ -700,16 +703,16 @@ class ArenaPainter extends CustomPainter {
         final tx = col + 0.5;
         if (!engine.isValidPlacement(Team.player, card, tx, ty)) continue;
         final rect = Rect.fromLTWH(col * sx, row * sy, sx, sy);
-        if (!card.isSpell) {
+        if (isOwnHalfOnly) {
           _fillPaint.color = const Color(0xFFE0F2FE)
               .withAlpha((row + col).isEven ? 34 : 18);
           canvas.drawRect(rect, _fillPaint);
         }
         _strokePaint
-          ..color = card.isSpell
+          ..color = !isOwnHalfOnly
               ? Colors.white.withAlpha(56)
               : const Color(0xFFE0F2FE).withAlpha(88)
-          ..strokeWidth = card.isSpell ? 0.75 : 0.9;
+          ..strokeWidth = !isOwnHalfOnly ? 0.75 : 0.9;
         canvas.drawRect(rect, _strokePaint);
       }
     }
@@ -761,16 +764,52 @@ class ArenaPainter extends CustomPainter {
       canvas.drawLine(center.translate(xr, -xr), center.translate(-xr, xr), _strokePaint);
     }
 
-    // Vòng tầm ảnh hưởng (phép thuật) hoặc vị trí chân lính đặt chính giữa ô đích
-    final previewRadius =
-        (card.isSpell ? card.spellRadius : max(0.55, card.radius)) * unitScale;
-    _fillPaint.color = tileFillColor.withAlpha(card.isSpell ? 46 : 36);
-    canvas.drawCircle(center, previewRadius, _fillPaint);
-    _strokePaint
-      ..color = (valid ? const Color(0xFFE0F2FE) : const Color(0xFFFECACA))
-          .withAlpha(card.isSpell ? 215 : 175)
-      ..strokeWidth = card.isSpell ? 2.2 : 1.5;
-    canvas.drawCircle(center, previewRadius, _strokePaint);
+    // Đường lăn phía trước cho The Log hoặc vòng tầm ảnh hưởng cho phép / lính
+    if (isLog) {
+      final endY = max(0.8, snapY - 9.6) * sy;
+      final halfW = card.spellRadius * sx;
+      final laneRect = Rect.fromLTRB(
+        center.dx - halfW,
+        endY,
+        center.dx + halfW,
+        center.dy,
+      );
+      _fillPaint.color = (valid ? const Color(0xFFF59E0B) : const Color(0xFFEF4444))
+          .withAlpha(46);
+      canvas.drawRect(laneRect, _fillPaint);
+      _strokePaint
+        ..color = (valid ? const Color(0xFFFDE68A) : const Color(0xFFFECACA))
+            .withAlpha(210)
+        ..strokeWidth = 2.0
+        ..strokeCap = StrokeCap.round;
+      canvas.drawRect(laneRect, _strokePaint);
+      final laneLen = center.dy - endY;
+      for (var k = 1; k <= 3; k++) {
+        final cyArrow = center.dy - laneLen * (k * 0.24) - (pulse * 6.0);
+        if (cyArrow < endY + 8) continue;
+        final aw = halfW * 0.34;
+        canvas.drawLine(
+          Offset(center.dx - aw, cyArrow + 7),
+          Offset(center.dx, cyArrow - 3),
+          _strokePaint,
+        );
+        canvas.drawLine(
+          Offset(center.dx + aw, cyArrow + 7),
+          Offset(center.dx, cyArrow - 3),
+          _strokePaint,
+        );
+      }
+    } else {
+      final previewRadius =
+          (card.isSpell ? card.spellRadius : max(0.55, card.radius)) * unitScale;
+      _fillPaint.color = tileFillColor.withAlpha(card.isSpell ? 46 : 36);
+      canvas.drawCircle(center, previewRadius, _fillPaint);
+      _strokePaint
+        ..color = (valid ? const Color(0xFFE0F2FE) : const Color(0xFFFECACA))
+            .withAlpha(card.isSpell ? 215 : 175)
+        ..strokeWidth = card.isSpell ? 2.2 : 1.5;
+      canvas.drawCircle(center, previewRadius, _strokePaint);
+    }
   }
 
   void _drawTowers(Canvas canvas, double sx, double sy, double unitScale) {
@@ -1186,31 +1225,162 @@ class ArenaPainter extends CustomPainter {
             p.progress * pi * 4.2,
           );
         } else if (p.kind == ProjectileKind.spellLog) {
-          // Khúc gỗ lăn gai dọc đường thẳng
-          _fillPaint.color = Colors.black.withAlpha(90);
-          canvas.drawRRect(
-            RRect.fromRectAndRadius(
-              Rect.fromCenter(center: Offset(px, py + 5), width: sr * 2.0, height: unitScale * 0.86),
-              const Radius.circular(6),
-            ),
-            _fillPaint,
-          );
-          _fillPaint.color = const Color(0xFF78350F);
-          canvas.drawRRect(
-            RRect.fromRectAndRadius(
-              Rect.fromCenter(center: Offset(px, py), width: sr * 2.0, height: unitScale * 0.90),
-              const Radius.circular(6),
-            ),
+          // Khúc gỗ gai 2.5D đang lăn thực sự kèm vệt bụi & gai thép xoay quanh thân
+          final dir = p.targetY < p.startY ? -1.0 : 1.0;
+          final rollPhase = p.progress * pi * 10.0 * dir;
+          final logW = sr * 2.04;
+          final logH = unitScale * 0.94;
+          final bounce = (sin(p.progress * pi * 6.0).abs()) * unitScale * 0.14;
+          final logY = py - bounce;
+          final startPy = p.startY * sy;
+
+          // Vệt lăn bụi & rãnh cỏ mờ phía sau khúc gỗ
+          final trailTop = min(startPy, py);
+          final trailBot = max(startPy, py);
+          _fillPaint.color = const Color(0xFF92400E).withAlpha(46);
+          canvas.drawRect(
+            Rect.fromLTRB(px - sr * 0.92, trailTop, px + sr * 0.92, trailBot),
             _fillPaint,
           );
           _strokePaint
-            ..color = const Color(0xFFFDE68A)
-            ..strokeWidth = 2.0;
+            ..color = const Color(0xFFFDE68A).withAlpha(115)
+            ..strokeWidth = 1.6;
           canvas.drawLine(
-            Offset(px - sr * 0.72, py - unitScale * 0.25),
-            Offset(px + sr * 0.72, py - unitScale * 0.25),
+            Offset(px - sr * 0.56, trailTop + 4),
+            Offset(px - sr * 0.56, trailBot - 4),
             _strokePaint,
           );
+          canvas.drawLine(
+            Offset(px + sr * 0.56, trailTop + 4),
+            Offset(px + sr * 0.56, trailBot - 4),
+            _strokePaint,
+          );
+
+          // Luồng bụi gió tạt ra 2 bên đầu khúc gỗ
+          final dustAlpha = (145 * (1.0 - p.progress * 0.45)).round().clamp(40, 160);
+          _fillPaint.color = const Color(0xFFE7E5E4).withAlpha(dustAlpha);
+          final dustOffY = py - dir * logH * 0.36;
+          canvas.drawCircle(
+            Offset(px - logW * 0.54, dustOffY),
+            unitScale * (0.28 + 0.10 * sin(p.progress * 26.0).abs()),
+            _fillPaint,
+          );
+          canvas.drawCircle(
+            Offset(px + logW * 0.54, dustOffY),
+            unitScale * (0.28 + 0.10 * cos(p.progress * 26.0).abs()),
+            _fillPaint,
+          );
+
+          // Bóng đổ tiếp đất co giãn theo độ nảy
+          _fillPaint.color = Colors.black.withAlpha((105 - bounce * 4).round().clamp(55, 110));
+          canvas.drawOval(
+            Rect.fromCenter(
+              center: Offset(px, py + logH * 0.32),
+              width: logW * 1.02,
+              height: logH * 0.62,
+            ),
+            _fillPaint,
+          );
+
+          // Thân gỗ trụ tròn 2.5D với mảng sáng tối
+          final bodyRect = Rect.fromCenter(
+            center: Offset(px, logY),
+            width: logW,
+            height: logH,
+          );
+          final bodyRR = RRect.fromRectAndRadius(bodyRect, Radius.circular(logH * 0.38));
+          _fillPaint.color = const Color(0xFF451A03);
+          canvas.drawRRect(bodyRR, _fillPaint);
+          _fillPaint.color = const Color(0xFF78350F);
+          canvas.drawRRect(
+            RRect.fromRectAndRadius(
+              Rect.fromLTWH(bodyRect.left + 2, bodyRect.top + 1, bodyRect.width - 4, logH * 0.72),
+              Radius.circular(logH * 0.34),
+            ),
+            _fillPaint,
+          );
+          _fillPaint.color = const Color(0xFF92400E);
+          canvas.drawRRect(
+            RRect.fromRectAndRadius(
+              Rect.fromLTWH(bodyRect.left + 4, bodyRect.top + 2, bodyRect.width - 8, logH * 0.36),
+              Radius.circular(logH * 0.24),
+            ),
+            _fillPaint,
+          );
+
+          // Vết vân vỏ gỗ & gai thép quay vòng theo chu kỳ lăn
+          const barkLines = 3;
+          for (var i = 0; i < barkLines; i++) {
+            final ang = rollPhase + i * (2 * pi / barkLines);
+            final sinA = sin(ang);
+            final bandY = logY + sinA * (logH * 0.40);
+            if (cos(ang) > -0.25) {
+              _strokePaint
+                ..color = const Color(0xFF451A03).withAlpha((150 * (cos(ang) + 0.3)).round().clamp(40, 210))
+                ..strokeWidth = 2.0;
+              canvas.drawLine(
+                Offset(bodyRect.left + logH * 0.34, bandY),
+                Offset(bodyRect.right - logH * 0.34, bandY),
+                _strokePaint,
+              );
+              // Các gai thép gắn quanh hàng vân vỏ
+              for (var k = -2; k <= 2; k++) {
+                final sxSpike = px + k * (logW * 0.16) + (i.isEven ? logW * 0.04 : -logW * 0.04);
+                final spikeLen = unitScale * 0.24 * (0.65 + 0.35 * cos(ang));
+                _fillPaint.color = const Color(0xFFE2E8F0);
+                final tipY = bandY + (sinA >= 0 ? spikeLen : -spikeLen);
+                final tri = Path()
+                  ..moveTo(sxSpike - 3.2, bandY)
+                  ..lineTo(sxSpike + 3.2, bandY)
+                  ..lineTo(sxSpike, tipY)
+                  ..close();
+                canvas.drawPath(tri, _fillPaint);
+                _strokePaint
+                  ..color = const Color(0xFF334155)
+                  ..strokeWidth = 1.0;
+                canvas.drawPath(tri, _strokePaint);
+              }
+            }
+          }
+
+          // Viền tối thân gỗ & 2 mặt cắt tròn hai đầu có vân vòng tuổi
+          _strokePaint
+            ..color = const Color(0xFF1C1917)
+            ..strokeWidth = 1.8;
+          canvas.drawRRect(bodyRR, _strokePaint);
+          for (final endSide in const [-1.0, 1.0]) {
+            final endCenter = Offset(px + endSide * (logW * 0.48), logY);
+            final endOval = Rect.fromCenter(
+              center: endCenter,
+              width: logH * 0.34,
+              height: logH * 0.90,
+            );
+            _fillPaint.color = const Color(0xFFFDE68A);
+            canvas.drawOval(endOval, _fillPaint);
+            _strokePaint
+              ..color = const Color(0xFF78350F)
+              ..strokeWidth = 1.2;
+            canvas.drawOval(endOval, _strokePaint);
+            _strokePaint
+              ..color = const Color(0xFFB45309)
+              ..strokeWidth = 0.9;
+            canvas.drawOval(
+              Rect.fromCenter(center: endCenter, width: logH * 0.16, height: logH * 0.44),
+              _strokePaint,
+            );
+          }
+
+          // 2 đai sắt cố định quanh thân gỗ
+          _strokePaint
+            ..color = const Color(0xFF94A3B8)
+            ..strokeWidth = 2.6;
+          for (final bandX in const [-0.28, 0.28]) {
+            canvas.drawLine(
+              Offset(px + bandX * logW, bodyRect.top + 1),
+              Offset(px + bandX * logW, bodyRect.bottom - 1),
+              _strokePaint,
+            );
+          }
         } else if (p.kind == ProjectileKind.spellTornado) {
           _fillPaint.color = const Color(0xFF06B6D4).withAlpha(42);
           canvas.drawCircle(targetOff, sr, _fillPaint);

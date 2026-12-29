@@ -48,6 +48,8 @@ class ProjectileModel {
   double elapsed;
   final int? targetUid;
   final String? targetTowerId;
+  final Set<int> hitUnitIds = <int>{};
+  final Set<String> hitTowerIds = <String>{};
   bool isDone;
 
   ProjectileModel({

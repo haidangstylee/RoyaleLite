@@ -389,34 +389,38 @@ class GameEngine extends ChangeNotifier {
       return false;
     }
 
-    if (card.isSpell) return true;
+    if (card.isSpell && card.spellKind != SpellKind.log) return true;
 
     if (team == Team.player) {
       final aiLeft = findTowerById('ai_left');
       final aiRight = findTowerById('ai_right');
       var minY = ArenaConstants.riverBottom + 0.15;
-      if (x <= ArenaConstants.width / 2 &&
-          aiLeft != null &&
-          aiLeft.isDestroyed) {
-        minY = ArenaConstants.playerExtendedMinY;
-      } else if (x > ArenaConstants.width / 2 &&
-          aiRight != null &&
-          aiRight.isDestroyed) {
-        minY = ArenaConstants.playerExtendedMinY;
+      if (card.spellKind != SpellKind.log) {
+        if (x <= ArenaConstants.width / 2 &&
+            aiLeft != null &&
+            aiLeft.isDestroyed) {
+          minY = ArenaConstants.playerExtendedMinY;
+        } else if (x > ArenaConstants.width / 2 &&
+            aiRight != null &&
+            aiRight.isDestroyed) {
+          minY = ArenaConstants.playerExtendedMinY;
+        }
       }
       return y >= minY && !_isInsideRiver(x, y);
     } else {
       final pLeft = findTowerById('p_left');
       final pRight = findTowerById('p_right');
       var maxY = ArenaConstants.riverTop - 0.15;
-      if (x <= ArenaConstants.width / 2 &&
-          pLeft != null &&
-          pLeft.isDestroyed) {
-        maxY = ArenaConstants.aiExtendedMaxY;
-      } else if (x > ArenaConstants.width / 2 &&
-          pRight != null &&
-          pRight.isDestroyed) {
-        maxY = ArenaConstants.aiExtendedMaxY;
+      if (card.spellKind != SpellKind.log) {
+        if (x <= ArenaConstants.width / 2 &&
+            pLeft != null &&
+            pLeft.isDestroyed) {
+          maxY = ArenaConstants.aiExtendedMaxY;
+        } else if (x > ArenaConstants.width / 2 &&
+            pRight != null &&
+            pRight.isDestroyed) {
+          maxY = ArenaConstants.aiExtendedMaxY;
+        }
       }
       return y <= maxY && !_isInsideRiver(x, y);
     }
@@ -496,7 +500,7 @@ class GameEngine extends ChangeNotifier {
     if (curElixir < card.elixir) return false;
 
     final clampedX = x.clamp(1.0, ArenaConstants.width - 1.0);
-    final clampedY = card.isSpell
+    final clampedY = (card.isSpell && card.spellKind != SpellKind.log)
         ? y.clamp(1.0, ArenaConstants.height - 1.0)
         : team == Team.player
             ? y.clamp(ArenaConstants.riverBottom + 0.25, ArenaConstants.height - 1.2)
@@ -800,22 +804,25 @@ class GameEngine extends ChangeNotifier {
         return;
 
       case SpellKind.log:
+        onSfx?.call(SfxKind.hitHeavy, team == Team.player ? 0.65 : 0.42);
         projectiles.add(ProjectileModel(
           uid: _nextUid++,
           team: team,
           kind: ProjectileKind.spellLog,
           color: card.primaryColor,
           startX: x,
-          startY: team == Team.player ? min(ArenaConstants.height - 0.6, y + 1.0) : max(0.6, y - 1.0),
+          startY: y,
           targetX: x,
-          targetY: team == Team.player ? max(0.8, y - 7.8) : min(ArenaConstants.height - 0.8, y + 7.8),
+          targetY: team == Team.player
+              ? max(0.8, y - 9.6)
+              : min(ArenaConstants.height - 0.8, y + 9.6),
           speed: 0.0,
           damage: card.damage,
           splashRadius: card.spellRadius,
           knockback: card.knockback,
           crownTowerDamageRatio: card.crownTowerDamageRatio,
           isSpell: true,
-          travelDuration: card.effectiveSpellTravelTime,
+          travelDuration: max(1.05, card.effectiveSpellTravelTime),
         ));
         return;
 
@@ -1397,8 +1404,7 @@ class GameEngine extends ChangeNotifier {
         final locked = _findUnitByUid(tower.targetUid!);
         if (locked != null &&
             !locked.isDead &&
-            tower.distanceTo(locked.x, locked.y) <=
-                tower.range + locked.radius) {
+            _isInTowerReach(tower, locked)) {
           target = locked;
         } else {
           tower.targetUid = null;
@@ -1440,6 +1446,7 @@ class GameEngine extends ChangeNotifier {
   }
 
   void _updateUnits(double dt) {
+    final buildingsToSpawn = <UnitModel>[];
     for (final u in units) {
       if (u.isDead) continue;
 
@@ -1528,7 +1535,7 @@ class GameEngine extends ChangeNotifier {
                 duration: 0.90,
               ));
             } else if (u.periodicSpawnUnitCode != null && u.periodicSpawnCount > 0) {
-              _spawnPeriodicBuildingUnits(u);
+              buildingsToSpawn.add(u);
             }
           }
         }
@@ -1709,6 +1716,11 @@ class GameEngine extends ChangeNotifier {
             u.riverJumpTimer = 0.55;
           }
         }
+      }
+    }
+    for (final b in buildingsToSpawn) {
+      if (!b.isDead) {
+        _spawnPeriodicBuildingUnits(b);
       }
     }
   }
@@ -2273,6 +2285,65 @@ class GameEngine extends ChangeNotifier {
         final t = p.progress;
         p.x = p.startX + (p.targetX - p.startX) * t;
         p.y = p.startY + (p.targetY - p.startY) * t;
+        if (p.kind == ProjectileKind.spellLog) {
+          final kbRefY = p.startY + (p.team == Team.player ? 0.5 : -0.5);
+          for (final u in units) {
+            if (u.team == p.team || u.isDead || u.isFlying || u.isHidden) continue;
+            if (p.hitUnitIds.contains(u.uid)) continue;
+            if ((u.x - p.x).abs() <= p.splashRadius + u.radius &&
+                (u.y - p.y).abs() <= 0.62 + u.radius) {
+              p.hitUnitIds.add(u.uid);
+              _damageUnit(u, p.damage, showNumber: true);
+              if (p.knockback > 0.0) {
+                u.applyKnockback(p.x, kbRefY, p.knockback);
+              }
+              _spawnBurst(
+                u.x,
+                u.y,
+                count: 5,
+                color: const Color(0xFFFDE68A),
+                speed: 2.8,
+                shape: ParticleShape.spark,
+                size: 2.6,
+              );
+              onSfx?.call(SfxKind.hitHeavy, p.team == Team.player ? 0.62 : 0.40);
+            }
+          }
+          for (final tower in towers) {
+            if (tower.team == p.team || tower.isDestroyed) continue;
+            if (p.hitTowerIds.contains(tower.id)) continue;
+            if ((tower.x - p.x).abs() <= p.splashRadius + tower.radius * 0.85 &&
+                (tower.y - p.y).abs() <= 0.62 + tower.radius) {
+              p.hitTowerIds.add(tower.id);
+              _damageTower(tower, p.damage * p.crownTowerDamageRatio);
+              _triggerShake(0.14, 2.5);
+              _spawnBurst(
+                tower.x,
+                tower.y,
+                count: 7,
+                color: const Color(0xFFD97706),
+                speed: 3.2,
+                shape: ParticleShape.spark,
+                size: 3.0,
+              );
+              onSfx?.call(SfxKind.hitHeavy, p.team == Team.player ? 0.78 : 0.50);
+            }
+          }
+          if (_rng.nextDouble() < dt * 28.0) {
+            final side = _rng.nextBool() ? -1.0 : 1.0;
+            _spawnBurst(
+              p.x + side * p.splashRadius * 0.82,
+              p.y + (p.team == Team.player ? 0.35 : -0.35),
+              count: 1,
+              color: _rng.nextDouble() < 0.45
+                  ? const Color(0xFFB45309)
+                  : const Color(0xFFE7E5E4),
+              speed: 1.4,
+              shape: ParticleShape.circle,
+              size: 2.8,
+            );
+          }
+        }
         if (t >= 1.0) {
           p.isDone = true;
           _resolveSpellImpact(p);
@@ -2345,39 +2416,25 @@ class GameEngine extends ChangeNotifier {
       return;
     }
 
-    // Log -> lăn dọc đường thẳng quét sạch quân mặt đất & đẩy lùi
+    // Log -> vỡ vụn gỗ cuối đường lăn (sát thương & đẩy lùi đã xử lý liên tục khi lăn)
     if (p.kind == ProjectileKind.spellLog) {
-      onSfx?.call(SfxKind.hitHeavy, p.team == Team.player ? 0.90 : 0.65);
-      _triggerShake(0.18, 3.0);
-      final minY = min(p.startY, p.targetY);
-      final maxY = max(p.startY, p.targetY);
       _addEffect(SpellEffectModel(
         kind: EffectKind.fireRing,
         x: p.targetX,
-        y: (minY + maxY) * 0.5,
-        radius: p.splashRadius * 1.15,
+        y: p.targetY,
+        radius: p.splashRadius * 0.72,
         color: const Color(0xFFD97706),
-        duration: 0.38,
+        duration: 0.28,
       ));
-      for (final u in units) {
-        if (u.team == p.team || u.isDead || u.isFlying || u.isHidden) continue;
-        if ((u.x - p.targetX).abs() <= p.splashRadius + u.radius &&
-            u.y >= minY - 0.6 &&
-            u.y <= maxY + 0.6) {
-          _damageUnit(u, p.damage, showNumber: true);
-          if (p.knockback > 0.0) {
-            u.applyKnockback(p.targetX, p.startY, p.knockback);
-          }
-        }
-      }
-      for (final t in towers) {
-        if (t.team == p.team || t.isDestroyed) continue;
-        if ((t.x - p.targetX).abs() <= p.splashRadius + t.radius &&
-            t.y >= minY - 0.8 &&
-            t.y <= maxY + 0.8) {
-          _damageTower(t, p.damage * p.crownTowerDamageRatio);
-        }
-      }
+      _spawnBurst(
+        p.targetX,
+        p.targetY,
+        count: 10,
+        color: const Color(0xFFB45309),
+        speed: 3.4,
+        shape: ParticleShape.shard,
+        size: 3.0,
+      );
       onHaptic?.call(HapticKind.spellHit);
       return;
     }
@@ -3204,13 +3261,30 @@ class GameEngine extends ChangeNotifier {
     return null;
   }
 
+  bool _isInTowerReach(TowerModel tower, UnitModel u) {
+    if (tower.distanceTo(u.x, u.y) > tower.range + u.radius) {
+      return false;
+    }
+    // Khóa biên cứng: trụ queen không bắn lấn sang mặt cầu / sông đối phương
+    if (tower.type == TowerType.princess) {
+      if (tower.team == Team.ai && u.y > ArenaConstants.riverTop) {
+        return false;
+      }
+      if (tower.team == Team.player && u.y < ArenaConstants.riverBottom) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   UnitModel? _findNearestEnemyUnitForTower(TowerModel tower) {
     UnitModel? best;
     var bestDist = double.infinity;
     for (final u in units) {
-      if (u.team == tower.team || u.isDead) continue;
+      if (u.team == tower.team || u.isDead || u.isHidden) continue;
+      if (!_isInTowerReach(tower, u)) continue;
       final d = tower.distanceTo(u.x, u.y);
-      if (d <= tower.range + u.radius && d < bestDist) {
+      if (d < bestDist) {
         bestDist = d;
         best = u;
       }

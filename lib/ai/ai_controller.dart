@@ -269,13 +269,16 @@ class AiController {
               score: 114.0 + cluster.count * 5.2,
             ));
           } else if (card.spellKind == SpellKind.log && cluster.count >= 2) {
+            final logY = _isPlayerTeam
+                ? (aimed.$2 + 2.0)
+                    .clamp(ArenaConstants.riverBottom + 0.35, ArenaConstants.height - 1.5)
+                : (aimed.$2 - 2.0)
+                    .clamp(1.5, ArenaConstants.riverTop - 0.35);
             options.add(_PlayOption(
               handIndex: i,
               card: card,
               x: aimed.$1,
-              y: _isPlayerTeam
-                  ? min(18.5, aimed.$2 + 2.0)
-                  : max(5.5, aimed.$2 - 2.0),
+              y: logY,
               score: 112.0 + cluster.count * 5.0,
             ));
           } else if (card.spellKind == SpellKind.tornado &&
@@ -628,7 +631,10 @@ class AiController {
               engine, targetTower.$1, targetTower.$2, 2.5)) {
         for (var i = 0; i < 4; i++) {
           final card = deck.cardAt(i);
-          if (card.isSpell && card.damage > 0 && card.elixir <= currentElixir) {
+          if (card.isSpell &&
+              card.spellKind != SpellKind.log &&
+              card.damage > 0 &&
+              card.elixir <= currentElixir) {
             final pref = (style == AiPlaystyle.poisonSiege &&
                     card.spellKind == SpellKind.poison)
                 ? 22.0
@@ -674,7 +680,10 @@ class AiController {
 
     for (var i = 0; i < 4; i++) {
       final card = deck.cardAt(i);
-      if (!card.isSpell || card.damage <= 0 || card.elixir > currentElixir) {
+      if (!card.isSpell ||
+          card.spellKind == SpellKind.log ||
+          card.damage <= 0 ||
+          card.elixir > currentElixir) {
         continue;
       }
       for (final tower in enemyTowers) {
