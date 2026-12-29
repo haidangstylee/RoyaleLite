@@ -28,6 +28,7 @@ class TowerModel {
   double slowTimer;
   double rageTimer;
   int? targetUid;
+  bool hasAttackedCurrentTarget;
   bool isDestroyed;
 
   TowerModel({
@@ -52,6 +53,7 @@ class TowerModel {
         freezeTimer = 0.0,
         slowTimer = 0.0,
         rageTimer = 0.0,
+        hasAttackedCurrentTarget = false,
         isDestroyed = false;
 
   double get hpRatio => (hp / maxHp).clamp(0.0, 1.0);

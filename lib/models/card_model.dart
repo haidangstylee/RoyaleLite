@@ -54,6 +54,12 @@ class SubUnitSpec {
   final double spawnDamage;
   final double spawnSplashRadius;
   final double freezeOnHitDuration;
+  final double jumpMinRange;
+  final double jumpMaxRange;
+  final double jumpWindupDuration;
+  final double jumpAirDuration;
+  final double jumpDamageMultiplier;
+  final double jumpSplashRadius;
 
   const SubUnitSpec({
     required this.unitCode,
@@ -97,6 +103,12 @@ class SubUnitSpec {
     this.spawnDamage = 0.0,
     this.spawnSplashRadius = 0.0,
     this.freezeOnHitDuration = 0.0,
+    this.jumpMinRange = 0.0,
+    this.jumpMaxRange = 0.0,
+    this.jumpWindupDuration = 0.0,
+    this.jumpAirDuration = 0.0,
+    this.jumpDamageMultiplier = 1.0,
+    this.jumpSplashRadius = 0.0,
   });
 
   bool get isRanged => range > 1.8 && projectileSpeed > 0.0;

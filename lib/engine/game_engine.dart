@@ -671,6 +671,12 @@ class GameEngine extends ChangeNotifier {
       spawnDamage: spec.spawnDamage,
       spawnSplashRadius: spec.spawnSplashRadius,
       freezeOnHitDuration: spec.freezeOnHitDuration,
+      jumpMinRange: spec.jumpMinRange,
+      jumpMaxRange: spec.jumpMaxRange,
+      jumpWindupDuration: spec.jumpWindupDuration,
+      jumpAirDuration: spec.jumpAirDuration,
+      jumpDamageMultiplier: spec.jumpDamageMultiplier,
+      jumpSplashRadius: spec.jumpSplashRadius,
       deployTimer: deployOverride,
       initialAttackCooldown: initialAttackCooldown,
       facingAngle: team == Team.player ? -pi / 2 : pi / 2,
@@ -1398,20 +1404,38 @@ class GameEngine extends ChangeNotifier {
         tower.attackCooldown -= dt * tower.effectiveAttackSpeedMultiplier;
       }
 
-      // Khóa mục tiêu cho trụ: tiếp tục bắn cùng 1 lính cho đến khi hết máu hoặc ra khỏi tầm
+      // Chưa bắn phát đầu -> chuyển sang mục tiêu gần hơn rõ rệt; đã bắn -> khóa chặt cho tới khi chết/ra tầm
       UnitModel? target;
       if (tower.targetUid != null) {
         final locked = _findUnitByUid(tower.targetUid!);
         if (locked != null &&
             !locked.isDead &&
             _isInTowerReach(tower, locked)) {
-          target = locked;
+          if (tower.hasAttackedCurrentTarget) {
+            target = locked;
+          } else {
+            final closer = _findNearestEnemyUnitForTower(tower);
+            if (closer != null &&
+                closer.uid != locked.uid &&
+                tower.distanceTo(closer.x, closer.y) + 0.35 <
+                    tower.distanceTo(locked.x, locked.y)) {
+              tower.targetUid = closer.uid;
+              tower.hasAttackedCurrentTarget = false;
+              target = closer;
+            } else {
+              target = locked;
+            }
+          }
         } else {
           tower.targetUid = null;
+          tower.hasAttackedCurrentTarget = false;
         }
       }
       if (target == null) {
         target = _findNearestEnemyUnitForTower(tower);
+        if (target?.uid != tower.targetUid) {
+          tower.hasAttackedCurrentTarget = false;
+        }
         tower.targetUid = target?.uid;
       }
 
@@ -1420,6 +1444,7 @@ class GameEngine extends ChangeNotifier {
         if (tower.attackCooldown <= 0.0) {
           tower.attackCooldown = tower.attackInterval;
           tower.recoilTimer = 0.14;
+          tower.hasAttackedCurrentTarget = true;
           // Âm thanh bắn trụ dịu nhỏ hẳn để làm nổi bật âm thanh thẻ bài & chiêu thức
           onSfx?.call(
             SfxKind.shotTower,
@@ -1466,13 +1491,49 @@ class GameEngine extends ChangeNotifier {
         u.rageTimer = max(0.0, u.rageTimer - dt);
       }
 
+      // Đang bay nhảy vòng cung (Mega Knight / Fire Spirit / Ice Spirit)
+      if (u.isLeaping) {
+        u.knockbackVx = 0.0;
+        u.knockbackVy = 0.0;
+        u.leapAirTimer = max(0.0, u.leapAirTimer - dt);
+        final lt = u.leapProgress;
+        u.x = (u.leapStartX + (u.leapTargetX - u.leapStartX) * lt)
+            .clamp(0.35, ArenaConstants.width - 0.35);
+        u.y = (u.leapStartY + (u.leapTargetY - u.leapStartY) * lt)
+            .clamp(0.35, ArenaConstants.height - 0.35);
+        if (_rng.nextDouble() < dt * 26.0) {
+          final isIce = u.freezeOnHitDuration > 0.0;
+          _spawnBurst(
+            u.x,
+            u.y,
+            count: 1,
+            color: u.suicideSplash
+                ? (isIce ? const Color(0xFF7DD3FC) : const Color(0xFFF97316))
+                : const Color(0xFFFDE047),
+            speed: 1.5,
+            shape: ParticleShape.spark,
+            size: u.suicideSplash ? 2.6 : 3.2,
+          );
+        }
+        if (u.leapAirTimer <= 0.0) {
+          _resolveLeapLanding(u);
+        }
+        continue;
+      }
+
       if (u.knockbackVx.abs() > 0.05 || u.knockbackVy.abs() > 0.05) {
-        u.x = (u.x + u.knockbackVx * dt).clamp(0.35, ArenaConstants.width - 0.35);
-        u.y =
-            (u.y + u.knockbackVy * dt).clamp(0.35, ArenaConstants.height - 0.35);
-        final damp = pow(0.04, dt).toDouble();
-        u.knockbackVx *= damp;
-        u.knockbackVy *= damp;
+        if (u.isJumpWindup) {
+          u.knockbackVx = 0.0;
+          u.knockbackVy = 0.0;
+        } else {
+          u.x = (u.x + u.knockbackVx * dt)
+              .clamp(0.35, ArenaConstants.width - 0.35);
+          u.y = (u.y + u.knockbackVy * dt)
+              .clamp(0.35, ArenaConstants.height - 0.35);
+          final damp = pow(0.04, dt).toDouble();
+          u.knockbackVx *= damp;
+          u.knockbackVy *= damp;
+        }
       }
 
       if (u.deployTimer > 0.0) {
@@ -1549,7 +1610,54 @@ class GameEngine extends ChangeNotifier {
 
       if (u.stunTimer > 0.0) {
         u.stunTimer = max(0.0, u.stunTimer - dt);
+        u.leapWindupTimer = 0.0;
         u.hasActiveBeam = false;
+        continue;
+      }
+
+      // Gồng lấy đà trước khi bật nhảy (Mega Knight / Fire Spirit / Ice Spirit)
+      if (u.isJumpWindup) {
+        u.leapWindupTimer =
+            max(0.0, u.leapWindupTimer - dt * u.effectiveAttackSpeedMultiplier);
+        if (u.leapWindupTimer <= 0.0) {
+          double targetX = u.leapTargetX;
+          double targetY = u.leapTargetY;
+          double stopRadius = 0.0;
+          if (u.leapTargetUid != null) {
+            final tUnit = _findUnitByUid(u.leapTargetUid!);
+            if (tUnit != null && !tUnit.isDead && !tUnit.isHidden) {
+              targetX = tUnit.x;
+              targetY = tUnit.y;
+              stopRadius = u.suicideSplash ? 0.0 : tUnit.radius * 0.25;
+            }
+          } else if (u.leapTargetTowerId != null) {
+            final tTower = findTowerById(u.leapTargetTowerId!);
+            if (tTower != null && !tTower.isDestroyed) {
+              targetX = tTower.x;
+              targetY = tTower.y;
+              stopRadius = u.suicideSplash ? 0.0 : tTower.radius + u.radius * 0.25;
+            }
+          }
+          final ldx = targetX - u.x;
+          final ldy = targetY - u.y;
+          final ld = sqrt(ldx * ldx + ldy * ldy);
+          final maxDist = u.jumpMaxRange + 2.0;
+          var landDist = max(0.0, ld - stopRadius);
+          if (landDist > maxDist) landDist = maxDist;
+          if (ld > 0.001) {
+            u.leapTargetX =
+                (u.x + (ldx / ld) * landDist).clamp(0.45, ArenaConstants.width - 0.45);
+            u.leapTargetY =
+                (u.y + (ldy / ld) * landDist).clamp(0.45, ArenaConstants.height - 0.45);
+            u.facingAngle = atan2(ldy, ldx);
+          }
+          u.leapStartX = u.x;
+          u.leapStartY = u.y;
+          u.leapAirTimer = u.jumpAirDuration;
+          if (!u.suicideSplash) {
+            onSfx?.call(SfxKind.chargeDash, u.team == Team.player ? 0.72 : 0.48);
+          }
+        }
         continue;
       }
 
@@ -1579,6 +1687,21 @@ class GameEngine extends ChangeNotifier {
       final attackReach = u.range + targetRadius;
       final insideMin = u.minRange <= 0.0 || dist >= u.minRange;
       final inAttackRange = dist <= attackReach && insideMin;
+
+      // Kích hoạt nhảy vòng cung (Mega Knight trong 3.2–5.2 ô / Spirit trong tầm nhảy 2.35 ô)
+      if (u.canLeap &&
+          u.attackCooldown <= 0.0 &&
+          dist <= u.jumpMaxRange + targetRadius &&
+          (u.jumpMinRange <= 0.0 || dist >= u.jumpMinRange + targetRadius * 0.25)) {
+        u.leapWindupTimer = u.jumpWindupDuration;
+        u.leapTargetX = tx;
+        u.leapTargetY = ty;
+        u.leapTargetUid = unitTarget?.uid;
+        u.leapTargetTowerId = towerTarget?.id;
+        u.hasAttackedCurrentTarget = true;
+        u.hasActiveBeam = false;
+        continue;
+      }
 
       if (u.hiddenWhenIdle) {
         u.isHidden = !inAttackRange;
@@ -1766,22 +1889,35 @@ class GameEngine extends ChangeNotifier {
   (double, double, double, UnitModel?, TowerModel?)? _acquireTarget(
     UnitModel u,
   ) {
+    const double retargetHysteresis = 0.35;
+
     if (u.isBuildingHunter) {
-      // Ưu tiên công trình phòng thủ lộ diện (không phải Tesla đang ẩn) trong tầm dụ
+      UnitModel? lockedBld;
+      double lockedBldDist = double.infinity;
       if (u.targetUid != null) {
-        final lockedBld = _findUnitByUid(u.targetUid!);
-        if (lockedBld != null &&
-            !lockedBld.isDead &&
-            lockedBld.isBuilding &&
-            !lockedBld.isHidden) {
-          return (lockedBld.x, lockedBld.y, lockedBld.radius, lockedBld, null);
+        final cand = _findUnitByUid(u.targetUid!);
+        if (cand != null &&
+            !cand.isDead &&
+            cand.isBuilding &&
+            !cand.isHidden) {
+          lockedBld = cand;
+          lockedBldDist = u.distanceTo(cand.x, cand.y);
+          if (u.hasAttackedCurrentTarget) {
+            return (lockedBld.x, lockedBld.y, lockedBld.radius, lockedBld, null);
+          }
+        } else {
+          u.targetUid = null;
+          u.hasAttackedCurrentTarget = false;
         }
-        u.targetUid = null;
       }
+
       UnitModel? bestBld;
       var bestBldDist = 6.2;
       for (final other in units) {
-        if (other.team == u.team || other.isDead || !other.isBuilding || other.isHidden) {
+        if (other.team == u.team ||
+            other.isDead ||
+            !other.isBuilding ||
+            other.isHidden) {
           continue;
         }
         final d = u.distanceTo(other.x, other.y);
@@ -1791,61 +1927,103 @@ class GameEngine extends ChangeNotifier {
         }
       }
       if (bestBld != null) {
+        if (lockedBld != null &&
+            bestBld.uid != lockedBld.uid &&
+            bestBldDist + retargetHysteresis >= lockedBldDist) {
+          return (lockedBld.x, lockedBld.y, lockedBld.radius, lockedBld, null);
+        }
+        if (u.targetUid != bestBld.uid) {
+          u.hasAttackedCurrentTarget = false;
+        }
         u.targetUid = bestBld.uid;
         u.targetTowerId = null;
         return (bestBld.x, bestBld.y, bestBld.radius, bestBld, null);
       }
+      if (lockedBld != null) {
+        return (lockedBld.x, lockedBld.y, lockedBld.radius, lockedBld, null);
+      }
+
+      TowerModel? lockedTower;
+      double lockedTowerDist = double.infinity;
       if (u.targetTowerId != null) {
-        final lockedTower = findTowerById(u.targetTowerId!);
-        if (lockedTower != null && !lockedTower.isDestroyed) {
-          return (
-            lockedTower.x,
-            lockedTower.y,
-            lockedTower.radius,
-            null,
-            lockedTower,
-          );
+        final cand = findTowerById(u.targetTowerId!);
+        if (cand != null && !cand.isDestroyed) {
+          lockedTower = cand;
+          lockedTowerDist = u.distanceTo(cand.x, cand.y);
+          if (u.hasAttackedCurrentTarget) {
+            return (
+              lockedTower.x,
+              lockedTower.y,
+              lockedTower.radius,
+              null,
+              lockedTower,
+            );
+          }
+        } else {
+          u.targetTowerId = null;
+          u.hasAttackedCurrentTarget = false;
         }
       }
       final tower = _findNearestEnemyTower(u);
       if (tower == null) return null;
+      if (lockedTower != null &&
+          tower.id != lockedTower.id &&
+          u.distanceTo(tower.x, tower.y) + retargetHysteresis >= lockedTowerDist) {
+        return (
+          lockedTower.x,
+          lockedTower.y,
+          lockedTower.radius,
+          null,
+          lockedTower,
+        );
+      }
+      if (u.targetTowerId != tower.id) {
+        u.hasAttackedCurrentTarget = false;
+      }
       u.targetUid = null;
       u.targetTowerId = tower.id;
       return (tower.x, tower.y, tower.radius, null, tower);
     }
 
-    // 1. Giữ chặt mục tiêu lính đang đánh cho đến khi mục tiêu hết máu (không quay đầu vì kẻ mới từ sau!)
+    // 1. Nếu ĐÃ ra chiêu vào lính mục tiêu -> giữ chặt cho đến khi chết/ra tầm
+    UnitModel? lockedUnit;
+    double lockedUnitDist = double.infinity;
     if (u.targetUid != null) {
       final locked = _findUnitByUid(u.targetUid!);
       if (locked != null &&
           !locked.isDead &&
           _canTargetUnit(u, locked) &&
           u.distanceTo(locked.x, locked.y) <= max(u.range + 4.8, 9.5)) {
-        return (locked.x, locked.y, locked.radius, locked, null);
+        if (u.hasAttackedCurrentTarget) {
+          return (locked.x, locked.y, locked.radius, locked, null);
+        }
+        lockedUnit = locked;
+        lockedUnitDist = u.distanceTo(locked.x, locked.y);
+      } else {
+        u.targetUid = null;
+        u.hasAttackedCurrentTarget = false;
       }
-      u.targetUid = null;
     }
 
-    // 2. Nếu đang đứng đánh trụ -> GIỮ CHẶT trụ đó cho đến khi sập, kể cả có lính địch tới từ đằng sau!
+    // 2. Nếu ĐÃ ra chiêu vào trụ -> giữ chặt trụ cho đến khi sập
+    TowerModel? lockedTower;
+    double lockedTowerDist = double.infinity;
     if (u.targetTowerId != null) {
-      final lockedTower = findTowerById(u.targetTowerId!);
-      if (lockedTower != null && !lockedTower.isDestroyed) {
-        final d = u.distanceTo(lockedTower.x, lockedTower.y);
-        if (d <= u.range + lockedTower.radius + 0.65) {
-          return (
-            lockedTower.x,
-            lockedTower.y,
-            lockedTower.radius,
-            null,
-            lockedTower,
-          );
+      final lt = findTowerById(u.targetTowerId!);
+      if (lt != null && !lt.isDestroyed) {
+        final d = u.distanceTo(lt.x, lt.y);
+        if (u.hasAttackedCurrentTarget && d <= u.range + lt.radius + 0.65) {
+          return (lt.x, lt.y, lt.radius, null, lt);
         }
+        lockedTower = lt;
+        lockedTowerDist = d;
       } else {
         u.targetTowerId = null;
+        u.hasAttackedCurrentTarget = false;
       }
     }
 
-    // 3. Chưa khóa mục tiêu nào -> tìm lính địch trong tầm aggro
+    // 3. Chưa ra chiêu vào mục tiêu hiện tại -> ưu tiên đối tượng gần hơn rõ rệt
     final aggroRange = u.isBuilding ? u.range + 1.2 : max(u.range + 1.1, 5.6);
     UnitModel? bestUnit;
     var bestUnitDist = double.infinity;
@@ -1862,9 +2040,31 @@ class GameEngine extends ChangeNotifier {
     }
 
     if (bestUnit != null) {
+      if (lockedUnit != null &&
+          bestUnit.uid != lockedUnit.uid &&
+          bestUnitDist + retargetHysteresis >= lockedUnitDist) {
+        return (lockedUnit.x, lockedUnit.y, lockedUnit.radius, lockedUnit, null);
+      }
+      if (lockedTower != null &&
+          bestUnitDist + retargetHysteresis >= lockedTowerDist) {
+        return (
+          lockedTower.x,
+          lockedTower.y,
+          lockedTower.radius,
+          null,
+          lockedTower,
+        );
+      }
+      if (u.targetUid != bestUnit.uid) {
+        u.hasAttackedCurrentTarget = false;
+      }
       u.targetUid = bestUnit.uid;
       u.targetTowerId = null;
       return (bestUnit.x, bestUnit.y, bestUnit.radius, bestUnit, null);
+    }
+
+    if (lockedUnit != null) {
+      return (lockedUnit.x, lockedUnit.y, lockedUnit.radius, lockedUnit, null);
     }
 
     if (u.isBuilding && u.range < 6.0) return null;
@@ -1872,6 +2072,20 @@ class GameEngine extends ChangeNotifier {
     final tower = _findNearestEnemyTower(u);
     if (tower == null) return null;
     if (u.minRange > 0.0 && u.distanceTo(tower.x, tower.y) < u.minRange) return null;
+    if (lockedTower != null &&
+        tower.id != lockedTower.id &&
+        u.distanceTo(tower.x, tower.y) + retargetHysteresis >= lockedTowerDist) {
+      return (
+        lockedTower.x,
+        lockedTower.y,
+        lockedTower.radius,
+        null,
+        lockedTower,
+      );
+    }
+    if (u.targetTowerId != tower.id) {
+      u.hasAttackedCurrentTarget = false;
+    }
     u.targetUid = null;
     u.targetTowerId = tower.id;
     return (tower.x, tower.y, tower.radius, null, tower);
@@ -1912,6 +2126,97 @@ class GameEngine extends ChangeNotifier {
     }
   }
 
+  void _resolveLeapLanding(UnitModel u) {
+    if (u.suicideSplash) {
+      final isIce = u.freezeOnHitDuration > 0.0;
+      _addEffect(SpellEffectModel(
+        kind: isIce ? EffectKind.freezeBlast : EffectKind.fireExplosion,
+        x: u.x,
+        y: u.y,
+        radius: u.splashRadius,
+        color: isIce ? const Color(0xFF7DD3FC) : const Color(0xFFF97316),
+        duration: 0.44,
+      ));
+      _spawnBurst(
+        u.x,
+        u.y,
+        count: 14,
+        color: isIce ? const Color(0xFFE0F2FE) : const Color(0xFFFEF08A),
+        speed: 4.0,
+        shape: isIce ? ParticleShape.shard : ParticleShape.spark,
+        size: 3.0,
+      );
+      onSfx?.call(isIce ? SfxKind.spellFreeze : SfxKind.spellFireball, 0.78);
+      for (final other in units) {
+        if (other.team == u.team || other.isDead || other.isHidden) continue;
+        if (u.distanceTo(other.x, other.y) <= u.splashRadius + other.radius) {
+          _damageUnit(other, u.damage, showNumber: true);
+          if (isIce) other.applyFreeze(u.freezeOnHitDuration);
+        }
+      }
+      for (final t in towers) {
+        if (t.team == u.team || t.isDestroyed) continue;
+        if (u.distanceTo(t.x, t.y) <= u.splashRadius + t.radius) {
+          _damageTower(t, u.damage * 0.7);
+          if (isIce) t.applyFreeze(u.freezeOnHitDuration);
+        }
+      }
+      u.hp = 0.0;
+      u.isDead = true;
+      return;
+    }
+
+    // Hạ đất giậm nổ lan (Mega Knight)
+    final slamRadius =
+        u.jumpSplashRadius > 0.0 ? u.jumpSplashRadius : u.splashRadius;
+    final slamDamage = u.damage * u.jumpDamageMultiplier;
+    _addEffect(SpellEffectModel(
+      kind: EffectKind.fireExplosion,
+      x: u.x,
+      y: u.y,
+      radius: slamRadius,
+      color: const Color(0xFFFACC15),
+      duration: 0.48,
+    ));
+    _addEffect(SpellEffectModel(
+      kind: EffectKind.fireRing,
+      x: u.x,
+      y: u.y,
+      radius: slamRadius * 1.15,
+      color: const Color(0xFFF59E0B),
+      duration: 0.40,
+    ));
+    _spawnBurst(
+      u.x,
+      u.y,
+      count: 18,
+      color: const Color(0xFFFDE047),
+      speed: 4.6,
+      shape: ParticleShape.spark,
+      size: 3.4,
+    );
+    _triggerShake(0.22, 4.2);
+    onSfx?.call(SfxKind.abilityMegaClaw, u.team == Team.player ? 0.92 : 0.68);
+    for (final other in units) {
+      if (other.team == u.team || other.isDead || other.isHidden || other.isFlying) {
+        continue;
+      }
+      if (u.distanceTo(other.x, other.y) <= slamRadius + other.radius) {
+        _damageUnit(other, slamDamage, showNumber: true, isCrit: true);
+        other.applyKnockback(u.x, u.y, 0.95);
+      }
+    }
+    for (final t in towers) {
+      if (t.team == u.team || t.isDestroyed) continue;
+      if (u.distanceTo(t.x, t.y) <= slamRadius + t.radius) {
+        _damageTower(t, slamDamage);
+      }
+    }
+    u.attackCooldown = u.attackInterval;
+    u.attackAnimTimer = 0.22;
+    u.hasAttackedCurrentTarget = true;
+  }
+
   void _performUnitAttack(
     UnitModel u,
     UnitModel? unitTarget,
@@ -1919,6 +2224,7 @@ class GameEngine extends ChangeNotifier {
     double tx,
     double ty,
   ) {
+    u.hasAttackedCurrentTarget = true;
     // Spirit tự nổ lan (Fire Spirit / Ice Spirit)
     if (u.suicideSplash) {
       final isIce = u.freezeOnHitDuration > 0.0;
@@ -2222,11 +2528,13 @@ class GameEngine extends ChangeNotifier {
     final len = units.length;
     for (var i = 0; i < len; i++) {
       final a = units[i];
-      if (a.isDead) continue;
+      if (a.isDead || a.isLeaping) continue;
 
       for (var j = i + 1; j < len; j++) {
         final b = units[j];
-        if (b.isDead || a.movementLayer != b.movementLayer) continue;
+        if (b.isDead || b.isLeaping || a.movementLayer != b.movementLayer) {
+          continue;
+        }
 
         final dx = b.x - a.x;
         final dy = b.y - a.y;
@@ -3265,12 +3573,15 @@ class GameEngine extends ChangeNotifier {
     if (tower.distanceTo(u.x, u.y) > tower.range + u.radius) {
       return false;
     }
-    // Khóa biên cứng: trụ queen không bắn lấn sang mặt cầu / sông đối phương
+    // Khóa biên cứng: trụ queen lùi 0.5 ô từ mép cầu vào sân nhà để địch vào sân mới bắn
     if (tower.type == TowerType.princess) {
-      if (tower.team == Team.ai && u.y > ArenaConstants.riverTop) {
+      if (tower.team == Team.ai &&
+          u.y > ArenaConstants.riverTop - ArenaConstants.princessBridgeInset) {
         return false;
       }
-      if (tower.team == Team.player && u.y < ArenaConstants.riverBottom) {
+      if (tower.team == Team.player &&
+          u.y <
+              ArenaConstants.riverBottom + ArenaConstants.princessBridgeInset) {
         return false;
       }
     }

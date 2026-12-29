@@ -55,6 +55,12 @@ class UnitModel {
   final double spawnDamage;
   final double spawnSplashRadius;
   final double freezeOnHitDuration;
+  final double jumpMinRange;
+  final double jumpMaxRange;
+  final double jumpWindupDuration;
+  final double jumpAirDuration;
+  final double jumpDamageMultiplier;
+  final double jumpSplashRadius;
 
   /// Trạng thái động trong vòng lặp 60fps
   final double totalDeployDuration;
@@ -82,6 +88,15 @@ class UnitModel {
   double facingAngle;
   int? targetUid;
   String? targetTowerId;
+  bool hasAttackedCurrentTarget;
+  double leapWindupTimer;
+  double leapAirTimer;
+  double leapStartX;
+  double leapStartY;
+  double leapTargetX;
+  double leapTargetY;
+  int? leapTargetUid;
+  String? leapTargetTowerId;
   bool isDead;
 
   UnitModel({
@@ -133,6 +148,12 @@ class UnitModel {
     this.spawnDamage = 0.0,
     this.spawnSplashRadius = 0.0,
     this.freezeOnHitDuration = 0.0,
+    this.jumpMinRange = 0.0,
+    this.jumpMaxRange = 0.0,
+    this.jumpWindupDuration = 0.0,
+    this.jumpAirDuration = 0.0,
+    this.jumpDamageMultiplier = 1.0,
+    this.jumpSplashRadius = 0.0,
     required this.deployTimer,
     double initialAttackCooldown = 0.25,
     required this.facingAngle,
@@ -159,7 +180,24 @@ class UnitModel {
         hasActiveBeam = false,
         knockbackVx = 0.0,
         knockbackVy = 0.0,
+        hasAttackedCurrentTarget = false,
+        leapWindupTimer = 0.0,
+        leapAirTimer = 0.0,
+        leapStartX = x,
+        leapStartY = y,
+        leapTargetX = x,
+        leapTargetY = y,
         isDead = false;
+
+  bool get canLeap => jumpMaxRange > 0.0 && jumpAirDuration > 0.0;
+  bool get isJumpWindup => leapWindupTimer > 0.0;
+  bool get isLeaping => leapAirTimer > 0.0;
+  double get leapProgress => jumpAirDuration > 0.0
+      ? (1.0 - (leapAirTimer / jumpAirDuration)).clamp(0.0, 1.0)
+      : 0.0;
+  double get windupProgress => jumpWindupDuration > 0.0
+      ? (1.0 - (leapWindupTimer / jumpWindupDuration)).clamp(0.0, 1.0)
+      : 0.0;
 
   bool get isFlying => movementLayer == MovementLayer.flying;
   bool get isRanged => range > 1.8 && projectileSpeed > 0.0;

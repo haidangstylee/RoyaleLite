@@ -39,9 +39,11 @@ class ArenaConstants {
   static const double princessHp = 1600.0;
   static const double princessDamage = 68.0;
   static const double princessInterval = 0.85;
-  static const double princessY = 3.25;
-  // Tối đa tới đúng mép cầu nhà mình (11.2 - 3.25 = 7.95), có khóa biên cứng trong GameEngine
-  static const double princessRange = riverTop - princessY;
+  static const double princessY = 4.25;
+  // Lùi 0.5 ô từ mép cầu vào sân nhà để địch bước hẳn vào sân mới bắn (10.7 - 4.25 = 6.45)
+  static const double princessBridgeInset = 0.5;
+  static const double princessRange =
+      (riverTop - princessBridgeInset) - princessY;
   static const double princessRadius = 1.19;
 
   static const double kingHp = 2600.0;

@@ -101,9 +101,13 @@ class Unit25dPainter {
         : (u.isFlying
             ? sin(matchTime * 6.5 + u.uid) * 3.0
             : stride.abs() * 2.0);
-    final jumpLift = u.riverJumpTimer > 0.0
+    final riverLift = u.riverJumpTimer > 0.0
         ? sin((u.riverJumpTimer / 0.55) * pi) * unitScale * 0.92
         : 0.0;
+    final leapLift = u.isLeaping
+        ? sin(u.leapProgress * pi) * unitScale * (u.isSwarmMember ? 1.55 : 2.35)
+        : 0.0;
+    final jumpLift = max(riverLift, leapLift);
     final deployDrop =
         u.isDeploying ? (1.0 - u.deployProgress) * (1.0 - u.deployProgress) * r * 1.8 : 0.0;
 
@@ -127,6 +131,25 @@ class Unit25dPainter {
       _fill,
     );
 
+    if (u.isJumpWindup) {
+      final isIce = u.freezeOnHitDuration > 0.0;
+      final wp = u.windupProgress;
+      final ringColor = u.suicideSplash
+          ? (isIce ? const Color(0xFF7DD3FC) : const Color(0xFFF97316))
+          : const Color(0xFFFACC15);
+      _stroke
+        ..color = ringColor.withAlpha((130 + wp * 110).round().clamp(0, 255))
+        ..strokeWidth = 2.0 + wp * 1.4;
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(cx, groundCy + s * 0.14),
+          width: s * (1.85 - wp * 0.35),
+          height: s * (0.78 - wp * 0.14),
+        ),
+        _stroke,
+      );
+    }
+
     if (u.isSlowed && !u.isFrozen) {
       _drawSlowedMist(canvas, cx, groundCy + s * 0.12, s, matchTime, u.uid);
     }
@@ -145,9 +168,16 @@ class Unit25dPainter {
     final facingLeft = cos(u.facingAngle) < -0.10;
     final dir = facingLeft ? -1.0 : 1.0;
 
-    // Squash & stretch nhẹ khi vung đòn hoặc nhảy qua sông
-    final sx = deployScale * dir * (1.0 + swing * 0.08);
-    final sy = deployScale * (1.0 - swing * 0.05 + (u.riverJumpTimer > 0.0 ? 0.07 : 0.0));
+    // Squash & stretch nhẹ khi vung đòn, gồng nhảy hoặc đang bay nhảy
+    final windupSquash = u.isJumpWindup ? u.windupProgress : 0.0;
+    final sx = deployScale *
+        dir *
+        (1.0 + swing * 0.08 + windupSquash * 0.15 - (u.isLeaping ? 0.06 : 0.0));
+    final sy = deployScale *
+        (1.0 -
+            swing * 0.05 -
+            windupSquash * 0.20 +
+            (u.riverJumpTimer > 0.0 || u.isLeaping ? 0.09 : 0.0));
     final lean = u.isCharged
         ? 0.14
         : (swing > 0.0 ? swing * 0.12 : (moving ? sin(u.walkPhase) * 0.045 : 0.0));
