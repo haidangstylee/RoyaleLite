@@ -112,7 +112,7 @@ class StorageService {
   int activeSlot = 0;
   AiDifficulty difficulty = AiDifficulty.medium;
   GameMode gameMode = GameMode.oneVsOne;
-  double bgmVolume = 0.42;
+  double bgmVolume = 0.30;
   double sfxVolume = 0.90;
   bool bgmEnabled = true;
   bool sfxEnabled = true;
@@ -160,7 +160,7 @@ class StorageService {
     final modeIdx = p.getInt('game_mode') ?? GameMode.oneVsOne.index;
     gameMode = GameMode.values[modeIdx.clamp(0, GameMode.values.length - 1)];
 
-    bgmVolume = (p.getDouble('bgm_volume') ?? 0.42).clamp(0.0, 1.0);
+    bgmVolume = (p.getDouble('bgm_volume') ?? 0.30).clamp(0.0, 1.0);
     sfxVolume = (p.getDouble('sfx_volume') ?? 0.90).clamp(0.0, 1.0);
     bgmEnabled = p.getBool('bgm_enabled') ?? true;
     sfxEnabled = p.getBool('sfx_enabled') ?? true;

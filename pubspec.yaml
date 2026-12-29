@@ -1,7 +1,7 @@
 name: royale_lite
 description: Game chiến thuật thẻ bài 2D offline phong cách Clash Royale, tối ưu 60fps cho iPhone 6s (iOS 15).
 publish_to: 'none'
-version: 1.45.0+46
+version: 1.46.0+47
 
 environment:
   sdk: '>=3.4.0 <4.0.0'

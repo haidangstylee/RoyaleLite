@@ -992,7 +992,7 @@ class GameEngine extends ChangeNotifier {
         return;
 
       case SpellKind.arrows:
-        onSfx?.call(SfxKind.spellArrows, team == Team.player ? 0.78 : 0.48);
+        onSfx?.call(SfxKind.spellArrows, team == Team.player ? 0.84 : 0.56);
         projectiles.add(ProjectileModel(
           uid: _nextUid++,
           team: team,
@@ -1571,7 +1571,7 @@ class GameEngine extends ChangeNotifier {
       phase = MatchPhase.doubleElixir;
       _showBanner('⚡ x2 ELIXIR!', 0.8);
       onHaptic?.call(HapticKind.phaseAlert);
-      onSfx?.call(SfxKind.fanfareAlert, 0.85);
+      onSfx?.call(SfxKind.fanfareAlert, 0.94);
       _emitHudNow();
     }
 
@@ -1586,7 +1586,7 @@ class GameEngine extends ChangeNotifier {
         remainingSeconds = ArenaConstants.overtimeDuration;
         _showBanner('OVERTIME!', 0.8);
         onHaptic?.call(HapticKind.phaseAlert);
-        onSfx?.call(SfxKind.fanfareAlert, 0.85);
+        onSfx?.call(SfxKind.fanfareAlert, 0.95);
         _emitHudNow();
       } else if (phase == MatchPhase.overtime) {
         phase = MatchPhase.tiebreaker;
@@ -1595,7 +1595,7 @@ class GameEngine extends ChangeNotifier {
         previewY = null;
         _showBanner('TIEBREAKER!', 0.8);
         onHaptic?.call(HapticKind.phaseAlert);
-        onSfx?.call(SfxKind.fanfareAlert, 0.90);
+        onSfx?.call(SfxKind.fanfareAlert, 0.96);
         _emitHudNow();
       }
     }
@@ -1753,7 +1753,7 @@ class GameEngine extends ChangeNotifier {
           // Âm thanh bắn trụ dịu nhỏ hẳn để làm nổi bật âm thanh thẻ bài & chiêu thức
           onSfx?.call(
             SfxKind.shotTower,
-            tower.team == Team.player ? 0.11 : 0.08,
+            tower.team == Team.player ? 0.09 : 0.06,
           );
           projectiles.add(ProjectileModel(
             uid: _nextUid++,
@@ -1889,7 +1889,7 @@ class GameEngine extends ChangeNotifier {
           duration: 0.45,
         ));
         _triggerShake(0.20, 3.8);
-        onSfx?.call(SfxKind.abilityMegaClaw, 0.90);
+        onSfx?.call(SfxKind.abilityMegaClaw, 0.88);
         for (final other in units) {
           if (other.team == u.team || other.isDead || other.isHidden || other.isFlying) continue;
           if (u.distanceTo(other.x, other.y) <= u.spawnSplashRadius + other.radius) {
@@ -1991,7 +1991,7 @@ class GameEngine extends ChangeNotifier {
           u.leapStartY = u.y;
           u.leapAirTimer = u.jumpAirDuration;
           if (!u.suicideSplash) {
-            onSfx?.call(SfxKind.chargeDash, u.team == Team.player ? 0.72 : 0.48);
+            onSfx?.call(SfxKind.chargeDash, u.team == Team.player ? 0.78 : 0.50);
           }
         }
         continue;
@@ -2609,7 +2609,7 @@ class GameEngine extends ChangeNotifier {
       size: 3.4,
     );
     _triggerShake(0.22, 4.2);
-    onSfx?.call(SfxKind.abilityMegaClaw, u.team == Team.player ? 0.92 : 0.68);
+    onSfx?.call(SfxKind.abilityMegaClaw, u.team == Team.player ? 0.88 : 0.60);
     for (final other in units) {
       if (other.team == u.team || other.isDead || other.isHidden || other.isFlying) {
         continue;
@@ -3129,7 +3129,7 @@ class GameEngine extends ChangeNotifier {
                 shape: ParticleShape.spark,
                 size: 2.6,
               );
-              onSfx?.call(SfxKind.hitHeavy, p.team == Team.player ? 0.62 : 0.40);
+              onSfx?.call(SfxKind.hitHeavy, p.team == Team.player ? 0.52 : 0.34);
             }
           }
           for (final tower in towers) {
@@ -3149,7 +3149,7 @@ class GameEngine extends ChangeNotifier {
                 shape: ParticleShape.spark,
                 size: 3.0,
               );
-              onSfx?.call(SfxKind.hitHeavy, p.team == Team.player ? 0.78 : 0.50);
+              onSfx?.call(SfxKind.hitHeavy, p.team == Team.player ? 0.76 : 0.50);
             }
           }
           if (_rng.nextDouble() < dt * 28.0) {
@@ -3347,7 +3347,7 @@ class GameEngine extends ChangeNotifier {
   void _resolveSpellImpact(ProjectileModel p) {
     // Rage -> tạo vùng tăng tốc đồng minh
     if (p.kind == ProjectileKind.spellRage) {
-      onSfx?.call(SfxKind.spellRage, p.team == Team.player ? 0.96 : 0.68);
+      onSfx?.call(SfxKind.spellRage, p.team == Team.player ? 0.86 : 0.58);
       _addEffect(SpellEffectModel(
         kind: EffectKind.rageBurst,
         x: p.targetX,
@@ -3420,7 +3420,7 @@ class GameEngine extends ChangeNotifier {
 
     // Tornado -> tạo vùng xoáy hút kéo & rút máu
     if (p.kind == ProjectileKind.spellTornado) {
-      onSfx?.call(SfxKind.abilityValkyrieSpin, p.team == Team.player ? 0.90 : 0.65);
+      onSfx?.call(SfxKind.abilityValkyrieSpin, p.team == Team.player ? 0.84 : 0.56);
       _addEffect(SpellEffectModel(
         kind: EffectKind.spinSlash,
         x: p.targetX,
@@ -3446,7 +3446,7 @@ class GameEngine extends ChangeNotifier {
 
     // Poison -> tạo vùng độc rút máu & làm chậm địch 6s
     if (p.kind == ProjectileKind.spellPoison) {
-      onSfx?.call(SfxKind.spellPoison, p.team == Team.player ? 0.94 : 0.66);
+      onSfx?.call(SfxKind.spellPoison, p.team == Team.player ? 0.86 : 0.58);
       _addEffect(SpellEffectModel(
         kind: EffectKind.poisonCloud,
         x: p.targetX,
@@ -3481,7 +3481,7 @@ class GameEngine extends ChangeNotifier {
 
     // Freeze -> đóng băng lính và tháp địch
     if (p.kind == ProjectileKind.spellFreeze) {
-      onSfx?.call(SfxKind.spellFreeze, p.team == Team.player ? 0.90 : 0.62);
+      onSfx?.call(SfxKind.spellFreeze, p.team == Team.player ? 0.86 : 0.58);
       _addEffect(SpellEffectModel(
         kind: EffectKind.freezeBlast,
         x: p.targetX,
@@ -3554,7 +3554,7 @@ class GameEngine extends ChangeNotifier {
       }
       onSfx?.call(
         isZap ? SfxKind.spellZap : SfxKind.spellFireball,
-        p.team == Team.player ? 1.0 : 0.74,
+        p.team == Team.player ? 0.90 : 0.60,
       );
       if (isZap) {
         _addDecal(GroundDecal(
@@ -3835,7 +3835,7 @@ class GameEngine extends ChangeNotifier {
         color: const Color(0xFF38BDF8),
         duration: 0.22,
       ));
-      onSfx?.call(SfxKind.spellZap, 0.34);
+      onSfx?.call(SfxKind.spellZap, 0.46);
     } else if (attackerTower != null &&
         !attackerTower.isDestroyed &&
         attackerTower.team != defender.team &&
@@ -3855,7 +3855,7 @@ class GameEngine extends ChangeNotifier {
         color: const Color(0xFF38BDF8),
         duration: 0.22,
       ));
-      onSfx?.call(SfxKind.spellZap, 0.30);
+      onSfx?.call(SfxKind.spellZap, 0.42);
     }
   }
 
@@ -3868,7 +3868,7 @@ class GameEngine extends ChangeNotifier {
     if (u.isDead || u.isDashing) return;
     final shieldBroke = u.applyDamage(amount);
     if (shieldBroke) {
-      onSfx?.call(SfxKind.shieldBreak, u.team == Team.player ? 0.72 : 0.50);
+      onSfx?.call(SfxKind.shieldBreak, u.team == Team.player ? 0.84 : 0.56);
       _addEffect(SpellEffectModel(
         kind: EffectKind.shieldBreak,
         x: u.x,
@@ -3963,7 +3963,7 @@ class GameEngine extends ChangeNotifier {
     _spawnFireworksBurst(t.x, t.y);
     _triggerShake(0.38, 7.5);
     onHaptic?.call(HapticKind.towerDown);
-    onSfx?.call(SfxKind.towerDown, 0.95);
+    onSfx?.call(SfxKind.towerDown, 1.00);
 
     _addFloatingText(FloatingTextModel(
       text: t.type == TowerType.king ? 'K.O.!' : 'THÁP SẬP!',
@@ -4322,7 +4322,7 @@ class GameEngine extends ChangeNotifier {
     );
     _spawnFireworksBurst(qt.x, qt.y, aiTheme: qt.team == Team.player);
     _triggerShake(0.24, 5.2);
-    onSfx?.call(SfxKind.towerDown, 0.58);
+    onSfx?.call(SfxKind.towerDown, 0.68);
   }
 
   void _spawnWinnerTeamCelebration(Team winner) {
@@ -4509,7 +4509,7 @@ class GameEngine extends ChangeNotifier {
           : matchResult == MatchResult.aiWin
               ? SfxKind.matchLose
               : SfxKind.fanfareAlert,
-      0.92,
+      1.00,
     );
     // Giữ emoji đối thủ nổi suốt 3 giây cùng hiệu ứng trụ nổ (đối thủ thắng -> combo 2 emoji khịa)
     if (matchResult == MatchResult.aiWin) {
