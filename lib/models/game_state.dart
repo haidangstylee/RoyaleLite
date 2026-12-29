@@ -114,6 +114,7 @@ class HudSnapshot {
   final String aiNextCardId;
   final int? selectedHandIndex;
   final String? bannerText;
+  final double introTimer;
   final MatchResult? result;
   final String resultReason;
   final ActiveEmote? playerEmote;
@@ -154,6 +155,7 @@ class HudSnapshot {
     this.aiNextCardId = '',
     required this.selectedHandIndex,
     required this.bannerText,
+    this.introTimer = 0.0,
     required this.result,
     required this.resultReason,
     this.playerEmote,

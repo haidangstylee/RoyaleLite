@@ -9,8 +9,10 @@ import '../engine/storage_service.dart';
 import '../models/card_catalog.dart';
 import '../models/card_model.dart';
 import '../models/game_state.dart';
+import '../models/player_banner.dart';
 import '../models/tower_skin.dart';
 import '../widgets/arena_painter.dart';
+import '../widgets/battle_banner_widget.dart';
 import '../widgets/card_art_view.dart';
 import '../widgets/card_slot_widget.dart';
 import '../widgets/elixir_bar_widget.dart';
@@ -607,7 +609,47 @@ class _BattleScreenState extends State<BattleScreen>
                       ),
                     ),
                   ),
-                if (snap.bannerText != null && !snap.showResultOverlay)
+                if (snap.introTimer > 0.0 && !snap.showResultOverlay)
+                  Positioned.fill(
+                    child: Builder(
+                      builder: (_) {
+                        final aiStyle = PlayerBannerCatalog.forAiCharacter(
+                          _engine.aiCharacter,
+                          isBlueTeam: false,
+                        );
+                        final ai2Char = _engine.ai2Character;
+                        final ai2Style = ai2Char != null
+                            ? PlayerBannerCatalog.forAiCharacter(
+                                ai2Char,
+                                isBlueTeam: false,
+                              )
+                            : null;
+                        final allyChar = _engine.allyCharacter;
+                        final allyStyle = allyChar != null
+                            ? PlayerBannerCatalog.forAiCharacter(
+                                allyChar,
+                                isBlueTeam: true,
+                              )
+                            : null;
+                        return MatchIntroOverlay(
+                          snapshot: snap,
+                          playerBanner: StorageService.instance.playerBanner,
+                          aiBg: aiStyle.bg,
+                          aiFrame: aiStyle.frame,
+                          aiCardId: aiStyle.cardId,
+                          ai2Bg: ai2Style?.bg,
+                          ai2Frame: ai2Style?.frame,
+                          ai2CardId: ai2Style?.cardId,
+                          allyBg: allyStyle?.bg,
+                          allyFrame: allyStyle?.frame,
+                          allyCardId: allyStyle?.cardId,
+                        );
+                      },
+                    ),
+                  ),
+                if (snap.bannerText != null &&
+                    snap.introTimer <= 0.0 &&
+                    !snap.showResultOverlay)
                   Positioned(
                     top: 64,
                     left: 0,

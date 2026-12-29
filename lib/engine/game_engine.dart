@@ -6,6 +6,7 @@ import 'package:flutter/painting.dart';
 import '../ai/ai_controller.dart';
 import '../ai/ai_memory.dart';
 import '../models/ai_character.dart';
+import '../models/arena_theme.dart';
 import '../models/card_catalog.dart';
 import '../models/card_model.dart';
 import '../models/emote_model.dart';
@@ -139,8 +140,12 @@ class GameEngine extends ChangeNotifier {
   double get aiIntentY => _aiIntentY;
   double get aiIntentProgress => (1.0 - (_aiIntentTimer / 0.95)).clamp(0.0, 1.0);
 
+  static String? _lastArenaThemeId;
+  late ArenaTheme arenaTheme;
+
   String? _bannerText;
   double _bannerTimer = 0.0;
+  double _introTimer = 0.0;
   double _hudSyncTimer = 0.0;
   int _nextUid = 1;
 
@@ -229,6 +234,52 @@ class GameEngine extends ChangeNotifier {
 
   List<String> _pickAiDeckIds(AiCharacter ch) => ch.buildDeck(_rng);
 
+  ArenaTheme _pickArenaTheme() {
+    final chosenId = StorageService.instance.arenaThemeId;
+    if (chosenId != ArenaThemeCatalog.randomId) {
+      _lastArenaThemeId = chosenId;
+      return ArenaThemeCatalog.byId(chosenId);
+    }
+    final pool = ArenaThemeCatalog.all
+        .where((t) => t.id != _lastArenaThemeId)
+        .toList(growable: false);
+    final picked =
+        pool.isEmpty ? ArenaThemeCatalog.all.first : pool[_rng.nextInt(pool.length)];
+    _lastArenaThemeId = picked.id;
+    return picked;
+  }
+
+  void _onKingTowerActivated(TowerModel king) {
+    king.kingActivateTimer = 0.45;
+    _addEffect(SpellEffectModel(
+      kind: EffectKind.ring,
+      x: king.x,
+      y: king.y,
+      radius: king.radius * 2.1,
+      color: const Color(0xFFFDE047),
+      duration: 0.42,
+    ));
+    _addEffect(SpellEffectModel(
+      kind: EffectKind.spawnPulse,
+      x: king.x,
+      y: king.y,
+      radius: king.radius * 1.45,
+      color: const Color(0xFFFFFFFF),
+      duration: 0.34,
+    ));
+    _spawnBurst(
+      king.x,
+      king.y,
+      count: 14,
+      color: const Color(0xFFE2E8F0),
+      speed: 3.4,
+      shape: ParticleShape.circle,
+      size: 4.2,
+      gravity: -1.5,
+    );
+    _triggerShake(0.18, 2.8);
+  }
+
   void _initMatchState() {
     towers
       ..clear()
@@ -315,14 +366,10 @@ class GameEngine extends ChangeNotifier {
     _aiIntentTimer = 0.0;
     _hudSyncTimer = 0.0;
 
-    _showBanner(
-      isAiVsAi
-          ? '${allyCharacter!.badge} ${allyCharacter!.name} VS ${aiCharacter.badge} ${aiCharacter.name}'
-          : isTwoVsTwo
-              ? '2v2: ${allyCharacter!.badge} Bạn VS ${aiCharacter.badge}${ai2Character!.badge}'
-              : 'VS ${aiCharacter.badge} ${aiCharacter.name}',
-      1.85,
-    );
+    _bannerText = null;
+    _bannerTimer = 0.0;
+    _introTimer = 2.40;
+    arenaTheme = _pickArenaTheme();
 
     _triggerAiEmote(aiCharacter.greetingEmote, force: true);
 
@@ -977,6 +1024,11 @@ class GameEngine extends ChangeNotifier {
       }
     }
 
+    if (_introTimer > 0.0) {
+      _introTimer = max(0.0, _introTimer - dt);
+      _emitHudNow();
+    }
+
     if (_bannerTimer > 0.0) {
       _bannerTimer -= dt;
       if (_bannerTimer <= 0.0) {
@@ -1459,6 +1511,9 @@ class GameEngine extends ChangeNotifier {
       }
       if (tower.recoilTimer > 0.0) {
         tower.recoilTimer = max(0.0, tower.recoilTimer - dt);
+      }
+      if (tower.kingActivateTimer > 0.0) {
+        tower.kingActivateTimer = max(0.0, tower.kingActivateTimer - dt);
       }
       if (tower.slowTimer > 0.0) {
         tower.slowTimer = max(0.0, tower.slowTimer - dt);
@@ -3641,7 +3696,11 @@ class GameEngine extends ChangeNotifier {
   void _damageTower(TowerModel t, double amount) {
     if (t.isDestroyed) return;
     final wasDestroyed = t.isDestroyed;
+    final wasKingActive = t.isActive;
     t.applyDamage(amount);
+    if (!wasKingActive && t.isActive && t.type == TowerType.king && !t.isDestroyed) {
+      _onKingTowerActivated(t);
+    }
 
     _addFloatingText(FloatingTextModel(
       text: '-${amount.round()}',
@@ -3699,8 +3758,9 @@ class GameEngine extends ChangeNotifier {
     ));
 
     final allyKing = findTowerById(t.team == Team.player ? 'p_king' : 'ai_king');
-    if (allyKing != null && !allyKing.isDestroyed) {
+    if (allyKing != null && !allyKing.isDestroyed && !allyKing.isActive) {
       allyKing.isActive = true;
+      _onKingTowerActivated(allyKing);
     }
 
     if (t.team == Team.ai) {
@@ -4217,6 +4277,7 @@ class GameEngine extends ChangeNotifier {
       aiNextCardId: isAiVsAi ? aiDeck.nextCardId : '',
       selectedHandIndex: selectedHandIndex,
       bannerText: _bannerText,
+      introTimer: _introTimer,
       result: result,
       resultReason: resultReason,
       playerEmote: playerEmote,

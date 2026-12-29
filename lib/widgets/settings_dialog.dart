@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../ai/ai_memory.dart';
 import '../engine/sound_manager.dart';
 import '../engine/storage_service.dart';
+import '../models/arena_theme.dart';
 
 class SettingsDialog extends StatelessWidget {
   final VoidCallback onClose;
@@ -14,24 +15,27 @@ class SettingsDialog extends StatelessWidget {
     return Container(
       color: Colors.black.withAlpha(165),
       alignment: Alignment.center,
-      child: Container(
-        width: 292,
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF283C6E), Color(0xFF15203B)],
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 18),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 306, maxHeight: 560),
+        child: Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFF283C6E), Color(0xFF15203B)],
+            ),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: const Color(0xFFFACC15), width: 2.2),
+            boxShadow: const [
+              BoxShadow(color: Color(0xFF090D16), offset: Offset(0, 6)),
+            ],
           ),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: const Color(0xFFFACC15), width: 2.2),
-          boxShadow: const [
-            BoxShadow(color: Color(0xFF090D16), offset: Offset(0, 6)),
-          ],
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
             const Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -157,6 +161,74 @@ class SettingsDialog extends StatelessWidget {
               },
             ),
             const SizedBox(height: 12),
+            ValueListenableBuilder<String>(
+              valueListenable: StorageService.instance.arenaThemeIdNotifier,
+              builder: (context, activeThemeId, _) {
+                return Container(
+                  padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0F172A).withAlpha(170),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: const Color(0xFF334155),
+                      width: 1.0,
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Row(
+                        children: [
+                          Icon(
+                            Icons.landscape_rounded,
+                            color: Color(0xFF4ADE80),
+                            size: 19,
+                          ),
+                          SizedBox(width: 6),
+                          Text(
+                            'Khung cảnh đấu trường',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 12.2,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        height: 32,
+                        child: ListView(
+                          scrollDirection: Axis.horizontal,
+                          children: [
+                            _ArenaThemeChip(
+                              label: '🎲 Ngẫu nhiên',
+                              selected:
+                                  activeThemeId == ArenaThemeCatalog.randomId,
+                              onTap: () => StorageService.instance
+                                  .saveArenaThemeId(ArenaThemeCatalog.randomId),
+                            ),
+                            ...ArenaThemeCatalog.all.map(
+                              (t) => Padding(
+                                padding: const EdgeInsets.only(left: 6),
+                                child: _ArenaThemeChip(
+                                  label: '${t.emoji} ${t.name}',
+                                  selected: activeThemeId == t.id,
+                                  accent: t.lightGrass,
+                                  onTap: () => StorageService.instance
+                                      .saveArenaThemeId(t.id),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 12),
             ValueListenableBuilder<int>(
               valueListenable: AiMemory.instance.matchesLearned,
               builder: (context, learnedCount, _) {
@@ -260,7 +332,52 @@ class SettingsDialog extends StatelessWidget {
                 ),
               ],
             ),
-          ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ArenaThemeChip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final Color accent;
+  final VoidCallback onTap;
+
+  const _ArenaThemeChip({
+    required this.label,
+    required this.selected,
+    this.accent = const Color(0xFFFACC15),
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected
+              ? const Color(0xFFFACC15)
+              : const Color(0xFF1E293B),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: selected ? const Color(0xFFFEF08A) : accent.withAlpha(140),
+            width: selected ? 1.8 : 1.0,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: selected ? const Color(0xFF0F172A) : Colors.white,
+            fontSize: 10.6,
+            fontWeight: FontWeight.w800,
+          ),
         ),
       ),
     );

@@ -10,7 +10,9 @@ import '../models/card_catalog.dart';
 import '../models/card_model.dart';
 import '../models/game_state.dart';
 import '../models/match_history_model.dart';
+import '../models/player_banner.dart';
 import '../models/tower_skin.dart';
+import '../widgets/battle_banner_widget.dart';
 import '../widgets/card_art_view.dart';
 import '../widgets/card_slot_widget.dart';
 import '../widgets/settings_dialog.dart';
@@ -40,6 +42,7 @@ class _HomeScreenState extends State<HomeScreen> {
   int _pickSeat = 1; // 0: Đồng đội / AI Xanh, 1: Địch 1 / AI Đỏ, 2: Địch 2
   bool _battlePressed = false;
   bool _showSettings = false;
+  bool _showBannerEditor = false;
   bool _showOpponentPicker = false;
   bool _showDeckPreview = false;
   int _previewDeckSlot = 0;
@@ -253,6 +256,10 @@ class _HomeScreenState extends State<HomeScreen> {
             SettingsDialog(
               onClose: () => setState(() => _showSettings = false),
             ),
+          if (_showBannerEditor)
+            PlayerBannerDialog(
+              onClose: () => setState(() => _showBannerEditor = false),
+            ),
           if (_showStatsModal)
             StatsDialog(
               initialTab: _statsModalInitialTab,
@@ -283,6 +290,64 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       child: Row(
         children: [
+          ValueListenableBuilder<PlayerBannerConfig>(
+            valueListenable: StorageService.instance.playerBannerNotifier,
+            builder: (context, banner, _) {
+              final card = CardCatalog.byId(banner.cardId);
+              return GestureDetector(
+                onTap: () {
+                  _playTap();
+                  setState(() => _showBannerEditor = true);
+                },
+                child: Container(
+                  width: 34,
+                  height: 34,
+                  margin: const EdgeInsets.only(right: 8),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: banner.frame.outerColor,
+                      width: 2.0,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: banner.frame.glowColor.withAlpha(110),
+                        blurRadius: 6,
+                      ),
+                    ],
+                  ),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      ClipOval(
+                        child: CardArtView(card: card, fit: BoxFit.cover),
+                      ),
+                      Align(
+                        alignment: Alignment.bottomRight,
+                        child: Container(
+                          width: 12,
+                          height: 12,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF0F172A),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: banner.frame.innerColor,
+                              width: 1.0,
+                            ),
+                          ),
+                          child: const Icon(
+                            Icons.brush_rounded,
+                            size: 7.5,
+                            color: Color(0xFFFDE047),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
           const Text(
             'ROYALE LITE',
             style: TextStyle(

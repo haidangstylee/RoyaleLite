@@ -24,6 +24,7 @@ class TowerModel {
   double attackCooldown;
   double hitFlashTimer;
   double recoilTimer;
+  double kingActivateTimer;
   double turretAngle;
   double stunTimer;
   double freezeTimer;
@@ -51,6 +52,7 @@ class TowerModel {
         attackCooldown = 0.0,
         hitFlashTimer = 0.0,
         recoilTimer = 0.0,
+        kingActivateTimer = 0.0,
         turretAngle = team == Team.player ? -pi / 2 : pi / 2,
         stunTimer = 0.0,
         freezeTimer = 0.0,
@@ -81,6 +83,9 @@ class TowerModel {
     if (isDestroyed) return;
     hp -= amount;
     hitFlashTimer = 0.12;
+    if (!isActive && type == TowerType.king) {
+      kingActivateTimer = 0.45;
+    }
     isActive = true;
     if (hp <= 0.0) {
       hp = 0.0;

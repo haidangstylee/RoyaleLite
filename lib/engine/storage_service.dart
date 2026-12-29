@@ -5,9 +5,11 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../ai/ai_memory.dart';
+import '../models/arena_theme.dart';
 import '../models/card_catalog.dart';
 import '../models/game_state.dart';
 import '../models/match_history_model.dart';
+import '../models/player_banner.dart';
 import '../models/tower_skin.dart';
 
 class CharacterStats {
@@ -119,8 +121,14 @@ class StorageService {
   String opponentTowerSkinId = TowerSkinCatalog.defaultOpponentId;
   QueenTowerMode playerQueenMode = QueenTowerMode.classic;
   QueenTowerMode opponentQueenMode = QueenTowerMode.classic;
+  String arenaThemeId = ArenaThemeCatalog.randomId;
+  PlayerBannerConfig playerBanner = PlayerBannerCatalog.defaultConfig;
 
   final ValueNotifier<bool> fullScreenNotifier = ValueNotifier<bool>(false);
+  final ValueNotifier<String> arenaThemeIdNotifier =
+      ValueNotifier<String>(ArenaThemeCatalog.randomId);
+  final ValueNotifier<PlayerBannerConfig> playerBannerNotifier =
+      ValueNotifier<PlayerBannerConfig>(PlayerBannerCatalog.defaultConfig);
   final ValueNotifier<PlayerStats> stats =
       ValueNotifier<PlayerStats>(const PlayerStats());
   final ValueNotifier<List<MatchHistoryEntry>> history =
@@ -170,6 +178,32 @@ class StorageService {
     playerQueenMode = QueenTowerModeX.fromName(p.getString('player_queen_mode'));
     opponentQueenMode =
         QueenTowerModeX.fromName(p.getString('opponent_queen_mode'));
+
+    final savedArena = p.getString('arena_theme_id');
+    if (savedArena != null && ArenaThemeCatalog.isValidId(savedArena)) {
+      arenaThemeId = savedArena;
+      arenaThemeIdNotifier.value = savedArena;
+    }
+
+    final bBg = p.getString('banner_bg_id');
+    final bFrame = p.getString('banner_frame_id');
+    final bCard = p.getString('banner_card_id');
+    final bTitle = p.getString('banner_title_id');
+    playerBanner = PlayerBannerConfig(
+      bgId: (bBg != null && PlayerBannerCatalog.isValidBg(bBg))
+          ? bBg
+          : PlayerBannerCatalog.defaultBgId,
+      frameId: (bFrame != null && PlayerBannerCatalog.isValidFrame(bFrame))
+          ? bFrame
+          : PlayerBannerCatalog.defaultFrameId,
+      cardId: (bCard != null && PlayerBannerCatalog.isValidCard(bCard))
+          ? bCard
+          : PlayerBannerCatalog.defaultCardId,
+      titleId: (bTitle != null && PlayerBannerCatalog.isValidTitle(bTitle))
+          ? bTitle
+          : PlayerBannerCatalog.defaultTitleId,
+    );
+    playerBannerNotifier.value = playerBanner;
 
     final byChar = <String, CharacterStats>{};
     final rawCharStats = p.getString('stats_by_char_v1');
@@ -292,6 +326,26 @@ class StorageService {
     opponentQueenMode = mode;
     try {
       await _prefs?.setString('opponent_queen_mode', mode.name);
+    } catch (_) {}
+  }
+
+  Future<void> saveArenaThemeId(String id) async {
+    if (!ArenaThemeCatalog.isValidId(id)) return;
+    arenaThemeId = id;
+    arenaThemeIdNotifier.value = id;
+    try {
+      await _prefs?.setString('arena_theme_id', id);
+    } catch (_) {}
+  }
+
+  Future<void> savePlayerBanner(PlayerBannerConfig config) async {
+    playerBanner = config;
+    playerBannerNotifier.value = config;
+    try {
+      await _prefs?.setString('banner_bg_id', config.bgId);
+      await _prefs?.setString('banner_frame_id', config.frameId);
+      await _prefs?.setString('banner_card_id', config.cardId);
+      await _prefs?.setString('banner_title_id', config.titleId);
     } catch (_) {}
   }
 

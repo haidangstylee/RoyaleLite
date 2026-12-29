@@ -18,6 +18,8 @@ class TowerSkinPainter {
     required double r,
     required bool isPlayer,
     required bool isKing,
+    bool isKingActive = false,
+    double kingActivatePop = 1.0,
     required bool hitFlash,
     double turretAngle = -pi / 2,
     double recoil = 0.0,
@@ -209,28 +211,109 @@ class TowerSkinPainter {
       fill.color = roofColor;
       canvas.drawCircle(Offset(cx, cy - r * 0.06), r * 0.58, fill);
 
-      // Biểu trưng đỉnh Tháp Vua riêng theo từng skin
-      fill.color = skin.emblemColor;
-      final crownPath = Path()
-        ..moveTo(cx - r * 0.38, cy + r * 0.08)
-        ..lineTo(cx - r * 0.44, cy - r * 0.28)
-        ..lineTo(cx - r * 0.17, cy - r * 0.10)
-        ..lineTo(cx, cy - r * 0.38)
-        ..lineTo(cx + r * 0.17, cy - r * 0.10)
-        ..lineTo(cx + r * 0.44, cy - r * 0.28)
-        ..lineTo(cx + r * 0.38, cy + r * 0.08)
-        ..close();
-      canvas.drawPath(crownPath, fill);
-      stroke
-        ..color = skin.trimColor
-        ..strokeWidth = max(0.9, r * 0.05);
-      canvas.drawPath(crownPath, stroke);
-      fill.color = skin.motif == TowerMotif.sakura
-          ? const Color(0xFFF472B6)
-          : isPlayer
-              ? const Color(0xFF38BDF8)
-              : const Color(0xFFFB7185);
-      canvas.drawCircle(Offset(cx, cy - r * 0.05), r * 0.11, fill);
+      if (isKingActive) {
+        // Khẩu đại bác 2.5D trên đỉnh Tháp Vua khi đã kích hoạt
+        final s = kingActivatePop.clamp(0.35, 1.28);
+        final dx = cos(turretAngle);
+        final dy = sin(turretAngle);
+        final px = -dy;
+        final py = dx;
+        final ox = cx;
+        final oy = cy - r * 0.05;
+
+        // Vòng bệ xoay tối màu
+        fill.color = const Color(0xFF0F172A).withAlpha(185);
+        canvas.drawCircle(Offset(ox, oy + r * 0.03), r * 0.48 * s, fill);
+        fill.color = skin.emblemColor;
+        canvas.drawCircle(Offset(ox, oy), r * 0.39 * s, fill);
+        stroke
+          ..color = skin.trimColor
+          ..strokeWidth = max(1.1, r * 0.06);
+        canvas.drawCircle(Offset(ox, oy), r * 0.39 * s, stroke);
+
+        // Nòng đại bác dày + giật lùi khi bắn
+        final backOff = r * 0.16 * s + recoil;
+        final tipOff = r * 0.88 * s - recoil;
+        final bx = ox - dx * backOff;
+        final by = oy - dy * backOff;
+        final tx = ox + dx * tipOff;
+        final ty = oy + dy * tipOff;
+
+        // Bóng nòng dưới
+        stroke
+          ..color = Colors.black.withAlpha(110)
+          ..strokeWidth = r * 0.44 * s
+          ..strokeCap = StrokeCap.round;
+        canvas.drawLine(Offset(bx, by + r * 0.06), Offset(tx, ty + r * 0.06), stroke);
+
+        // Thân nòng chính
+        stroke
+          ..color = skin.barrelColor
+          ..strokeWidth = r * 0.40 * s
+          ..strokeCap = StrokeCap.butt;
+        canvas.drawLine(Offset(bx, by), Offset(tx, ty), stroke);
+
+        // Vệt sáng phản chiếu trên thân nòng
+        stroke
+          ..color = skin.barrelTrim
+          ..strokeWidth = r * 0.14 * s
+          ..strokeCap = StrokeCap.round;
+        canvas.drawLine(
+          Offset(bx + px * r * 0.07 * s, by + py * r * 0.07 * s),
+          Offset(tx + px * r * 0.07 * s, ty + py * r * 0.07 * s),
+          stroke,
+        );
+
+        // Nẹp vàng kim gần giữa nòng
+        final rx = ox + dx * (r * 0.30 * s - recoil);
+        final ry = oy + dy * (r * 0.30 * s - recoil);
+        stroke
+          ..color = skin.emblemColor
+          ..strokeWidth = max(2.2, r * 0.11 * s)
+          ..strokeCap = StrokeCap.butt;
+        canvas.drawLine(
+          Offset(rx - px * r * 0.22 * s, ry - py * r * 0.22 * s),
+          Offset(rx + px * r * 0.22 * s, ry + py * r * 0.22 * s),
+          stroke,
+        );
+
+        // Vành loe miệng đại bác + lõi tối
+        fill.color = skin.trimColor;
+        canvas.drawCircle(Offset(tx, ty), r * 0.24 * s, fill);
+        fill.color = const Color(0xFF0F172A);
+        canvas.drawCircle(Offset(tx, ty), r * 0.14 * s, fill);
+
+        // Chốt tròn phía sau khóa nòng
+        fill.color = skin.emblemColor;
+        canvas.drawCircle(Offset(bx, by), r * 0.20 * s, fill);
+        stroke
+          ..color = skin.trimColor
+          ..strokeWidth = max(0.9, r * 0.045);
+        canvas.drawCircle(Offset(bx, by), r * 0.20 * s, stroke);
+      } else {
+        // Biểu trưng đỉnh Tháp Vua riêng theo từng skin khi còn ngủ
+        fill.color = skin.emblemColor;
+        final crownPath = Path()
+          ..moveTo(cx - r * 0.38, cy + r * 0.08)
+          ..lineTo(cx - r * 0.44, cy - r * 0.28)
+          ..lineTo(cx - r * 0.17, cy - r * 0.10)
+          ..lineTo(cx, cy - r * 0.38)
+          ..lineTo(cx + r * 0.17, cy - r * 0.10)
+          ..lineTo(cx + r * 0.44, cy - r * 0.28)
+          ..lineTo(cx + r * 0.38, cy + r * 0.08)
+          ..close();
+        canvas.drawPath(crownPath, fill);
+        stroke
+          ..color = skin.trimColor
+          ..strokeWidth = max(0.9, r * 0.05);
+        canvas.drawPath(crownPath, stroke);
+        fill.color = skin.motif == TowerMotif.sakura
+            ? const Color(0xFFF472B6)
+            : isPlayer
+                ? const Color(0xFF38BDF8)
+                : const Color(0xFFFB7185);
+        canvas.drawCircle(Offset(cx, cy - r * 0.05), r * 0.11, fill);
+      }
     } else {
       final dx = cos(turretAngle);
       final dy = sin(turretAngle);

@@ -10,7 +10,7 @@ Game chiến thuật thẻ bài 2D offline phong cách đấu trường 2 làn �
 - Sân đấu chia **2 làn đường** ngăn cách bởi dòng sông ở giữa và **2 cây cầu**.
 - Mỗi bên có **2 Tháp Công Chúa (Queen)** ở 2 làn và **1 Tháp Vua (King)** phía sau:
   - Tháp Công Chúa tự động bắn khi địch bước hẳn vào sân nhà (**lùi `0.5` ô từ mép cầu**).
-  - Tháp Vua ban đầu ngủ, chỉ thức dậy bắn khi **nhận sát thương** hoặc **1 Tháp Công Chúa bên mình sụp đổ**.
+  - Tháp Vua ban đầu ngủ, chỉ thức dậy bắn khi **nhận sát thương** hoặc **1 Tháp Công Chúa bên mình sụp đổ** (lúc kích hoạt sẽ bật ra **khẩu đại bác 2.5D** xoay theo mục tiêu, giật lùi & chớp lửa nòng kèm hiệu ứng khói/vòng sáng vàng).
 - Phá **1 Tháp Công Chúa** được mở rộng vùng thả quân sang nửa đầu sân đối phương ở làn đó; phá **Tháp Vua** sẽ **thắng ngay lập tức**.
 
 ### Thời gian trận đấu & Elixir
@@ -114,4 +114,6 @@ Game chiến thuật thẻ bài 2D offline phong cách đấu trường 2 làn �
 - **6 kiểu tháp 2.5D tùy chỉnh** (`Cổ điển`, `Hoàng kim`, `Băng giá`, `Hỏa ngục`, `Anh đào`, `Công nghệ`) — chọn riêng cho **Tháp của bạn** và **Tháp đối thủ**.
 - **Emoji trong trận**: 8 biểu cảm trực quan (không kèm âm thanh), đối thủ thả emoji tương tác theo diễn biến trận; cuối trận có **3 giây** xem trụ nổ & emoji rồi mới hiện bảng kết quả.
 - **Thống kê & Lịch sử đấu**: lưu **10 trận gần nhất** (xem lại bộ 8 lá của đối thủ/đồng đội) và bảng **tỉ lệ thắng/thua theo từng nhân vật AI**.
-- **Cài đặt**: chỉnh âm lượng **BGM / SFX** riêng, bật/tắt **Toàn màn hình**, và nút **Đặt lại trí nhớ AI**.
+- **10 khung cảnh đấu trường** (*Thảo nguyên, Băng tuyết, Sa mạc, Dung nham, Anh đào, Đầm lầy đêm trăng, Mùa thu, Thành trì ngọc bích, Bãi biển, Hoàng hôn pha lê*) — mặc định **Ngẫu nhiên** mỗi trận (tránh lặp trận trước), có thể chọn cố định trong **Cài đặt**.
+- **Bảng hiệu đầu trận kiểu Clash Royale (`2.4s`) & Bảng trang trí cá nhân**: mở trận trượt 2 bảng **`Harry Dan VS đối thủ`** (hỗ trợ ghép cặp `2v2` và `AI vs AI`); tùy chỉnh nền, khung viền, ảnh thẻ đại diện (64 lá) và danh hiệu ngay ở **ô tròn nhỏ góc trên bên trái** màn hình chính.
+- **Cài đặt**: chỉnh âm lượng **BGM / SFX** riêng, chọn **Khung cảnh đấu trường**, bật/tắt **Toàn màn hình**, và nút **Đặt lại trí nhớ AI**.

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../engine/arena_constants.dart';
 import '../engine/game_engine.dart';
+import '../models/arena_theme.dart';
 import '../models/card_model.dart';
 import '../models/projectile_model.dart';
 import '../models/spell_effect_model.dart';
@@ -71,12 +72,11 @@ class ArenaPainter extends CustomPainter {
   }
 
   void _drawField(Canvas canvas, Size size, double sx, double sy) {
-    const lightGrass = Color(0xFF66B348);
-    const darkGrass = Color(0xFF569E3D);
-    _fillPaint.color = darkGrass;
+    final theme = engine.arenaTheme;
+    _fillPaint.color = theme.darkGrass;
     canvas.drawRect(Offset.zero & size, _fillPaint);
 
-    _fillPaint.color = lightGrass;
+    _fillPaint.color = theme.lightGrass;
     const cols = 18;
     const rows = 24;
     for (var r = 0; r < rows; r++) {
@@ -90,8 +90,8 @@ class ArenaPainter extends CustomPainter {
       }
     }
 
-    // Lối đá cát vàng & thảm hoàng gia nối các tháp
-    _fillPaint.color = const Color(0xFFD9BE8A).withAlpha(155);
+    // Lối đá & thảm hoàng gia nối các tháp
+    _fillPaint.color = theme.pathColor.withAlpha(155);
     for (final bx in ArenaConstants.bridgeXs) {
       final pathRect = Rect.fromLTRB(
         (bx - 1.15) * sx,
@@ -120,12 +120,12 @@ class ArenaPainter extends CustomPainter {
     );
 
     // Thảm đỏ (AI) / xanh dương (Bạn) dọc trước tháp vua
-    _fillPaint.color = const Color(0xFFDC2626).withAlpha(115);
+    _fillPaint.color = theme.aiCarpet.withAlpha(115);
     canvas.drawRect(
       Rect.fromLTRB(4.8 * sx, 2.35 * sy, 13.2 * sx, 3.25 * sy),
       _fillPaint,
     );
-    _fillPaint.color = const Color(0xFF2563EB).withAlpha(115);
+    _fillPaint.color = theme.playerCarpet.withAlpha(115);
     canvas.drawRect(
       Rect.fromLTRB(
         4.8 * sx,
@@ -136,9 +136,9 @@ class ArenaPainter extends CustomPainter {
       _fillPaint,
     );
 
-    // Đường viền đá lót & hoa cỏ li ti tạo chiều sâu mặt sân
+    // Đường viền đá lót & hoa cỏ/tuyết/cánh hoa li ti tạo chiều sâu mặt sân
     _strokePaint
-      ..color = const Color(0xFFB4955F).withAlpha(110)
+      ..color = theme.pathLineColor.withAlpha(110)
       ..strokeWidth = 1.2;
     for (final bx in ArenaConstants.bridgeXs) {
       for (var gy = 4.6; gy < ArenaConstants.height - 4.4; gy += 1.6) {
@@ -153,7 +153,6 @@ class ArenaPainter extends CustomPainter {
         );
       }
     }
-    // Bụi hoa trắng / vàng nhỏ điểm xuyết trên nền cỏ (cố định deterministic)
     for (var i = 0; i < 16; i++) {
       final side = i.isEven ? 1.3 + (i * 0.13) % 1.4 : 15.6 + (i * 0.17) % 1.4;
       final fy = 2.6 + ((i * 3.7) % 18.8);
@@ -162,13 +161,13 @@ class ArenaPainter extends CustomPainter {
         continue;
       }
       _fillPaint.color =
-          i % 3 == 0 ? const Color(0xFFFEF08A) : Colors.white.withAlpha(190);
-      canvas.drawCircle(Offset(side * sx, fy * sy), 1.6, _fillPaint);
+          i % 3 == 0 ? theme.accentDotA : theme.accentDotB.withAlpha(190);
+      canvas.drawCircle(Offset(side * sx, fy * sy), 1.65, _fillPaint);
     }
 
     // Bệ đá tròn 2.5D trang trí dưới vị trí các tháp
     for (final t in engine.towers) {
-      _fillPaint.color = const Color(0xFF475569).withAlpha(115);
+      _fillPaint.color = theme.towerBaseShadow.withAlpha(115);
       canvas.drawOval(
         Rect.fromCenter(
           center: Offset(t.x * sx, t.y * sy + 3.5),
@@ -177,7 +176,7 @@ class ArenaPainter extends CustomPainter {
         ),
         _fillPaint,
       );
-      _fillPaint.color = const Color(0xFFCBD5E1).withAlpha(120);
+      _fillPaint.color = theme.towerBaseTop.withAlpha(120);
       canvas.drawOval(
         Rect.fromCenter(
           center: Offset(t.x * sx, t.y * sy),
@@ -190,16 +189,16 @@ class ArenaPainter extends CustomPainter {
 
     // Tường đá bao quanh đấu trường kiểu Clash Royale
     _strokePaint
-      ..color = const Color(0xFF64748B)
+      ..color = theme.wallOuter
       ..strokeWidth = 6.0;
     canvas.drawRect(Offset.zero & size, _strokePaint);
     _strokePaint
-      ..color = const Color(0xFF1E293B)
+      ..color = theme.wallInner
       ..strokeWidth = 2.5;
     canvas.drawRect(Offset.zero & size, _strokePaint);
 
     // 4 trụ góc đá nhỏ
-    _fillPaint.color = const Color(0xFFCBD5E1);
+    _fillPaint.color = theme.cornerStone;
     const corner = 12.0;
     canvas.drawRect(const Rect.fromLTWH(0, 0, corner, corner), _fillPaint);
     canvas.drawRect(
@@ -217,25 +216,26 @@ class ArenaPainter extends CustomPainter {
   }
 
   void _drawRiverAndBridges(Canvas canvas, Size size, double sx, double sy) {
+    final theme = engine.arenaTheme;
     final top = ArenaConstants.riverTop * sy;
     final bottom = ArenaConstants.riverBottom * sy;
     final height = bottom - top;
 
-    _fillPaint.color = const Color(0xFF3E6F2D);
+    _fillPaint.color = theme.bankColor;
     canvas.drawRect(
       Rect.fromLTWH(0, top - 4, size.width, height + 8),
       _fillPaint,
     );
     // Vách đất sâu 2.5D hai bờ sông
-    _fillPaint.color = const Color(0xFF1E3A5F);
+    _fillPaint.color = theme.riverEdge;
     canvas.drawRect(Rect.fromLTWH(0, top, size.width, 6.0), _fillPaint);
 
-    _fillPaint.color = const Color(0xFF2B88C9);
+    _fillPaint.color = theme.riverFill;
     canvas.drawRect(
       Rect.fromLTWH(0, top + 5.0, size.width, height - 5.0),
       _fillPaint,
     );
-    // Bọt sóng trắng dọc bờ trên & bờ dưới
+    // Bọt sóng dọc bờ trên & bờ dưới
     _strokePaint
       ..color = Colors.white.withAlpha(95)
       ..strokeWidth = 1.6;
@@ -250,8 +250,20 @@ class ArenaPainter extends CustomPainter {
       _strokePaint,
     );
 
+    if (theme.hasIceCracks) {
+      _strokePaint
+        ..color = Colors.white.withAlpha(115)
+        ..strokeWidth = 1.2;
+      for (var i = 0; i < 5; i++) {
+        final cx = (1.8 + i * 3.4) * sx;
+        final cy = top + height * (i.isEven ? 0.45 : 0.66);
+        canvas.drawLine(Offset(cx, cy), Offset(cx + 12, cy - 6), _strokePaint);
+        canvas.drawLine(Offset(cx + 12, cy - 6), Offset(cx + 22, cy + 4), _strokePaint);
+      }
+    }
+
     _strokePaint
-      ..color = const Color(0xFF7DD3FC).withAlpha(155)
+      ..color = theme.riverWave.withAlpha(155)
       ..strokeWidth = 1.6;
     final phase = (engine.matchTime * 1.8) % 2.4;
     for (var x = -1.0; x < ArenaConstants.width + 1.0; x += 2.4) {
@@ -264,8 +276,18 @@ class ArenaPainter extends CustomPainter {
         _strokePaint,
       );
     }
-    // Lấp lánh nắng nhẹ trên mặt nước sông
-    _fillPaint.color = const Color(0xFFE0F2FE).withAlpha(185);
+    if (theme.hasRiverLilies) {
+      for (var i = 0; i < 4; i++) {
+        final lx = (1.5 + i * 4.4) * sx;
+        final ly = top + height * (i.isEven ? 0.56 : 0.42);
+        _fillPaint.color = const Color(0xFF15803D).withAlpha(205);
+        canvas.drawCircle(Offset(lx, ly), 6.2, _fillPaint);
+        _fillPaint.color = const Color(0xFFF9A8D4);
+        canvas.drawCircle(Offset(lx, ly), 2.4, _fillPaint);
+      }
+    }
+    // Lấp lánh nhẹ trên mặt sông
+    _fillPaint.color = theme.riverWave.withAlpha(185);
     for (var i = 0; i < 6; i++) {
       final twinkle = sin(engine.matchTime * 4.2 + i * 1.7);
       if (twinkle <= 0.15) continue;
@@ -480,12 +502,30 @@ class ArenaPainter extends CustomPainter {
     double sy,
     double unitScale,
   ) {
-    // Cây xanh trang trí dọc 2 biên tường thành (không che khuất lối đi)
-    const leftTreeYs = [1.2, 8.2, 15.8, 22.8];
-    for (final ty in leftTreeYs) {
-      _drawTree(canvas, 0.52 * sx, ty * sy, unitScale * 0.58);
-      _drawTree(canvas, (ArenaConstants.width - 0.52) * sx, ty * sy,
-          unitScale * 0.58);
+    final theme = engine.arenaTheme;
+    // Đạo cụ trang trí dọc 2 biên tường thành theo đúng khung cảnh
+    const propYs = [1.2, 8.2, 15.8, 22.8];
+    for (final ty in propYs) {
+      _drawThemedProp(canvas, 0.52 * sx, ty * sy, unitScale * 0.58, theme);
+      _drawThemedProp(
+        canvas,
+        (ArenaConstants.width - 0.52) * sx,
+        ty * sy,
+        unitScale * 0.58,
+        theme,
+      );
+    }
+
+    if (theme.hasFireflies) {
+      for (var i = 0; i < 6; i++) {
+        final fx = (i.isEven ? 1.1 : ArenaConstants.width - 1.1) * sx +
+            sin(engine.matchTime * 1.8 + i * 2.1) * 8.0;
+        final fy = (3.4 + i * 3.1) * sy +
+            cos(engine.matchTime * 1.3 + i * 1.4) * 6.0;
+        final pulse = 0.45 + 0.55 * sin(engine.matchTime * 4.2 + i * 2.3);
+        _fillPaint.color = const Color(0xFFFDE047).withAlpha((pulse * 210).round());
+        canvas.drawCircle(Offset(fx, fy), 2.2, _fillPaint);
+      }
     }
 
     // Cờ phướn bay theo gió ở 4 góc thành (đỏ AI phía trên, xanh Bạn phía dưới)
@@ -501,13 +541,121 @@ class ArenaPainter extends CustomPainter {
         faceRight: false);
   }
 
-  void _drawTree(Canvas canvas, double cx, double cy, double r) {
+  void _drawThemedProp(
+    Canvas canvas,
+    double cx,
+    double cy,
+    double r,
+    ArenaTheme theme,
+  ) {
     _fillPaint.color = Colors.black.withAlpha(55);
-    canvas.drawCircle(Offset(cx + 1.5, cy + 2.5), r * 1.05, _fillPaint);
-    _fillPaint.color = const Color(0xFF2D6A2E);
-    canvas.drawCircle(Offset(cx, cy), r, _fillPaint);
-    _fillPaint.color = const Color(0xFF4CA844);
-    canvas.drawCircle(Offset(cx - r * 0.16, cy - r * 0.18), r * 0.68, _fillPaint);
+    canvas.drawCircle(Offset(cx + 1.5, cy + 2.5), r * 1.02, _fillPaint);
+
+    switch (theme.propKind) {
+      case ArenaPropKind.meadowTree:
+      case ArenaPropKind.sakuraTree:
+      case ArenaPropKind.autumnTree:
+        _fillPaint.color = theme.propDark;
+        canvas.drawCircle(Offset(cx, cy), r, _fillPaint);
+        _fillPaint.color = theme.propLight;
+        canvas.drawCircle(
+          Offset(cx - r * 0.16, cy - r * 0.18),
+          r * 0.68,
+          _fillPaint,
+        );
+        break;
+      case ArenaPropKind.snowPine:
+        final tri = Path()
+          ..moveTo(cx, cy - r * 1.15)
+          ..lineTo(cx - r * 0.95, cy + r * 0.72)
+          ..lineTo(cx + r * 0.95, cy + r * 0.72)
+          ..close();
+        _fillPaint.color = theme.propDark;
+        canvas.drawPath(tri, _fillPaint);
+        final cap = Path()
+          ..moveTo(cx, cy - r * 1.15)
+          ..lineTo(cx - r * 0.45, cy - r * 0.18)
+          ..lineTo(cx + r * 0.45, cy - r * 0.18)
+          ..close();
+        _fillPaint.color = theme.propLight;
+        canvas.drawPath(cap, _fillPaint);
+        break;
+      case ArenaPropKind.cactus:
+        _fillPaint.color = theme.propDark;
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromCenter(center: Offset(cx, cy), width: r * 0.66, height: r * 1.45),
+            Radius.circular(r * 0.35),
+          ),
+          _fillPaint,
+        );
+        _fillPaint.color = theme.propLight;
+        canvas.drawCircle(Offset(cx - r * 0.42, cy - r * 0.1), r * 0.28, _fillPaint);
+        canvas.drawCircle(Offset(cx + r * 0.42, cy - r * 0.22), r * 0.26, _fillPaint);
+        break;
+      case ArenaPropKind.lavaRock:
+        final rock = Path()
+          ..moveTo(cx - r * 0.85, cy + r * 0.6)
+          ..lineTo(cx - r * 0.5, cy - r * 0.68)
+          ..lineTo(cx + r * 0.35, cy - r * 0.82)
+          ..lineTo(cx + r * 0.9, cy + r * 0.42)
+          ..close();
+        _fillPaint.color = theme.propDark;
+        canvas.drawPath(rock, _fillPaint);
+        _strokePaint
+          ..color = theme.propLight.withAlpha(205)
+          ..strokeWidth = 1.6;
+        canvas.drawLine(
+          Offset(cx - r * 0.25, cy - r * 0.35),
+          Offset(cx + r * 0.22, cy + r * 0.28),
+          _strokePaint,
+        );
+        break;
+      case ArenaPropKind.swampBush:
+        _fillPaint.color = theme.propDark;
+        canvas.drawCircle(Offset(cx - r * 0.32, cy + r * 0.12), r * 0.62, _fillPaint);
+        canvas.drawCircle(Offset(cx + r * 0.32, cy + r * 0.12), r * 0.56, _fillPaint);
+        _fillPaint.color = theme.propLight;
+        canvas.drawCircle(Offset(cx, cy - r * 0.24), r * 0.62, _fillPaint);
+        break;
+      case ArenaPropKind.jadePillar:
+        _fillPaint.color = theme.propDark;
+        canvas.drawRect(
+          Rect.fromCenter(center: Offset(cx, cy), width: r * 1.15, height: r * 1.15),
+          _fillPaint,
+        );
+        _fillPaint.color = theme.propLight;
+        canvas.drawCircle(Offset(cx, cy), r * 0.38, _fillPaint);
+        break;
+      case ArenaPropKind.palmTree:
+        _fillPaint.color = theme.propDark;
+        for (var i = 0; i < 5; i++) {
+          final a = i * (2 * pi / 5);
+          canvas.drawOval(
+            Rect.fromCenter(
+              center: Offset(cx + cos(a) * r * 0.48, cy + sin(a) * r * 0.48),
+              width: r * 0.85,
+              height: r * 0.36,
+            ),
+            _fillPaint,
+          );
+        }
+        _fillPaint.color = theme.propLight;
+        canvas.drawCircle(Offset(cx, cy), r * 0.26, _fillPaint);
+        break;
+      case ArenaPropKind.crystalCluster:
+        final shard = Path()
+          ..moveTo(cx, cy - r * 1.05)
+          ..lineTo(cx + r * 0.58, cy + r * 0.15)
+          ..lineTo(cx, cy + r * 0.82)
+          ..lineTo(cx - r * 0.58, cy + r * 0.15)
+          ..close();
+        _fillPaint.color = theme.propDark;
+        canvas.drawPath(shard, _fillPaint);
+        _fillPaint.color = theme.propLight.withAlpha(210);
+        canvas.drawCircle(Offset(cx - r * 0.12, cy - r * 0.22), r * 0.24, _fillPaint);
+        break;
+    }
   }
 
   void _drawPennant(
@@ -978,6 +1126,16 @@ class ArenaPainter extends CustomPainter {
         Radius.circular(r * 0.28),
       );
 
+      final isKing = tower.type == TowerType.king;
+      final isKingActive = isKing && tower.isActive;
+      var kingPop = 1.0;
+      if (isKingActive && tower.kingActivateTimer > 0.0) {
+        final p = (1.0 - (tower.kingActivateTimer / 0.45)).clamp(0.0, 1.0);
+        kingPop = p < 0.55
+            ? 0.45 + (p / 0.55) * 0.78
+            : 1.23 - ((p - 0.55) / 0.45) * 0.23;
+      }
+
       TowerSkinPainter.drawTowerBody(
         canvas: canvas,
         fill: _fillPaint,
@@ -987,32 +1145,44 @@ class ArenaPainter extends CustomPainter {
         cy: cy,
         r: r,
         isPlayer: isPlayer,
-        isKing: tower.type == TowerType.king,
+        isKing: isKing,
+        isKingActive: isKingActive,
+        kingActivatePop: kingPop,
         hitFlash: tower.hitFlashTimer > 0.0,
         turretAngle: tower.turretAngle,
         recoil: recoil,
       );
 
-      if (tower.type == TowerType.king) {
-        if (!tower.isActive) {
-          _drawSimpleText(
-            canvas,
-            'Zzz',
-            Offset(cx + r * 0.58, cy - r * 0.72),
-            const Color(0xFFE0F2FE),
-            9.5,
-            shadowAlpha: 180,
-          );
-        }
+      if (isKing && !tower.isActive) {
+        _drawSimpleText(
+          canvas,
+          'Zzz',
+          Offset(cx + r * 0.58, cy - r * 0.72),
+          const Color(0xFFE0F2FE),
+          9.5,
+          shadowAlpha: 180,
+        );
       } else if (tower.recoilTimer > 0.07) {
         final dx = cos(tower.turretAngle);
         final dy = sin(tower.turretAngle);
-        final mx = cx + dx * (r * 0.76);
-        final my = cy + dy * (r * 0.76);
-        _fillPaint.color = const Color(0xFFF97316).withAlpha(210);
-        canvas.drawCircle(Offset(mx, my), r * 0.28, _fillPaint);
+        final dist = isKing ? r * 0.96 : r * 0.76;
+        final mx = cx + dx * dist;
+        final my = cy + dy * dist;
+        _fillPaint.color = const Color(0xFFF97316).withAlpha(215);
+        canvas.drawCircle(Offset(mx, my), r * (isKing ? 0.34 : 0.28), _fillPaint);
         _fillPaint.color = const Color(0xFFFEF9C3);
-        canvas.drawCircle(Offset(mx, my), r * 0.14, _fillPaint);
+        canvas.drawCircle(Offset(mx, my), r * (isKing ? 0.17 : 0.14), _fillPaint);
+      }
+      if (isKingActive && tower.kingActivateTimer > 0.0) {
+        final ap = (tower.kingActivateTimer / 0.45).clamp(0.0, 1.0);
+        _strokePaint
+          ..color = const Color(0xFFFDE047).withAlpha((ap * 220).round())
+          ..strokeWidth = 2.6;
+        canvas.drawCircle(
+          Offset(cx, cy - r * 0.04),
+          r * (0.55 + (1.0 - ap) * 0.95),
+          _strokePaint,
+        );
       }
 
       if (tower.hpRatio < 0.45) {
