@@ -5,6 +5,7 @@ import 'card_model.dart';
 enum EffectKind {
   ring,
   zapFlash,
+  zapArc,
   fireExplosion,
   fireRing,
   arrowsRain,
@@ -31,6 +32,8 @@ class SpellEffectModel {
   final Color color;
   final double duration;
   final double angle;
+  final double endX;
+  final double endY;
   double elapsed;
 
   SpellEffectModel({
@@ -41,6 +44,8 @@ class SpellEffectModel {
     required this.color,
     required this.duration,
     this.angle = 0.0,
+    this.endX = 0.0,
+    this.endY = 0.0,
   }) : elapsed = 0.0;
 
   double get progress => (elapsed / duration).clamp(0.0, 1.0);

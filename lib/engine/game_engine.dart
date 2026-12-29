@@ -661,6 +661,8 @@ class GameEngine extends ChangeNotifier {
       hiddenWhenIdle: spec.hiddenWhenIdle,
       rampDamage: spec.rampDamage,
       reflectDamage: spec.reflectDamage,
+      reflectRadius: spec.reflectRadius,
+      reflectStunDuration: spec.reflectStunDuration,
       suicideSplash: spec.suicideSplash,
       deathRageDuration: spec.deathRageDuration,
       deathElixirBonus: spec.deathElixirBonus,
@@ -677,6 +679,7 @@ class GameEngine extends ChangeNotifier {
       jumpAirDuration: spec.jumpAirDuration,
       jumpDamageMultiplier: spec.jumpDamageMultiplier,
       jumpSplashRadius: spec.jumpSplashRadius,
+      isDashLeap: spec.isDashLeap,
       deployTimer: deployOverride,
       initialAttackCooldown: initialAttackCooldown,
       facingAngle: team == Team.player ? -pi / 2 : pi / 2,
@@ -1410,6 +1413,7 @@ class GameEngine extends ChangeNotifier {
         final locked = _findUnitByUid(tower.targetUid!);
         if (locked != null &&
             !locked.isDead &&
+            !locked.isUntargetable &&
             _isInTowerReach(tower, locked)) {
           if (tower.hasAttackedCurrentTarget) {
             target = locked;
@@ -1464,6 +1468,7 @@ class GameEngine extends ChangeNotifier {
             speed: 14.5,
             damage: tower.damage,
             targetUid: target.uid,
+            sourceTowerId: tower.id,
           ));
         }
       }
@@ -1491,7 +1496,7 @@ class GameEngine extends ChangeNotifier {
         u.rageTimer = max(0.0, u.rageTimer - dt);
       }
 
-      // Đang bay nhảy vòng cung (Mega Knight / Fire Spirit / Ice Spirit)
+      // Đang bay nhảy vòng cung (Mega Knight / Fire Spirit / Ice Spirit) hoặc lướt phóng (Bandit)
       if (u.isLeaping) {
         u.knockbackVx = 0.0;
         u.knockbackVy = 0.0;
@@ -1501,18 +1506,20 @@ class GameEngine extends ChangeNotifier {
             .clamp(0.35, ArenaConstants.width - 0.35);
         u.y = (u.leapStartY + (u.leapTargetY - u.leapStartY) * lt)
             .clamp(0.35, ArenaConstants.height - 0.35);
-        if (_rng.nextDouble() < dt * 26.0) {
+        if (_rng.nextDouble() < dt * (u.isDashLeap ? 42.0 : 26.0)) {
           final isIce = u.freezeOnHitDuration > 0.0;
           _spawnBurst(
             u.x,
             u.y,
             count: 1,
-            color: u.suicideSplash
-                ? (isIce ? const Color(0xFF7DD3FC) : const Color(0xFFF97316))
-                : const Color(0xFFFDE047),
-            speed: 1.5,
+            color: u.isDashLeap
+                ? const Color(0xFF34D399)
+                : u.suicideSplash
+                    ? (isIce ? const Color(0xFF7DD3FC) : const Color(0xFFF97316))
+                    : const Color(0xFFFDE047),
+            speed: u.isDashLeap ? 2.2 : 1.5,
             shape: ParticleShape.spark,
-            size: u.suicideSplash ? 2.6 : 3.2,
+            size: u.isDashLeap ? 3.0 : (u.suicideSplash ? 2.6 : 3.2),
           );
         }
         if (u.leapAirTimer <= 0.0) {
@@ -2092,7 +2099,7 @@ class GameEngine extends ChangeNotifier {
   }
 
   bool _canTargetUnit(UnitModel attacker, UnitModel target) {
-    if (target.isHidden) return false;
+    if (target.isUntargetable) return false;
     if (target.isFlying && !attacker.hitsAir) return false;
     return true;
   }
@@ -2163,6 +2170,72 @@ class GameEngine extends ChangeNotifier {
       }
       u.hp = 0.0;
       u.isDead = true;
+      return;
+    }
+
+    // Cú lướt chém x2 đơn mục tiêu của Bandit (miễn nhiễm toàn bộ trên đường phóng)
+    if (u.isDashLeap) {
+      final dashDmg = u.damage * u.jumpDamageMultiplier;
+      UnitModel? hitUnit;
+      TowerModel? hitTower;
+      if (u.leapTargetUid != null) {
+        final cand = _findUnitByUid(u.leapTargetUid!);
+        if (cand != null &&
+            !cand.isDead &&
+            !cand.isUntargetable &&
+            u.distanceTo(cand.x, cand.y) <= cand.radius + 1.8) {
+          hitUnit = cand;
+        }
+      } else if (u.leapTargetTowerId != null) {
+        final cand = findTowerById(u.leapTargetTowerId!);
+        if (cand != null &&
+            !cand.isDestroyed &&
+            u.distanceTo(cand.x, cand.y) <= cand.radius + 1.8) {
+          hitTower = cand;
+        }
+      }
+      if (hitUnit == null && hitTower == null) {
+        for (final other in units) {
+          if (other.team == u.team ||
+              other.isDead ||
+              other.isFlying ||
+              other.isUntargetable) {
+            continue;
+          }
+          if (u.distanceTo(other.x, other.y) <= other.radius + 1.6) {
+            hitUnit = other;
+            break;
+          }
+        }
+      }
+      _addEffect(SpellEffectModel(
+        kind: EffectKind.slashArc,
+        x: u.x,
+        y: u.y,
+        radius: 1.45,
+        color: const Color(0xFF34D399),
+        duration: 0.28,
+        angle: u.facingAngle,
+      ));
+      _spawnBurst(
+        u.x,
+        u.y,
+        count: 14,
+        color: const Color(0xFFFDE047),
+        speed: 4.4,
+        shape: ParticleShape.spark,
+        size: 3.2,
+      );
+      onUnitAttackSfx?.call(u, u.team == Team.player, true);
+      if (hitUnit != null) {
+        _damageUnit(hitUnit, dashDmg, showNumber: true, isCrit: true);
+        _tryTriggerReflectZap(hitUnit, attackerUnit: u);
+      } else if (hitTower != null) {
+        _damageTower(hitTower, dashDmg);
+      }
+      u.attackCooldown = u.attackInterval;
+      u.attackAnimTimer = 0.22;
+      u.hasAttackedCurrentTarget = true;
       return;
     }
 
@@ -2273,6 +2346,34 @@ class GameEngine extends ChangeNotifier {
     }
 
     if (u.isRanged) {
+      if (u.unitCode == 'executioner') {
+        final ddx = tx - u.x;
+        final ddy = ty - u.y;
+        final dl = sqrt(ddx * ddx + ddy * ddy);
+        final nx = dl > 0.001 ? ddx / dl : 0.0;
+        final ny = dl > 0.001 ? ddy / dl : (u.team == Team.player ? -1.0 : 1.0);
+        const axeRange = 4.3;
+        final ax = (u.x + nx * axeRange).clamp(0.45, ArenaConstants.width - 0.45);
+        final ay = (u.y + ny * axeRange).clamp(0.45, ArenaConstants.height - 0.45);
+        onUnitAttackSfx?.call(u, u.team == Team.player, false);
+        projectiles.add(ProjectileModel(
+          uid: _nextUid++,
+          team: u.team,
+          kind: ProjectileKind.boomerangAxe,
+          color: u.secondaryColor,
+          startX: u.x,
+          startY: u.y,
+          targetX: ax,
+          targetY: ay,
+          speed: u.projectileSpeed,
+          damage: u.damage * 0.5,
+          splashRadius: 1.05,
+          sourceUid: u.uid,
+          maxRange: axeRange,
+        ));
+        return;
+      }
+
       final kind = u.unitCode == 'archer'
           ? ProjectileKind.arrow
           : u.unitCode == 'goblin_spear'
@@ -2310,6 +2411,7 @@ class GameEngine extends ChangeNotifier {
         slowDuration: u.slowOnHitDuration,
         targetUid: unitTarget?.uid,
         targetTowerId: towerTarget?.id,
+        sourceUid: u.uid,
       ));
       return;
     }
@@ -2506,18 +2608,8 @@ class GameEngine extends ChangeNotifier {
       if (u.slowOnHitDuration > 0.0) {
         unitTarget.applySlow(u.slowOnHitDuration);
       }
-      // Electro Giant phản giật sét khi bị lính cận chiến tấn công
-      if (unitTarget.reflectDamage > 0.0 && !u.isRanged && !u.isBuilding) {
-        _damageUnit(u, unitTarget.reflectDamage, showNumber: true);
-        _addEffect(SpellEffectModel(
-          kind: EffectKind.hitSparks,
-          x: u.x,
-          y: u.y,
-          radius: 0.9,
-          color: const Color(0xFF38BDF8),
-          duration: 0.22,
-        ));
-      }
+      // Electro Giant phản sét khi bị tấn công từ trong vòng điện 2.85 ô
+      _tryTriggerReflectZap(unitTarget, attackerUnit: u);
     } else if (towerTarget != null) {
       onUnitAttackSfx?.call(u, u.team == Team.player, wasCharged);
       _damageTower(towerTarget, hitDamage);
@@ -2655,6 +2747,94 @@ class GameEngine extends ChangeNotifier {
         if (t >= 1.0) {
           p.isDone = true;
           _resolveSpellImpact(p);
+        }
+        continue;
+      }
+
+      // Rìu boomerang Executioner: bay xuyên đi -> khựng xoay -> bay ngược về cắt lượt 2
+      if (p.isBoomerang) {
+        p.elapsed += dt;
+        final srcUnit = p.sourceUid != null ? _findUnitByUid(p.sourceUid!) : null;
+        if (p.boomerangPhase == 2 && srcUnit != null && !srcUnit.isDead) {
+          p.targetX = srcUnit.x;
+          p.targetY = srcUnit.y;
+        }
+
+        // Gây sát thương xuyên mục tiêu (mỗi đơn vị dính tối đa 1 lần lượt đi & 1 lần lượt về)
+        for (final u in units) {
+          if (u.team == p.team || u.isDead || u.isUntargetable) continue;
+          if (p.hitUnitIds.contains(u.uid)) continue;
+          if (u.distanceTo(p.x, p.y) <= p.splashRadius + u.radius) {
+            p.hitUnitIds.add(u.uid);
+            _damageUnit(u, p.damage, showNumber: true);
+            _spawnBurst(
+              u.x,
+              u.y,
+              count: 4,
+              color: const Color(0xFFD8B4FE),
+              speed: 2.6,
+              shape: ParticleShape.spark,
+              size: 2.4,
+            );
+            _tryTriggerReflectZap(u, attackerUnit: srcUnit);
+          }
+        }
+        for (final t in towers) {
+          if (t.team == p.team || t.isDestroyed) continue;
+          if (p.hitTowerIds.contains(t.id)) continue;
+          if (t.distanceTo(p.x, p.y) <= p.splashRadius + t.radius * 0.8) {
+            p.hitTowerIds.add(t.id);
+            _damageTower(t, p.damage);
+            _spawnBurst(
+              t.x,
+              t.y,
+              count: 4,
+              color: const Color(0xFFCBD5E1),
+              speed: 2.6,
+              shape: ParticleShape.spark,
+              size: 2.4,
+            );
+          }
+        }
+
+        if (p.boomerangPhase == 1) {
+          p.phaseTimer -= dt;
+          if (p.phaseTimer <= 0.0) {
+            p.boomerangPhase = 2;
+            p.hitUnitIds.clear();
+            p.hitTowerIds.clear();
+            p.targetX = srcUnit != null && !srcUnit.isDead ? srcUnit.x : p.startX;
+            p.targetY = srcUnit != null && !srcUnit.isDead ? srcUnit.y : p.startY;
+          }
+          continue;
+        }
+
+        final dx = p.targetX - p.x;
+        final dy = p.targetY - p.y;
+        final dist = sqrt(dx * dx + dy * dy);
+        final spd = p.boomerangPhase == 2 ? p.speed * 1.15 : p.speed;
+        final step = spd * dt;
+        if (dist <= step || dist <= (p.boomerangPhase == 2 ? 0.45 : 0.15)) {
+          p.x = p.targetX;
+          p.y = p.targetY;
+          if (p.boomerangPhase == 0) {
+            p.boomerangPhase = 1;
+            p.phaseTimer = 0.18;
+            _spawnBurst(
+              p.x,
+              p.y,
+              count: 5,
+              color: const Color(0xFFE879F9),
+              speed: 2.4,
+              shape: ParticleShape.spark,
+              size: 2.6,
+            );
+          } else {
+            p.isDone = true;
+          }
+        } else {
+          p.x += (dx / dist) * step;
+          p.y += (dy / dist) * step;
         }
         continue;
       }
@@ -3022,11 +3202,15 @@ class GameEngine extends ChangeNotifier {
         shape: isIce ? ParticleShape.shard : ParticleShape.spark,
         size: 3.2,
       );
+      final srcUnit = p.sourceUid != null ? _findUnitByUid(p.sourceUid!) : null;
+      final srcTower =
+          p.sourceTowerId != null ? findTowerById(p.sourceTowerId!) : null;
       for (final u in units) {
         if (u.team == p.team || u.isDead) continue;
         if (u.distanceTo(p.targetX, p.targetY) <= p.splashRadius + u.radius) {
           _damageUnit(u, p.damage, showNumber: true);
           if (p.slowDuration > 0.0) u.applySlow(p.slowDuration);
+          _tryTriggerReflectZap(u, attackerUnit: srcUnit, attackerTower: srcTower);
         }
       }
       for (final t in towers) {
@@ -3081,6 +3265,15 @@ class GameEngine extends ChangeNotifier {
           showNumber: p.damage >= 90.0 || !target.isSwarmMember,
         );
         if (p.slowDuration > 0.0) target.applySlow(p.slowDuration);
+        final srcUnit =
+            p.sourceUid != null ? _findUnitByUid(p.sourceUid!) : null;
+        final srcTower =
+            p.sourceTowerId != null ? findTowerById(p.sourceTowerId!) : null;
+        _tryTriggerReflectZap(
+          target,
+          attackerUnit: srcUnit,
+          attackerTower: srcTower,
+        );
       }
     } else if (p.targetTowerId != null) {
       final tower = findTowerById(p.targetTowerId!);
@@ -3091,13 +3284,68 @@ class GameEngine extends ChangeNotifier {
     }
   }
 
+  void _tryTriggerReflectZap(
+    UnitModel defender, {
+    UnitModel? attackerUnit,
+    TowerModel? attackerTower,
+  }) {
+    if (defender.reflectDamage <= 0.0 ||
+        defender.isDead ||
+        defender.isDeploying) {
+      return;
+    }
+    final aura = defender.reflectRadius > 0.0 ? defender.reflectRadius : 2.85;
+    if (attackerUnit != null &&
+        !attackerUnit.isDead &&
+        !attackerUnit.isUntargetable &&
+        attackerUnit.team != defender.team &&
+        defender.distanceTo(attackerUnit.x, attackerUnit.y) <=
+            aura + attackerUnit.radius) {
+      _damageUnit(attackerUnit, defender.reflectDamage, showNumber: true);
+      if (defender.reflectStunDuration > 0.0) {
+        attackerUnit.applyStun(defender.reflectStunDuration);
+      }
+      _addEffect(SpellEffectModel(
+        kind: EffectKind.zapArc,
+        x: defender.x,
+        y: defender.y,
+        endX: attackerUnit.x,
+        endY: attackerUnit.y,
+        radius: 0.75,
+        color: const Color(0xFF38BDF8),
+        duration: 0.22,
+      ));
+      onSfx?.call(SfxKind.spellZap, 0.34);
+    } else if (attackerTower != null &&
+        !attackerTower.isDestroyed &&
+        attackerTower.team != defender.team &&
+        defender.distanceTo(attackerTower.x, attackerTower.y) <=
+            aura + attackerTower.radius) {
+      _damageTower(attackerTower, defender.reflectDamage * 0.65);
+      if (defender.reflectStunDuration > 0.0) {
+        attackerTower.applyStun(defender.reflectStunDuration);
+      }
+      _addEffect(SpellEffectModel(
+        kind: EffectKind.zapArc,
+        x: defender.x,
+        y: defender.y,
+        endX: attackerTower.x,
+        endY: attackerTower.y,
+        radius: 0.85,
+        color: const Color(0xFF38BDF8),
+        duration: 0.22,
+      ));
+      onSfx?.call(SfxKind.spellZap, 0.30);
+    }
+  }
+
   void _damageUnit(
     UnitModel u,
     double amount, {
     bool showNumber = false,
     bool isCrit = false,
   }) {
-    if (u.isDead) return;
+    if (u.isDead || u.isDashing) return;
     final shieldBroke = u.applyDamage(amount);
     if (shieldBroke) {
       onSfx?.call(SfxKind.shieldBreak, u.team == Team.player ? 0.72 : 0.50);
@@ -3592,7 +3840,7 @@ class GameEngine extends ChangeNotifier {
     UnitModel? best;
     var bestDist = double.infinity;
     for (final u in units) {
-      if (u.team == tower.team || u.isDead || u.isHidden) continue;
+      if (u.team == tower.team || u.isDead || u.isUntargetable) continue;
       if (!_isInTowerReach(tower, u)) continue;
       final d = tower.distanceTo(u.x, u.y);
       if (d < bestDist) {

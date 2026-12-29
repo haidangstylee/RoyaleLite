@@ -985,6 +985,34 @@ class ArenaPainter extends CustomPainter {
         );
       }
 
+      // Vòng sét từ trường quanh Electro Giant (bán kính 2.85 ô = +30%)
+      if (u.reflectRadius > 0.0 && !u.isDeploying && !u.isDead) {
+        final auraR = u.reflectRadius * unitScale;
+        final pulse = 0.5 + 0.5 * sin(engine.matchTime * 8.0 + u.uid);
+        _fillPaint.color = const Color(0xFF38BDF8)
+            .withAlpha((24 + pulse * 18).round());
+        canvas.drawCircle(Offset(cx, groundCy), auraR, _fillPaint);
+        _strokePaint
+          ..color = Color.lerp(
+            const Color(0xFF38BDF8),
+            const Color(0xFFFDE047),
+            pulse * 0.55,
+          )!
+              .withAlpha(155)
+          ..strokeWidth = 1.8
+          ..strokeCap = StrokeCap.round;
+        for (var i = 0; i < 6; i++) {
+          final startAng = engine.matchTime * 2.2 + i * (pi / 3);
+          canvas.drawArc(
+            Rect.fromCircle(center: Offset(cx, groundCy), radius: auraR),
+            startAng,
+            pi * 0.21,
+            false,
+            _strokePaint,
+          );
+        }
+      }
+
       // Nhân vật 2.5D toàn thân không còn vòng tròn bao quanh
       final headTopOffset = _unitPainter.drawUnit(
         canvas,
@@ -1496,6 +1524,58 @@ class ArenaPainter extends CustomPainter {
             _strokePaint,
           );
           break;
+        case ProjectileKind.boomerangAxe:
+          // Bóng đổ dưới đất
+          _fillPaint.color = Colors.black.withAlpha(68);
+          canvas.drawOval(
+            Rect.fromCenter(
+              center: Offset(px, py + 7),
+              width: unitScale * 1.45,
+              height: unitScale * 0.62,
+            ),
+            _fillPaint,
+          );
+          // Vệt xoáy ánh sáng tím-bạc
+          final spinAng = p.elapsed * 22.0;
+          _strokePaint
+            ..color = const Color(0xFFD8B4FE).withAlpha(165)
+            ..strokeWidth = 2.6
+            ..strokeCap = StrokeCap.round;
+          canvas.drawArc(
+            Rect.fromCircle(center: Offset(px, py - 4), radius: unitScale * 0.92),
+            spinAng,
+            pi * 1.15,
+            false,
+            _strokePaint,
+          );
+          canvas.save();
+          canvas.translate(px, py - 4);
+          canvas.rotate(spinAng);
+          final axR = unitScale * 0.78;
+          // Cán gỗ
+          _strokePaint
+            ..color = const Color(0xFF78350F)
+            ..strokeWidth = max(2.2, unitScale * 0.20)
+            ..strokeCap = StrokeCap.round;
+          canvas.drawLine(Offset(0, -axR * 0.78), Offset(0, axR * 0.78), _strokePaint);
+          // 2 lưỡi rìu cong bạc viền tím đối xứng
+          for (final side in const [-1.0, 1.0]) {
+            final blade = Path()
+              ..moveTo(0, -axR * 0.24)
+              ..quadraticBezierTo(side * axR * 0.96, -axR * 0.62, side * axR * 0.88, 0)
+              ..quadraticBezierTo(side * axR * 0.96, axR * 0.62, 0, axR * 0.24)
+              ..close();
+            _fillPaint.color = const Color(0xFFE2E8F0);
+            canvas.drawPath(blade, _fillPaint);
+            _strokePaint
+              ..color = const Color(0xFFA855F7)
+              ..strokeWidth = 1.6;
+            canvas.drawPath(blade, _strokePaint);
+          }
+          _fillPaint.color = const Color(0xFF581C87);
+          canvas.drawCircle(Offset.zero, unitScale * 0.20, _fillPaint);
+          canvas.restore();
+          break;
         case ProjectileKind.bomb:
           _fillPaint.color = const Color(0xFF0F172A);
           canvas.drawCircle(Offset(px, py), unitScale * 0.36, _fillPaint);
@@ -1936,6 +2016,34 @@ class ArenaPainter extends CustomPainter {
           canvas.drawPath(boltMain, _strokePaint);
           canvas.drawPath(boltSideL, _strokePaint);
           canvas.drawPath(boltSideR, _strokePaint);
+          break;
+
+        case EffectKind.zapArc:
+          final dst = Offset(e.endX * sx, e.endY * sy);
+          final adx = dst.dx - center.dx;
+          final ady = dst.dy - center.dy;
+          final alen = sqrt(adx * adx + ady * ady);
+          final nx = alen > 1.0 ? -ady / alen : 0.0;
+          final ny = alen > 1.0 ? adx / alen : 1.0;
+          final jag = (alen * 0.14).clamp(4.0, 14.0);
+          final arc = Path()
+            ..moveTo(center.dx, center.dy - 8)
+            ..lineTo(center.dx + adx * 0.28 + nx * jag, center.dy - 8 + ady * 0.28 + ny * jag)
+            ..lineTo(center.dx + adx * 0.56 - nx * jag * 0.85, center.dy - 4 + ady * 0.56 - ny * jag * 0.85)
+            ..lineTo(center.dx + adx * 0.80 + nx * jag * 0.65, center.dy - 2 + ady * 0.80 + ny * jag * 0.65)
+            ..lineTo(dst.dx, dst.dy - 4);
+          _strokePaint
+            ..color = const Color(0xFF38BDF8).withAlpha(alpha)
+            ..strokeWidth = 4.6 * inv + 1.2
+            ..strokeCap = StrokeCap.round
+            ..strokeJoin = StrokeJoin.round;
+          canvas.drawPath(arc, _strokePaint);
+          _strokePaint
+            ..color = const Color(0xFFFEF9C3).withAlpha(alpha)
+            ..strokeWidth = 2.0 * inv + 0.6;
+          canvas.drawPath(arc, _strokePaint);
+          _fillPaint.color = const Color(0xFFFEF9C3).withAlpha((inv * 190).round());
+          canvas.drawCircle(Offset(dst.dx, dst.dy - 4), 5.0 * inv + 2.0, _fillPaint);
           break;
 
         case EffectKind.fireRing:

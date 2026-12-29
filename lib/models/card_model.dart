@@ -44,6 +44,8 @@ class SubUnitSpec {
   final bool hiddenWhenIdle;
   final bool rampDamage;
   final double reflectDamage;
+  final double reflectRadius;
+  final double reflectStunDuration;
   final bool suicideSplash;
   final double deathRageDuration;
   final double deathElixirBonus;
@@ -60,6 +62,7 @@ class SubUnitSpec {
   final double jumpAirDuration;
   final double jumpDamageMultiplier;
   final double jumpSplashRadius;
+  final bool isDashLeap;
 
   const SubUnitSpec({
     required this.unitCode,
@@ -93,6 +96,8 @@ class SubUnitSpec {
     this.hiddenWhenIdle = false,
     this.rampDamage = false,
     this.reflectDamage = 0.0,
+    this.reflectRadius = 0.0,
+    this.reflectStunDuration = 0.0,
     this.suicideSplash = false,
     this.deathRageDuration = 0.0,
     this.deathElixirBonus = 0.0,
@@ -109,6 +114,7 @@ class SubUnitSpec {
     this.jumpAirDuration = 0.0,
     this.jumpDamageMultiplier = 1.0,
     this.jumpSplashRadius = 0.0,
+    this.isDashLeap = false,
   });
 
   bool get isRanged => range > 1.8 && projectileSpeed > 0.0;

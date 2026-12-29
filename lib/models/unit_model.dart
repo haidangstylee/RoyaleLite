@@ -45,6 +45,8 @@ class UnitModel {
   final bool hiddenWhenIdle;
   final bool rampDamage;
   final double reflectDamage;
+  final double reflectRadius;
+  final double reflectStunDuration;
   final bool suicideSplash;
   final double deathRageDuration;
   final double deathElixirBonus;
@@ -61,6 +63,7 @@ class UnitModel {
   final double jumpAirDuration;
   final double jumpDamageMultiplier;
   final double jumpSplashRadius;
+  final bool isDashLeap;
 
   /// Trạng thái động trong vòng lặp 60fps
   final double totalDeployDuration;
@@ -138,6 +141,8 @@ class UnitModel {
     this.hiddenWhenIdle = false,
     this.rampDamage = false,
     this.reflectDamage = 0.0,
+    this.reflectRadius = 0.0,
+    this.reflectStunDuration = 0.0,
     this.suicideSplash = false,
     this.deathRageDuration = 0.0,
     this.deathElixirBonus = 0.0,
@@ -154,6 +159,7 @@ class UnitModel {
     this.jumpAirDuration = 0.0,
     this.jumpDamageMultiplier = 1.0,
     this.jumpSplashRadius = 0.0,
+    this.isDashLeap = false,
     required this.deployTimer,
     double initialAttackCooldown = 0.25,
     required this.facingAngle,
@@ -192,6 +198,8 @@ class UnitModel {
   bool get canLeap => jumpMaxRange > 0.0 && jumpAirDuration > 0.0;
   bool get isJumpWindup => leapWindupTimer > 0.0;
   bool get isLeaping => leapAirTimer > 0.0;
+  bool get isDashing => isLeaping && isDashLeap;
+  bool get isUntargetable => isHidden || isDashing;
   double get leapProgress => jumpAirDuration > 0.0
       ? (1.0 - (leapAirTimer / jumpAirDuration)).clamp(0.0, 1.0)
       : 0.0;

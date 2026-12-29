@@ -104,7 +104,7 @@ class Unit25dPainter {
     final riverLift = u.riverJumpTimer > 0.0
         ? sin((u.riverJumpTimer / 0.55) * pi) * unitScale * 0.92
         : 0.0;
-    final leapLift = u.isLeaping
+    final leapLift = (u.isLeaping && !u.isDashLeap)
         ? sin(u.leapProgress * pi) * unitScale * (u.isSwarmMember ? 1.55 : 2.35)
         : 0.0;
     final jumpLift = max(riverLift, leapLift);
@@ -134,9 +134,11 @@ class Unit25dPainter {
     if (u.isJumpWindup) {
       final isIce = u.freezeOnHitDuration > 0.0;
       final wp = u.windupProgress;
-      final ringColor = u.suicideSplash
-          ? (isIce ? const Color(0xFF7DD3FC) : const Color(0xFFF97316))
-          : const Color(0xFFFACC15);
+      final ringColor = u.isDashLeap
+          ? const Color(0xFF34D399)
+          : u.suicideSplash
+              ? (isIce ? const Color(0xFF7DD3FC) : const Color(0xFFF97316))
+              : const Color(0xFFFACC15);
       _stroke
         ..color = ringColor.withAlpha((130 + wp * 110).round().clamp(0, 255))
         ..strokeWidth = 2.0 + wp * 1.4;
@@ -185,6 +187,30 @@ class Unit25dPainter {
     // Hào quang lửa cuồng nộ phía sau vai
     if (u.isRaged) {
       _drawRagedAura(canvas, cx, footY - s * 0.72, s, matchTime, u.uid);
+    }
+
+    // Dư ảnh mờ xanh ngọc trên đường phóng lướt bất tử của Bandit
+    if (u.isDashing) {
+      final ddx = u.leapTargetX - u.leapStartX;
+      final ddy = u.leapTargetY - u.leapStartY;
+      final dl = sqrt(ddx * ddx + ddy * ddy);
+      final nx = dl > 0.001 ? ddx / dl : dir;
+      final ny = dl > 0.001 ? ddy / dl : 0.0;
+      for (var k = 1; k <= 3; k++) {
+        final ghostOff = Offset(
+          cx - nx * s * 0.55 * k,
+          footY - ny * s * 0.35 * k,
+        );
+        _fill.color = const Color(0xFF34D399).withAlpha(115 - k * 30);
+        canvas.drawOval(
+          Rect.fromCenter(
+            center: ghostOff.translate(0, -s * 0.78),
+            width: s * (0.95 - k * 0.12),
+            height: s * (1.45 - k * 0.18),
+          ),
+          _fill,
+        );
+      }
     }
 
     canvas.save();

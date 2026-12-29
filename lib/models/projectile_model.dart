@@ -14,6 +14,7 @@ enum ProjectileKind {
   cannonBall,
   mortarShell,
   xbowBolt,
+  boomerangAxe,
   spellArrows,
   spellFireball,
   spellFreeze,
@@ -48,6 +49,11 @@ class ProjectileModel {
   double elapsed;
   final int? targetUid;
   final String? targetTowerId;
+  final int? sourceUid;
+  final String? sourceTowerId;
+  final double maxRange;
+  int boomerangPhase;
+  double phaseTimer;
   final Set<int> hitUnitIds = <int>{};
   final Set<String> hitTowerIds = <String>{};
   bool isDone;
@@ -74,10 +80,17 @@ class ProjectileModel {
     this.travelDuration = 0.0,
     this.targetUid,
     this.targetTowerId,
+    this.sourceUid,
+    this.sourceTowerId,
+    this.maxRange = 0.0,
   })  : x = startX,
         y = startY,
         elapsed = 0.0,
+        boomerangPhase = 0,
+        phaseTimer = 0.0,
         isDone = false;
+
+  bool get isBoomerang => kind == ProjectileKind.boomerangAxe;
 
   double get progress =>
       travelDuration > 0.0 ? (elapsed / travelDuration).clamp(0.0, 1.0) : 0.0;
