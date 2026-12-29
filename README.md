@@ -24,7 +24,7 @@ Game chiến thuật thẻ bài 2D offline phong cách đấu trường 2 làn �
 - Trên tay luôn có **4 lá bài + 1 lá kế tiếp (`Next`)**; chạm để chọn hoặc **vuốt thẳng từ khay lên sân đấu** kèm **lưới ô hợp lệ & khóa 4 góc ô đích**.
 - Thẻ càng nhiều Elixir thì **thời gian xuất hiện** (vòng đếm tiến độ vàng) và **thời gian bay bình phép** càng lâu.
 - **`The Log`** chỉ được thả ở **sân nhà mình**, xem trước đường lăn dài `9.6` ô; các phép thuật khác thả được mọi vị trí trên sân.
-- **Đổi mục tiêu linh hoạt**: lính, công trình và tháp sẽ chuyển sang đối tượng hợp lệ **gần hơn rõ rệt** nếu **chưa tung đòn nào**; sau khi **đã ra chiêu đầu tiên**, mục tiêu được **khóa chặt** cho đến khi bị hạ hoặc ra khỏi tầm.
+- **Đổi mục tiêu linh hoạt**: lính, công trình và tháp sẽ chuyển sang đối tượng hợp lệ **gần hơn rõ rệt** nếu **chưa tung đòn nào**; sau khi **đã ra chiêu đầu tiên**, mục tiêu được **khóa chặt** cho đến khi bị hạ, ra khỏi tầm, hoặc bị **dính sét/đóng băng** (`Zap`, phản giật `Electro Giant`, `Freeze`, `Ice Spirit` — hết khống chế sẽ chọn lại mục tiêu gần nhất và reset tia `Inferno`).
 - Mỗi phe AI chỉ thả **1 thẻ tại 1 thời điểm** để giữ nhịp giao tranh công bằng.
 
 ---

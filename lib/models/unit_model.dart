@@ -287,6 +287,9 @@ class UnitModel {
     walkDistanceCharged = 0.0;
     beamChargeTime = 0.0;
     hasActiveBeam = false;
+    targetUid = null;
+    targetTowerId = null;
+    hasAttackedCurrentTarget = false;
     if (attackCooldown < 0.35) {
       attackCooldown = 0.35;
     }
@@ -299,6 +302,11 @@ class UnitModel {
     }
     isCharged = false;
     walkDistanceCharged = 0.0;
+    beamChargeTime = 0.0;
+    hasActiveBeam = false;
+    targetUid = null;
+    targetTowerId = null;
+    hasAttackedCurrentTarget = false;
   }
 
   void applySlow(double duration) {

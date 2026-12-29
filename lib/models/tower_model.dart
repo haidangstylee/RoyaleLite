@@ -98,6 +98,8 @@ class TowerModel {
     if (duration > stunTimer) {
       stunTimer = duration;
     }
+    targetUid = null;
+    hasAttackedCurrentTarget = false;
     if (attackCooldown < 0.35) {
       attackCooldown = 0.35;
     }
@@ -108,6 +110,8 @@ class TowerModel {
     if (duration > freezeTimer) {
       freezeTimer = duration;
     }
+    targetUid = null;
+    hasAttackedCurrentTarget = false;
   }
 
   void applySlow(double duration) {
