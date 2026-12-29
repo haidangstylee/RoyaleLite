@@ -177,8 +177,10 @@ class GameEngine extends ChangeNotifier {
     currentAiDeckIds = _pickAiDeckIds(aiCharacter);
     playerDeck = DeckManager(playerDeckIds, _rng);
     aiDeck = DeckManager(currentAiDeckIds, _rng);
+    // AI vs AI: cả 2 AI đều chạy full 58 kỹ năng mức Siêu khó công bằng như nhau
+    final effectiveAiDiff = isAiVsAi ? AiDifficulty.superHard : difficulty;
     _ai = AiController(
-      difficulty: difficulty,
+      difficulty: effectiveAiDiff,
       character: aiCharacter,
       rng: _rng,
       team: Team.ai,
@@ -193,13 +195,11 @@ class GameEngine extends ChangeNotifier {
       currentAllyDeckIds = _pickAiDeckIds(ally);
       allyDeck = DeckManager(currentAllyDeckIds, _rng);
       _allyAi = AiController(
-        difficulty: difficulty == AiDifficulty.superHard
-            ? AiDifficulty.hard
-            : difficulty,
+        difficulty: effectiveAiDiff,
         character: ally,
         rng: _rng,
         team: Team.player,
-        initialDelay: isAiVsAi ? 0.15 : 0.35,
+        initialDelay: isAiVsAi ? 0.0 : 0.35,
       );
       if (isTwoVsTwo) {
         final opp2 = _pickAiCharacter(
@@ -210,7 +210,7 @@ class GameEngine extends ChangeNotifier {
         currentAi2DeckIds = _pickAiDeckIds(opp2);
         ai2Deck = DeckManager(currentAi2DeckIds, _rng);
         _ai2 = AiController(
-          difficulty: difficulty,
+          difficulty: effectiveAiDiff,
           character: opp2,
           rng: _rng,
           team: Team.ai,

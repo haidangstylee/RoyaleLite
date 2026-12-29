@@ -161,6 +161,8 @@ class SoundManager {
   final Map<SfxKind, int> _lastPlayedMs = {};
   AudioPlayer? _bgmPlayer;
   BgmTrack _currentBgm = BgmTrack.none;
+  String _currentBgmFile = '';
+  int _bgmGen = 0;
   bool _bgmDucked = false;
   bool _initialized = false;
 
@@ -203,40 +205,86 @@ class SoundManager {
       } catch (_) {}
     }
 
-    if (_currentBgm != BgmTrack.none) {
+    if (_currentBgmFile.isNotEmpty) {
+      await _startBgmFile(_currentBgmFile);
+    } else if (_currentBgm != BgmTrack.none) {
       await _startBgmInternal(_currentBgm);
     }
   }
+
+  static const Set<String> _arenaBgmIds = {
+    'royal_meadow',
+    'frozen_peak',
+    'desert_oasis',
+    'volcano_lava',
+    'sakura_grove',
+    'moonlit_swamp',
+    'autumn_woods',
+    'jade_temple',
+    'tropical_beach',
+    'crystal_dusk',
+  };
 
   double get _effectiveBgmVolume {
     if (!bgmEnabled.value) return 0.0;
     return (bgmVolume.value * (_bgmDucked ? 0.35 : 1.0)).clamp(0.0, 1.0);
   }
 
-  Future<void> playBgm(BgmTrack track) async {
-    if (_currentBgm == track) return;
-    _currentBgm = track;
-    if (track == BgmTrack.none) {
-      await _bgmPlayer?.stop();
-      return;
-    }
-    await _startBgmInternal(track);
+  /// Phát nhạc nền riêng theo từng khung cảnh trong 10 đấu trường
+  Future<void> playArenaBgm(String arenaThemeId) async {
+    final file = _arenaBgmIds.contains(arenaThemeId)
+        ? 'bgm/bgm_arena_$arenaThemeId.wav'
+        : 'bgm/bgm_battle.wav';
+    if (_currentBgm == BgmTrack.battle && _currentBgmFile == file) return;
+    _currentBgm = BgmTrack.battle;
+    _currentBgmFile = file;
+    await _startBgmFile(file);
   }
 
-  Future<void> _startBgmInternal(BgmTrack track) async {
-    final player = _bgmPlayer;
-    if (player == null) return;
+  Future<void> playBgm(BgmTrack track) async {
+    if (track == BgmTrack.none) {
+      _currentBgm = BgmTrack.none;
+      _currentBgmFile = '';
+      _bgmGen++;
+      try {
+        await _bgmPlayer?.stop();
+      } catch (_) {}
+      return;
+    }
     final file = switch (track) {
       BgmTrack.menu => 'bgm/bgm_menu.wav',
       BgmTrack.battle => 'bgm/bgm_battle.wav',
       BgmTrack.intense => 'bgm/bgm_intense.wav',
-      BgmTrack.none => null,
+      BgmTrack.none => '',
     };
-    if (file == null) return;
+    if (_currentBgm == track && _currentBgmFile == file) return;
+    _currentBgm = track;
+    _currentBgmFile = file;
+    await _startBgmFile(file);
+  }
+
+  Future<void> _startBgmInternal(BgmTrack track) async {
+    final file = switch (track) {
+      BgmTrack.menu => 'bgm/bgm_menu.wav',
+      BgmTrack.battle => 'bgm/bgm_battle.wav',
+      BgmTrack.intense => 'bgm/bgm_intense.wav',
+      BgmTrack.none => '',
+    };
+    if (file.isEmpty) return;
+    _currentBgmFile = file;
+    await _startBgmFile(file);
+  }
+
+  Future<void> _startBgmFile(String file) async {
+    final player = _bgmPlayer;
+    if (player == null || file.isEmpty) return;
+    final gen = ++_bgmGen;
     try {
       await player.stop();
+      if (gen != _bgmGen) return;
       await player.setReleaseMode(ReleaseMode.loop);
       await player.setVolume(_effectiveBgmVolume);
+      if (gen != _bgmGen) return;
       if (bgmEnabled.value && bgmVolume.value > 0.001) {
         await player.play(AssetSource(file), volume: _effectiveBgmVolume);
       }
@@ -256,19 +304,35 @@ class SoundManager {
 
   void resumeBgm() {
     if (!bgmEnabled.value || _currentBgm == BgmTrack.none) return;
+    final player = _bgmPlayer;
+    if (player == null) return;
     try {
-      _bgmPlayer?.resume();
-      _applyBgmVolume();
-    } catch (_) {}
+      if (player.state == PlayerState.paused) {
+        player.resume();
+        _applyBgmVolume();
+      } else if (player.state != PlayerState.playing &&
+          _currentBgmFile.isNotEmpty) {
+        _startBgmFile(_currentBgmFile);
+      } else {
+        _applyBgmVolume();
+      }
+    } catch (_) {
+      if (_currentBgmFile.isNotEmpty) {
+        _startBgmFile(_currentBgmFile);
+      }
+    }
   }
 
   void toggleBgm() {
     bgmEnabled.value = !bgmEnabled.value;
     if (bgmEnabled.value) {
-      if (_currentBgm != BgmTrack.none) {
+      if (_currentBgmFile.isNotEmpty) {
+        _startBgmFile(_currentBgmFile);
+      } else if (_currentBgm != BgmTrack.none) {
         _startBgmInternal(_currentBgm);
       }
     } else {
+      _bgmGen++;
       try {
         _bgmPlayer?.stop();
       } catch (_) {}
@@ -281,9 +345,15 @@ class SoundManager {
     bgmVolume.value = clamped;
     if (clamped > 0.001 && !bgmEnabled.value) {
       bgmEnabled.value = true;
-      if (_currentBgm != BgmTrack.none) {
+      if (_currentBgmFile.isNotEmpty) {
+        _startBgmFile(_currentBgmFile);
+      } else if (_currentBgm != BgmTrack.none) {
         _startBgmInternal(_currentBgm);
       }
+    } else if (clamped > 0.001 &&
+        _bgmPlayer?.state != PlayerState.playing &&
+        _currentBgmFile.isNotEmpty) {
+      _startBgmFile(_currentBgmFile);
     }
     _applyBgmVolume();
     _persistAudio();

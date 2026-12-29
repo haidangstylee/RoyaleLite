@@ -86,7 +86,7 @@ class _BattleScreenState extends State<BattleScreen>
     );
 
     SoundManager.instance.setBgmDucked(false);
-    SoundManager.instance.playBgm(BgmTrack.battle);
+    SoundManager.instance.playArenaBgm(_engine.arenaTheme.id);
     SoundManager.instance.play(SfxKind.battleStart, volume: 0.78);
     _ticker = createTicker(_onTick)..start();
   }
@@ -707,10 +707,11 @@ class _BattleScreenState extends State<BattleScreen>
                       _lastTick = null;
                       _lastBgmPhase = MatchPhase.regular;
                       SoundManager.instance.setBgmDucked(false);
-                      SoundManager.instance.playBgm(BgmTrack.battle);
                       SoundManager.instance
                           .play(SfxKind.battleStart, volume: 0.78);
                       _engine.restartMatch();
+                      SoundManager.instance
+                          .playArenaBgm(_engine.arenaTheme.id);
                     },
                     onExitHome: () => Navigator.of(context).pop(),
                   ),
@@ -742,10 +743,11 @@ class _BattleScreenState extends State<BattleScreen>
                       _lastTick = null;
                       _lastBgmPhase = MatchPhase.regular;
                       SoundManager.instance.setBgmDucked(false);
-                      SoundManager.instance.playBgm(BgmTrack.battle);
                       SoundManager.instance
                           .play(SfxKind.battleStart, volume: 0.78);
                       _engine.restartMatch();
+                      SoundManager.instance
+                          .playArenaBgm(_engine.arenaTheme.id);
                     },
                     onExitHome: () => Navigator.of(context).pop(),
                   ),

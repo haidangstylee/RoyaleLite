@@ -34,7 +34,7 @@ Game chiến thuật thẻ bài 2D offline phong cách đấu trường 2 làn �
 ### 3 Chế độ đấu
 - **`1v1`**: Đấu đơn đối đầu **1 trong 20 nhân vật AI** (chọn ngẫu nhiên hoặc tự chọn).
 - **`2v2`**: **Bạn + 1 Đồng đội AI** đấu **2 AI đối thủ** (máu tháp **`+45%`**, Elixir **`0.85×`/người**). Bạn thấy trực tiếp 4 lá bài của đồng đội — lá bài đồng đội sắp đánh sẽ **nhô lên & phát sáng vàng** trước khi thả.
-- **`AI vs AI`**: Khán đài xem **2 nhân vật AI tự động đấu nhau** công bằng (hồi dầu `1.0×` hai bên, có nút tua **`1× / 2×`**); hiển thị **thẻ bài cả 2 bên AI nhô lên + vòng dự báo vị trí thả** trên sân ~`0.95s` trước khi rơi. Hai AI vẫn **tự học kinh nghiệm chiến thuật** (phép trúng/trượt, tháp hụt tầm, lính hiệu quả) mà không ghi đè thói quen chọn bài/làn của riêng bạn.
+- **`AI vs AI`**: Khán đài xem **2 nhân vật AI tự động đấu nhau** công bằng (**cả 2 AI ngang trình `Siêu khó` với đủ 58 kỹ năng Pro**, hồi dầu `1.0×` hai bên, có nút tua **`1× / 2×`**); hiển thị **thẻ bài cả 2 bên AI nhô lên + vòng dự báo vị trí thả** trên sân ~`0.95s` trước khi rơi. Hai AI vẫn **tự học kinh nghiệm chiến thuật** (phép trúng/trượt, tháp hụt tầm, lính hiệu quả) mà không ghi đè thói quen chọn bài/làn của riêng bạn.
 
 ### 3 Mức độ khó
 | Mức độ | Dầu AI địch | Máu trụ AI địch | Tốc độ phản ứng AI |
@@ -114,6 +114,6 @@ Game chiến thuật thẻ bài 2D offline phong cách đấu trường 2 làn �
 - **6 kiểu tháp 2.5D tùy chỉnh** (`Cổ điển`, `Hoàng kim`, `Băng giá`, `Hỏa ngục`, `Anh đào`, `Công nghệ`) — chọn riêng cho **Tháp của bạn** và **Tháp đối thủ**.
 - **Emoji trong trận**: 8 biểu cảm trực quan (không kèm âm thanh), đối thủ thả emoji tương tác theo diễn biến trận; khi nổ **Tháp Vua**, các **Tháp Queen** còn lại nổ dây chuyền cách nhau `0.25s` kèm pháo hoa/confetti ăn mừng cho cả phe thắng (kể cả khi đối thủ thắng + combo 2 emoji khịa) trong **3 giây** rồi mới hiện bảng kết quả.
 - **Thống kê & Lịch sử đấu**: lưu **10 trận gần nhất** (xem lại bộ 8 lá của đối thủ/đồng đội) và bảng **tỉ lệ thắng/thua theo từng nhân vật AI**.
-- **10 khung cảnh đấu trường** (*Thảo nguyên, Băng tuyết, Sa mạc, Dung nham, Anh đào, Đầm lầy đêm trăng, Mùa thu, Thành trì ngọc bích, Bãi biển, Hoàng hôn pha lê*) — mặc định **Ngẫu nhiên** mỗi trận (tránh lặp trận trước), có thể chọn cố định trong **Cài đặt**.
+- **10 khung cảnh đấu trường** (*Thảo nguyên, Băng tuyết, Sa mạc, Dung nham, Anh đào, Đầm lầy đêm trăng, Mùa thu, Thành trì ngọc bích, Bãi biển, Hoàng hôn pha lê*) — mỗi khung cảnh có **1 bản nhạc nền riêng**; mặc định **Ngẫu nhiên** mỗi trận (tránh lặp trận trước), có thể chọn cố định trong **Cài đặt**.
 - **Bảng hiệu đầu trận kiểu Clash Royale (`2.4s`) & Bảng trang trí cá nhân**: mở trận trượt 2 bảng **`Harry Dan VS đối thủ`** (hỗ trợ ghép cặp `2v2` và `AI vs AI`); tùy chỉnh nền, khung viền, ảnh thẻ đại diện (64 lá) và danh hiệu ngay ở **ô tròn nhỏ góc trên bên trái** màn hình chính.
 - **Cài đặt**: chỉnh âm lượng **BGM / SFX** riêng, chọn **Khung cảnh đấu trường**, bật/tắt **Toàn màn hình**, và nút **Đặt lại trí nhớ AI**.
